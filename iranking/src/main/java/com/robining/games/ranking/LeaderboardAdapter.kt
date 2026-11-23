@@ -6,11 +6,11 @@ import android.app.Activity
  * Platform-neutral leaderboard contract. Implementations are responsible for
  * authenticating with their platform before invoking these operations.
  */
-interface LeaderboardAdapter {
-    val id: String
+public interface LeaderboardAdapter {
+    public val id: String
 
     /** Sends a score for the current player. A tag is optional platform metadata. */
-    fun submitScore(
+    public fun submitScore(
         activity: Activity,
         leaderboardId: String,
         score: Long,
@@ -19,7 +19,7 @@ interface LeaderboardAdapter {
     )
 
     /** Loads the current player's score and rank, or null when no score exists. */
-    fun loadCurrentPlayerScore(
+    public fun loadCurrentPlayerScore(
         activity: Activity,
         leaderboardId: String,
         timeSpan: LeaderboardTimeSpan = LeaderboardTimeSpan.ALL_TIME,
@@ -28,7 +28,7 @@ interface LeaderboardAdapter {
     )
 
     /** Loads the leading entries for custom in-game leaderboard UI. */
-    fun loadTopScores(
+    public fun loadTopScores(
         activity: Activity,
         leaderboardId: String,
         maxResults: Int = DEFAULT_TOP_SCORE_COUNT,
@@ -38,7 +38,7 @@ interface LeaderboardAdapter {
     )
 
     /** Opens the provider's native UI for one leaderboard. */
-    fun showLeaderboard(
+    public fun showLeaderboard(
         activity: Activity,
         leaderboardId: String,
         options: LeaderboardUiOptions = LeaderboardUiOptions(),
@@ -46,47 +46,47 @@ interface LeaderboardAdapter {
     )
 
     /** Opens the provider's native UI listing all leaderboards. */
-    fun showAllLeaderboards(
+    public fun showAllLeaderboards(
         activity: Activity,
         requestCode: Int = DEFAULT_UI_REQUEST_CODE,
         onComplete: (Result<Unit>) -> Unit = {},
     )
 
-    companion object {
-        const val DEFAULT_TOP_SCORE_COUNT = 25
-        const val DEFAULT_UI_REQUEST_CODE = 9_201
+    public companion object {
+        public const val DEFAULT_TOP_SCORE_COUNT: Int = 25
+        public const val DEFAULT_UI_REQUEST_CODE: Int = 9_201
     }
 }
 
-enum class LeaderboardTimeSpan {
+public enum class LeaderboardTimeSpan {
     DAILY,
     WEEKLY,
     ALL_TIME,
 }
 
-enum class LeaderboardCollection {
+public enum class LeaderboardCollection {
     PUBLIC,
     FRIENDS,
 }
 
-data class LeaderboardUiOptions(
-    val timeSpan: LeaderboardTimeSpan = LeaderboardTimeSpan.ALL_TIME,
-    val collection: LeaderboardCollection = LeaderboardCollection.PUBLIC,
-    val requestCode: Int = LeaderboardAdapter.DEFAULT_UI_REQUEST_CODE,
+public data class LeaderboardUiOptions(
+    public val timeSpan: LeaderboardTimeSpan = LeaderboardTimeSpan.ALL_TIME,
+    public val collection: LeaderboardCollection = LeaderboardCollection.PUBLIC,
+    public val requestCode: Int = LeaderboardAdapter.DEFAULT_UI_REQUEST_CODE,
 )
 
-data class LeaderboardEntry(
-    val rank: Long?,
-    val displayRank: String?,
-    val score: Long,
-    val displayScore: String,
-    val playerId: String?,
-    val playerName: String?,
-    val timestampMillis: Long,
+public data class LeaderboardEntry(
+    public val rank: Long?,
+    public val displayRank: String?,
+    public val score: Long,
+    public val displayScore: String,
+    public val playerId: String?,
+    public val playerName: String?,
+    public val timestampMillis: Long,
 )
 
-data class LeaderboardPage(
-    val leaderboardId: String,
-    val leaderboardName: String?,
-    val entries: List<LeaderboardEntry>,
+public data class LeaderboardPage(
+    public val leaderboardId: String,
+    public val leaderboardName: String?,
+    public val entries: List<LeaderboardEntry>,
 )

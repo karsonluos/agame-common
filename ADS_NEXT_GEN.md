@@ -27,17 +27,21 @@ IAds.preInit(
         interstitialAdIgnoreCount = 0,
         minIntervalOpenId = 10_000,
         isValidOpenAdActivity = { activity -> true },
+        isPrivacyAgreed = { yourConsentManager.isAgreed() },
+        testDeviceIds = if (BuildConfig.DEBUG) listOf("YOUR_TEST_DEVICE_ID") else emptyList(),
     ),
 )
 
-// Call manually after PrivacyManager.onAgree().
+// Call manually after user consent is granted.
 IAds.ready()
 ```
 
-`preInit()` only stores configuration. It does not initialize or load ads.
-Call `IAds.ready()` after `PrivacyManager.onAgree()`. Observe
-`NextGenAdManager.initializationState` for
+`preInit()` only stores configuration and registers process lifecycle/network
+observers without depending on `:frame`. It does not initialize or load ads.
+Call `IAds.ready()` after user privacy consent. Observe
+`NextGenAdManager.initializationState` (read-only `LiveData<State>`) for
 `WAITING_FOR_PRIVACY`, `INITIALIZING`, `READY`, or `FAILED`.
+`IAds.doOnInitCompleted(...)` now fires only after `MobileAds.initialize(...)` completes.
 
 The App ID belongs to the business application. Do not put it in the library or
 hard-code a production ID in source control.

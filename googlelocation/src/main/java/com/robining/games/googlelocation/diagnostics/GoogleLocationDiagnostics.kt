@@ -26,13 +26,17 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.LocationSettingsRequest
 import com.google.android.gms.location.Priority
+import androidx.core.content.pm.PackageInfoCompat
+import androidx.core.location.LocationCompat
 import com.google.android.gms.tasks.CancellationTokenSource
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.robining.games.location.api.DiagnosticLocation
 import com.robining.games.location.api.LocationDiagnosticSnapshot
 import com.robining.games.location.api.LocationDiagnostics
 import com.robining.games.location.api.LocationTraceLog
+import com.robining.games.location.policy.AndroidLocationMapper
 
 /** Google Fused diagnostic implementation exposed through the neutral diagnostics contract. */
 class GoogleLocationDiagnostics(
@@ -43,7 +47,7 @@ class GoogleLocationDiagnostics(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val fusedClient = LocationServices.getFusedLocationProviderClient(appContext)
     private val settingsClient = LocationServices.getSettingsClient(appContext)
-    private val locationManager = appContext.getSystemService(LocationManager::class.java)
+    private val locationManager: LocationManager? = appContext.getSystemService(LocationManager::class.java)
     private var snapshot = LocationDiagnosticSnapshot()
     private var started = false
     private var currentLocationCancellation: CancellationTokenSource? = null
@@ -118,6 +122,9 @@ class GoogleLocationDiagnostics(
     override fun start() {
         if (started) return
         started = true
+        lastGnssSummary = null
+        gnssZeroFixWarned = false
+        fusedEmptyWarned = false
         val sessionId = SystemClock.elapsedRealtime().toString(16)
         snapshot = LocationDiagnosticSnapshot(
             sessionId = sessionId,
@@ -135,7 +142,8 @@ class GoogleLocationDiagnostics(
         update { it.copy(permissions = "fine=$fine, coarse=$coarse, background=$background") }
         event("Permissions fine=$fine coarse=$coarse background=$background")
         if (!fine && !coarse) {
-            update { it.copy(registration = "未注册：缺少位置权限") }
+            started = false
+            update { it.copy(running = false, registration = "未注册：缺少位置权限") }
             event("Cannot start: location permission missing", warning = true)
             return
         }
@@ -187,8 +195,8 @@ class GoogleLocationDiagnostics(
         mainHandler.removeCallbacks(fusedEmptyHint)
         fusedClient.removeLocationUpdates(fusedCallback)
             .addOnFailureListener { error -> event("Fused remove failed ${error.describeError()}", warning = true) }
-        runCatching { locationManager.removeUpdates(nativeListener) }
-        runCatching { locationManager.unregisterGnssStatusCallback(gnssCallback) }
+        runCatching { locationManager?.removeUpdates(nativeListener) }
+        runCatching { locationManager?.unregisterGnssStatusCallback(gnssCallback) }
         update { it.copy(running = false) }
         event("FUSED_DIAG session=${snapshot.sessionId} STOP updates=${snapshot.updateCount}")
     }
@@ -200,7 +208,7 @@ class GoogleLocationDiagnostics(
         val packageText = runCatching {
             val info = appContext.packageManager.getPackageInfo(GOOGLE_PLAY_SERVICES_PACKAGE, 0)
             val enabled = info.applicationInfo?.enabled
-            "version=${info.versionName}/${info.longVersionCode}, enabled=$enabled"
+            "version=${info.versionName}/${PackageInfoCompat.getLongVersionCode(info)}, enabled=$enabled"
         }.getOrElse { "package unavailable: ${it.javaClass.simpleName}" }
         update { it.copy(providerStatus = status, providerPackage = packageText) }
         event("Google Play services status=$status package=[$packageText]")
@@ -208,19 +216,21 @@ class GoogleLocationDiagnostics(
     }
 
     private fun inspectSystemLocation() {
-        val locationEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) locationManager.isLocationEnabled else true
-        val providers = runCatching { locationManager.allProviders }.getOrDefault(emptyList())
-        val enabledProviders = runCatching { locationManager.getProviders(true) }.getOrDefault(emptyList())
+        val manager = locationManager
+        val locationEnabled = if (manager == null) false else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) manager.isLocationEnabled else true
+        val providers = runCatching { manager?.allProviders }.getOrNull().orEmpty()
+        val enabledProviders = runCatching { manager?.getProviders(true) }.getOrNull().orEmpty()
         val wifiScan = runCatching {
             Settings.Global.getInt(appContext.contentResolver, "wifi_scan_always_enabled", -1)
         }.getOrDefault(-1)
         val batteryIgnoring = appContext.getSystemService(PowerManager::class.java)
-            .isIgnoringBatteryOptimizations(appContext.packageName)
+            ?.isIgnoringBatteryOptimizations(appContext.packageName) ?: false
         val summary = "enabled=$locationEnabled, providers=$providers, active=$enabledProviders, wifiScan=$wifiScan, batteryExempt=$batteryIgnoring"
         update { it.copy(systemLocation = summary) }
         event("System location $summary")
     }
 
+    @Suppress("DEPRECATION")
     private fun inspectLocationMode() {
         val mode = runCatching {
             Settings.Secure.getInt(appContext.contentResolver, Settings.Secure.LOCATION_MODE)
@@ -314,14 +324,15 @@ class GoogleLocationDiagnostics(
 
     @SuppressLint("MissingPermission")
     private fun requestNativeComparison() {
+        val manager = locationManager ?: return
         listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).forEach { provider ->
-            val enabled = runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false)
+            val enabled = runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)
             if (!enabled) {
                 event("Native provider=$provider disabled", warning = true)
                 return@forEach
             }
             runCatching {
-                locationManager.requestLocationUpdates(
+                manager.requestLocationUpdates(
                     provider,
                     UPDATE_INTERVAL_MILLIS,
                     0f,
@@ -338,7 +349,8 @@ class GoogleLocationDiagnostics(
 
     @SuppressLint("MissingPermission")
     private fun registerGnssDiagnostics() {
-        runCatching { locationManager.registerGnssStatusCallback(gnssCallback, mainHandler) }
+        val manager = locationManager ?: return
+        runCatching { manager.registerGnssStatusCallback(gnssCallback, mainHandler) }
             .onSuccess { registered -> event("GNSS status registration=$registered", warning = !registered) }
             .onFailure { error -> event("GNSS status registration failed ${error.describeError()}", warning = true) }
     }
@@ -372,11 +384,23 @@ class GoogleLocationDiagnostics(
     private fun event(message: String, warning: Boolean = false) {
         val fullMessage = "FUSED_DIAG session=${snapshot.sessionId} $message"
         if (warning) LocationTraceLog.warn(appContext, fullMessage) else LocationTraceLog.info(appContext, fullMessage)
-        val time = LocalTime.now().format(EVENT_TIME_FORMAT)
+        val time = SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
         update { it.copy(events = (listOf("$time $message") + it.events).take(MAX_UI_EVENTS)) }
     }
 
     private fun publish() = onSnapshot(snapshot)
+
+    private fun Location.safeAgeMillis(): Long {
+        val nowNanos = SystemClock.elapsedRealtimeNanos()
+        val nowUtc = System.currentTimeMillis()
+        val fixNanos = AndroidLocationMapper.sampleElapsedRealtimeNanos(
+            sourceNanos = elapsedRealtimeNanos.takeIf { it > 0L },
+            timestampMillis = time.takeIf { it > 0L } ?: nowUtc,
+            nowNanos = nowNanos,
+            nowUtcMillis = nowUtc,
+        )
+        return (nowNanos - fixNanos).coerceAtLeast(0L) / 1_000_000L
+    }
 
     private fun Location.toDiagnosticLocation(): DiagnosticLocation = DiagnosticLocation(
         provider = provider ?: "unknown",
@@ -387,14 +411,14 @@ class GoogleLocationDiagnostics(
         verticalAccuracyMeters = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && hasVerticalAccuracy()) {
             verticalAccuracyMeters
         } else null,
-        ageMillis = (SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos).coerceAtLeast(0L) / 1_000_000L,
+        ageMillis = safeAgeMillis(),
     )
 
     private fun Location.describe(): String =
         "provider=${provider ?: "unknown"} lat=$latitude lng=$longitude " +
             "accuracy=${takeIf { it.hasAccuracy() }?.accuracy} altitude=${takeIf { it.hasAltitude() }?.altitude} " +
             "verticalAccuracy=${if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && hasVerticalAccuracy()) verticalAccuracyMeters else null} " +
-            "ageMs=${(SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos).coerceAtLeast(0L) / 1_000_000L} mock=$isMock"
+            "ageMs=${safeAgeMillis()} mock=${LocationCompat.isMock(this)}"
 
     private fun Throwable.describeError(): String =
         "${javaClass.simpleName}(message=${message}, status=${(this as? ApiException)?.statusCode})"
@@ -408,7 +432,6 @@ class GoogleLocationDiagnostics(
         const val LAST_LOCATION_REFRESH_MILLIS = 10_000L
         const val FUSED_EMPTY_HINT_DELAY_MILLIS = 6_000L
         val MILESTONES_MILLIS = listOf(5_000L, 15_000L, 30_000L, 60_000L)
-        val EVENT_TIME_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
     }
 }
 

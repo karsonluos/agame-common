@@ -1,1 +1,2 @@
-# Consumer ProGuard rules for iranking.
+-keep interface com.robining.games.ranking.LeaderboardAdapter
+-keep class * implements com.robining.games.ranking.LeaderboardAdapter { public <init>(); }

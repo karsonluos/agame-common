@@ -1,0 +1,461 @@
+# 升级指南（Migration Guide）
+
+本文档记录 `agame-common` 各版本的破坏性变更、行为变更及老版本宿主的升级步骤。
+
+---
+
+## 从 `v1.0.9` 升级到 `v2.0.0`（SDK 化重构 + 轨迹/定位/多引擎地图升级）
+
+本次升级包含两阶段改造：
+- **P0（独立运行、隐私合规与业务剥离）**：新增 `:miaozhi` 模块并剥离 `:frame` 妙智业务资产；广告与支付不再隐式依赖 `:frame`；高德不再写死隐私同意；移除硬编码测试设备 ID；修正 `:gpgsranking` `minSdk=24` 与 R8 规则。
+- **P1（契约收口、依赖边界治理与范式统一）**：5 个契约模块全部启用 Kotlin `explicitApi()`；公开 `LiveData` 收口为只读；`:ipay` 引入强类型 `IPay.PayToken` 并将 `offers` 提上 `IProductDetail`；`:gpay` 收口 Billing 类型泄露；`:iranking` 补齐 `RankingModule` 并统一 SPI + 显式注册；修正 `doOnInitCompleted`、高德地图 `bearing`/增量渲染与定位日志/缓存默认策略；对齐全部模块的 `api`/`implementation` 依赖边界。
+
+---
+
+### 1. `:frame` 业务剥离 & 新增 `:miaozhi` 模块（破坏性变更）
+
+**影响模块**：`:frame`、`:miaozhi`
+
+**变更内容**：
+- `:frame` 移除了妙智 8 款游戏的 Logo 图片（`logo_*.png`）、多语言游戏文案（`game_*`）、`GameContext.PACKAGE_NAME_*` 常量、`enum class Game`、硬编码的妙智官网/隐私/条款/商店链接，以及 Manifest 中的 `<queries>` 和 `ACCESS_WIFI_STATE` / `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` / `AD_ID` 权限。
+- 以上妙智专属资产、常量、游戏目录与 `<queries>` 已完整迁移至新模块 `:miaozhi`（坐标：`com.github.karsonluos.agame-common:miaozhi:v2.0.0`）。
+- `:frame` 的 `GameCenter` 改为默认留空的可配置对象，通过 `GameCenter.configure(...)` 与 `RecommendedApp` 注入品牌链接和推荐列表；未配置链接或推荐列表时，`SettingFragment` 自动隐藏对应条目。
+
+#### 升级方式 A：妙智自有游戏项目（推荐，几乎零改动）
+
+**Gradle 依赖替换**：
+
+```kotlin
+// 老版本（v1.0.9）
+implementation("com.github.karsonluos.agame-common:frame:v1.0.9")
+
+// 新版本：替换为 miaozhi（已通过 api 传递 :frame）
+implementation("com.github.karsonluos.agame-common:miaozhi:v2.0.0")
+```
+
+引入 `:miaozhi` 后，`MiaozhiStartupInitializer` 会在启动时自动执行 `Miaozhi.applyToFrame(context)`，自动恢复：
+1. 妙智隐私政策、服务条款、联系我们、开发者主页 URL；
+2. 设置页 8 款游戏推荐列表与图标/文案；
+3. 开屏页按包名匹配游戏 Logo（若宿主未手动设置 `SplashManager.overrideLogoResId`）；
+4. 8 款游戏包名的 Manifest `<queries>`。
+
+**代码引用迁移（仅当宿主代码直接引用了旧常量/枚举时）**：
+
+```kotlin
+// 老版本（v1.0.9）
+import com.robining.games.frame.common.Game
+import com.robining.games.frame.common.GameCenter
+import com.robining.games.frame.common.GameContext
+
+val url = GameCenter.URL_PRIVACY_POLICY
+val pkg = GameContext.PACKAGE_NAME_KLOTSKI
+val game = Game.findByPackageName(packageName)
+
+// 新版本
+import com.robining.games.miaozhi.MiaozhiBrand
+import com.robining.games.miaozhi.MiaozhiGame
+
+val url = MiaozhiBrand.URL_PRIVACY_POLICY
+val pkg = MiaozhiBrand.PACKAGE_NAME_KLOTSKI
+val game = MiaozhiGame.findByPackageName(packageName)
+```
+
+> 若宿主禁用了 `androidx.startup`，请在 `Application.onCreate()` 中手动调用 `Miaozhi.applyToFrame(this)`。
+
+#### 升级方式 B：非妙智通用项目
+
+继续依赖 `:frame`，按需在 `Application.onCreate()` 中注入宿主自己的品牌链接与推荐列表：
+
+```kotlin
+import com.robining.games.frame.common.GameCenter
+import com.robining.games.frame.common.RecommendedApp
+
+GameCenter.configure(
+    privacyPolicyUrl = "https://example.com/privacy",
+    termsOfServiceUrl = "https://example.com/terms",
+    contactUsUrl = "https://example.com/contact",
+    recommendedApps = listOf(
+        RecommendedApp(
+            nameResId = R.string.other_app_name,
+            introduceResId = R.string.other_app_desc,
+            iconResId = R.mipmap.other_app_icon,
+            packageName = "com.example.otherapp",
+        ),
+    ),
+)
+```
+
+> **权限检查**：`:frame` 不再向宿主合并 `READ_EXTERNAL_STORAGE`、`WRITE_EXTERNAL_STORAGE`、`ACCESS_WIFI_STATE` 和 `com.google.android.gms.permission.AD_ID`。如业务自身需要这些权限，请在宿主 `AndroidManifest.xml` 中显式声明（注：集成 AdMob SDK 时，Google Ads SDK 自身清单仍会按官方规则声明 `AD_ID`）。
+
+---
+
+### 2. 广告模块解耦 `:frame` & 移除硬编码测试设备 ID（行为变更）
+
+**影响模块**：`:iads`、`:ads_admob`、`:admob_next_gen`
+
+**变更内容**：
+- `:ads_admob` 与 `:admob_next_gen` 不再依赖 `:frame`（已移除 `compileOnly project(":frame")`），现可独立集成；进程前后台与网络恢复由 `:iads` 内置的 `AdProcessObserver` 自管。
+- 广告实现不再内部读取 `frame` 的 `PrivacyManager.isAgree()`。
+- 移除了硬编码在源码中的两个测试设备 ID。
+
+**老版本升级方式**：
+
+```kotlin
+// 老版本（v1.0.9）：隐式依赖 frame 的 PrivacyManager.isAgree()，且内置写死的测试设备 ID
+IAds.preInit(
+    application,
+    IAds.Config(
+        appId = "...",
+        bannerId = "...",
+    ),
+)
+IAds.ready()
+
+// 新版本：按需显式传入隐私状态回调与调试期测试设备 ID
+IAds.preInit(
+    application,
+    IAds.Config(
+        appId = "...",
+        bannerId = "...",
+        // 若宿主沿用 frame 的 PrivacyManager，可显式透传；若仅在同意后才调用 ready()，可省略（默认 true）
+        isPrivacyAgreed = { PrivacyManager.isAgree() },
+        // 仅在 Debug/QA 构建下传入测试设备 ID
+        testDeviceIds = if (BuildConfig.DEBUG) listOf("YOUR_TEST_DEVICE_ID") else emptyList(),
+    ),
+)
+// 用户同意后再调用
+IAds.ready()
+```
+
+---
+
+### 3. 高德地图与高德定位隐私同意改为宿主显式上报（破坏性行为变更）
+
+**影响模块**：`:imap`、`:amapmap`、`:ilocation`、`:amaplocation`
+
+**变更内容**：
+- `AmapMapAdapter.initialize()` 和 `AmapLocationAdapter.createProvider()/createDiagnostics()` 不再写死 `updatePrivacyShow(..., true, true)` 与 `updatePrivacyAgree(..., true)`。
+- 未先上报同意状态时：
+  - 调用 `MapRuntime.initialize(context)` 会抛出 `IllegalStateException`；
+  - 调用 `AmapLocationProvider.start(listener)`（原 `AmapTrajectoryLocationProvider`）会回调 `listener.onError(LocationErrorCode.PRIVACY_NOT_AGREED, ...)` 并返回 `false`。
+- `AmapLocationProvider` 新增 `coordType` 判断，仅在非 WGS-84 时做 GCJ-02 → WGS-84 转换。
+
+**老版本升级方式**：
+
+```kotlin
+// 老版本（v1.0.9）
+MapModule.select("amap")
+MapRuntime.initialize(this)
+
+LocationModule.select("amap-location")
+val provider = LocationModule.createProvider(this)
+
+// 新版本：在向用户展示隐私政策并获得明确同意后，显式上报再初始化/定位
+MapModule.select("amap")
+MapRuntime.updatePrivacyConsent(this, privacyShown = true, privacyAgreed = true)
+MapRuntime.initialize(this)
+
+LocationModule.select("amap-location")
+LocationModule.updatePrivacyConsent(this, privacyShown = true, privacyAgreed = true)
+val provider = LocationModule.createProvider(this)
+```
+
+> 使用 `LocationModule.createAllDiagnostics(...)` 做多源诊断对比且包含高德时，如需启用高德诊断，可通过 `LocationModule.updatePrivacyConsent(context, "amap-location", true, true)` 单独授权。
+
+---
+
+### 4. `:gpay` 解除 `:frame` 依赖并支持无 Startup 初始化（兼容升级）
+
+**影响模块**：`:gpay`
+
+**变更内容**：
+- 移除 `compileOnly project(":frame")`，显式引入 `kotlinx-coroutines-android`，自管前后台与网络重连监听，支持脱离 `:frame` 独立使用。
+- `AndroidManifest.xml` 中 `InitializationProvider` 补齐 `tools:node="merge"`。
+- `ownProductIdsLiveData` 改为发布不可变快照 `Set<String>`，避免多线程遍历并发修改异常。
+- 若宿主禁用了 `androidx.startup`，现可调用新增重载 `GPay.init(context, configuration)`；默认开启 Startup 的旧宿主无需改动代码。
+
+---
+
+### 5. `:gpgsranking` 提高 `minSdk` 至 24 & 补齐 R8 规则（构建配置变更）
+
+**影响模块**：`:iranking`、`:gpgsranking`
+
+**变更内容**：
+- `:gpgsranking` 的 `minSdk` 从 `23` 修正为 `24`（与 `play-services-games-v2:22.0.0` 实际要求一致）。
+- `:iranking` 和 `:gpgsranking` 的 `consumer-rules.pro` 补齐 `LeaderboardAdapter` SPI keep 规则，开启 R8 后无需宿主手写 keep。
+
+**老版本升级方式**：
+- 依赖 `:gpgsranking` 的宿主需确保模块 `minSdk >= 24`。
+
+---
+
+### 6. 公开 `LiveData` 状态收口为只读 & `doOnInitCompleted` 时机修正（破坏性变更 / 行为变更）
+
+**影响模块**：`:iads`、`:ads_admob`、`:admob_next_gen`、`:ipay`、`:gpay`
+
+**变更内容**：
+- 以下公开状态属性由 `MutableLiveData` 收口为只读 `LiveData`（禁止外部直接 `.value = ...` 或 `.postValue(...)`）：
+  - `AdsProvider.rewardAdState`、`IAds.rewardAdState`
+  - `NextGenAdManager.initializationState`
+  - `IPay.ownProductIdsLiveData`
+- `GPay.ownProductIds` 收口为私有，宿主通过 `IPay.ownProductIdsLiveData` 或 `IPay.isOwn(product)` 读取已购状态。
+- `Ads` 与 `NextGenAdManager` 的 `doOnInitCompleted(...)` 改为在 `MobileAds.initialize(...)` **真正回调完成后**才触发（此前在 `ready()` 启动时即提前触发）。
+
+**老版本升级方式**：
+
+```kotlin
+// 老版本（v1.0.9）
+val state: MutableLiveData<Boolean> = IAds.rewardAdState
+val owned: MutableSet<String> = GPay.ownProductIds
+
+// 新版本
+val state: LiveData<Boolean> = IAds.rewardAdState
+val owned: Set<String> = IPayManager.ownProductIdsLiveData.value.orEmpty()
+```
+
+---
+
+### 7. `:ipay` 引入强类型 `IPay.PayToken`、补齐 `IProductDetail.offers` & `:gpay` 收口 Billing 类型（破坏性变更）
+
+**影响模块**：`:ipay`、`:gpay`
+
+**变更内容**：
+- 新增不透明标记接口 `IPay.PayToken`，替代原弱类型 `Any`：
+  - `IPay.startPay(..., token: PayToken)`、`ProductDetail.token`、`PayOffer.token`、`PricePhase.token` 均改为 `IPay.PayToken`。
+  - 新增带生命周期与回调的 `IPay.startPay(activity, product, offer, lifecycle, callback)` 重载。
+- `IPay.IProductDetail` 提升公共属性 `val content: String` 与 `val offers: List<PayOffer>`，调用方无需强转即可直接访问 `detail.offers`。
+- `IPayManager` 移除 `pay!!` 裸 NPE：未注册时访问 `ownProductIdsLiveData` 返回空只读 `LiveData`，调用其他方法抛出带指引的 `IllegalStateException`；新增 `IPayManager.isRegistered` 与 `reset()`。
+- `:gpay` 收口内部实现细节，不再对外泄露 `com.android.billingclient.api.*` 类型：
+  - `SubsPayToken`、`OneTimePayToken`、`GPay.queryProductDetail(...)` 改为 `internal`；
+  - `GPayException` 由 `val billingResult: BillingResult` 改为中立字段 `val responseCode: Int` 与 `val debugMessage: String`。
+
+**老版本升级方式**：
+
+```kotlin
+// 老版本（v1.0.9）
+val detail = IPayManager.queryDetail(product).getOrThrow() ?: return
+val token: Any = when (detail) {
+    is IPay.ProductDetail -> detail.token
+    is IPay.SubProductDetail -> detail.pricePhases.first().token
+}
+IPayManager.startPay(activity, product, token, lifecycle, callback)
+
+// 错误处理（老版本直接访问 Google BillingResult）
+if (error is GPayException) {
+    val code = error.billingResult.responseCode
+}
+
+// 新版本：统一通过 detail.offers 与 PayOffer 发起支付
+val detail = IPayManager.queryDetail(product).getOrThrow() ?: return
+val offer = detail.offers.firstOrNull() ?: return
+IPayManager.startPay(activity, product, offer, lifecycle, callback)
+
+// 错误处理（新版本使用中立字段）
+if (error is GPayException) {
+    val code = error.responseCode
+}
+```
+
+---
+
+### 8. 统一 SPI + 显式注册入口 & 新增 `RankingModule`（新增能力 / 行为变更）
+
+**影响模块**：`:iranking`、`:imap`、`:ilocation`
+
+**变更内容**：
+- `:iranking` 新增 `RankingModule`，提供与 `MapModule`、`LocationModule` 一致的 `ServiceLoader` SPI 发现与 `select(adapterId)` / `register(adapter, select = true)` / `reset()` 入口（仍兼容直接 `GooglePlayGamesLeaderboardAdapter()` 构造）。
+- `MapModule` 与 `LocationModule` 新增 `register(adapter, select = false)`、`selectedAdapterIdOrNull` 和 `reset()`，方便单测与自定义适配器注册。
+
+**新版本推荐写法**：
+
+```kotlin
+// 排行榜统一入口（与 MapModule / LocationModule 风格一致）
+RankingModule.select("google-play-games")
+RankingModule.submitScore(activity, "leaderboard_id", 12_500L)
+```
+
+---
+
+### 9. 定位日志默认关闭 & 地图/定位策略可配置化（行为变更）
+
+**影响模块**：`:ilocation`、`:amapmap`、`:mapboxmap`
+
+**变更内容**：
+- `LocationTraceLog.isEnabled` 默认改为 **`false`**（不再在生产环境静默向 Logcat 和磁盘写入明文经纬度），诊断场景请通过 `LocationModule.configure(enableTraceLog = true)` 显式开启；`LastLocationStore` 可通过 `enableLastLocationCache = false` 关闭并支持 `clear(context)`。
+- `LocationAdapter` 新增可选扩展方法 `suspend fun reverseGeocode(...)`，`LocationReverseGeocoder.reverse(...)` 优先委派给当前选中的 Adapter，再回退到系统 `Geocoder`。
+- `MapboxConfig.disableTelemetry`（默认 `true`）开放给宿主配置，不再只能硬编码关闭 Mapbox 遥测。
+- `AmapMapCanvas` 修复了手势旋转后 `controller.bearing` 不更新、每次重组全量重建 Polyline/Marker 以及忽略 `marker.size` 的问题；`AmapMapAdapter.MapCanvas` 改为校验 controller 类型后抛出明确异常。
+
+**老版本升级方式（仅当宿主依赖定位诊断日志文件时）**：
+
+```kotlin
+// 新版本：仅在调试或诊断页开启定位落盘日志
+LocationModule.configure(
+    enableTraceLog = BuildConfig.DEBUG,
+    enableLastLocationCache = true,
+)
+```
+
+---
+
+### 10. 依赖传递边界修正（构建配置变更）
+
+**影响模块**：`:imap`、`:ipay`、`:gpay`、`:admob_next_gen`、`:amapmap`、`:mapboxmap`、`:amaplocation`、`:googlelocation`、`:gpgsranking`
+
+**变更内容**：
+- `:admob_next_gen` 将 `ads-mobile-sdk` 由 `api` 改为 `implementation`，不再向宿主泄露 GMA Next-Gen 内部类；若宿主直接引用了 `com.google.android.libraries.ads.mobile.sdk.*`，请迁移到 `:iads` 接口或自行声明依赖。
+- `:ads_admob` 移除未使用的 `androidx.startup:startup-runtime` 依赖，并将 `Ads.showBannerAdIn(container, adUnitId, adRequest: AdRequest)` 标记 `@Deprecated`，请迁移至 `IAds.showBannerAdIn(container, adUnitId, IAds.RequestOptions(...))`。
+- `:ipay` 移除未使用的 `material` 及 `api(androidx.startup)`（`startup-runtime` 收归 `:gpay` 内部声明），并将公开 ABI 所需的 `appcompat` / `lifecycle` 显式标为 `api`；`:imap` 将公开 ABI 所需的 Compose UI / Graphics 显式标为 `api`。
+- 6 个实现模块（`:gpay`、`:amapmap`、`:mapboxmap`、`:amaplocation`、`:googlelocation`、`:gpgsranking`）统一改为通过 `api` 传递各自对应的契约模块。
+- 5 个契约模块（`:iads`、`:ipay`、`:imap`、`:ilocation`、`:iranking`）已全部开启 Kotlin `explicitApi()`。
+
+---
+
+### 11. 定位与地图契约去业务化重构（破坏性变更 / 行为变更）
+
+**影响模块**：`:ilocation`、`:amaplocation`、`:googlelocation`、`:imap`、`:mapboxmap`、`:iads`
+
+**变更内容**：
+- **`:ilocation` 去轨迹化重构**：
+  - `TrajectoryLocationProvider` 重命名为 `LocationProvider`，`TrajectoryLocationSample` 重命名为 `LocationSample`；
+  - 移除业务专属字段 `motionProcessed`，新增标准字段 `bearingDegrees: Double? = null`；
+  - 新增 `LocationRequestOptions(priority, intervalMillis, minUpdateIntervalMillis, enableBearingUpdates = false)` 与 `LocationPriority`（`HIGH_ACCURACY` / `BALANCED_POWER` / `LOW_POWER`），`LocationProvider.start(listener, options)` 按需控制频率、精度与罗盘传感器（`LocationModule.currentLocation` 不再误启旋转传感器）；
+  - `LocationProvider.Listener.onError` 新增结构化错误码 `LocationErrorCode`（`PERMISSION_DENIED`、`PRIVACY_NOT_AGREED`、`LOCATION_DISABLED`、`PROVIDER_UNAVAILABLE`、`SDK_ERROR`）；
+  - `AmapTrajectoryLocationProvider` 重命名为 `AmapLocationProvider`，`HybridTrajectoryLocationProvider` 重命名为 `GoogleHybridLocationProvider`，且两者的 `id` 统一与对应 `Adapter.id` 对齐；
+  - `LocationDiagnosticSnapshot` 默认占位字段去中文硬编码（改为 `"--"`）。
+- **`:imap` & `:mapboxmap` 路线渲染与参数对齐**：
+  - `AppMap` 的 `mapName` 改为可选参数（默认 `""`），`MapRoutePoint.recordedAtMillis` 改为可选（默认 `0L`）；
+  - 新增 `MapRouteStyle`（`SOLID` / `SPEED_GRADIENT`），`MapRoute.style` 默认 `SOLID`：Mapbox 与高德默认均严格按 `route.color` 绘制全部点位（不再默认按 >30 m/s 丢点并忽略 `route.color`）；运动轨迹测速渐变场景显式传 `style = MapRouteStyle.SPEED_GRADIENT`。
+- **`:iads` 消除重载歧义**：移除 `IAds.doOnInitCompleted(listener: () -> Unit)` 冗余重载，统一保留 `IAds.doOnInitCompleted(listener: (IAds) -> Unit)`，使 Kotlin 尾随 Lambda `IAds.doOnInitCompleted { ... }` 可直接编译。
+- **`:ipay` 新增集合重载**：新增默认方法 `IPay.queryDetails(products: List<IProduct>)`（兼容保留原有 `Array<IProduct>`）。
+
+**老版本升级方式**：
+
+```kotlin
+// 老版本（v1.0.9）定位
+val provider: TrajectoryLocationProvider = LocationModule.createProvider(context)
+provider.start(object : TrajectoryLocationProvider.Listener {
+    override fun onLocation(sample: TrajectoryLocationSample) { ... }
+    override fun onError(message: String, cause: Throwable?) { ... }
+})
+
+// 新版本定位：标准命名 + 可配置请求选项 + 结构化错误码
+val provider: LocationProvider = LocationModule.createProvider(context)
+provider.start(
+    listener = object : LocationProvider.Listener {
+        override fun onLocation(sample: LocationSample) { ... }
+        override fun onBearing(degrees: Double) { ... }
+        override fun onError(code: LocationErrorCode, message: String, cause: Throwable?) {
+            when (code) {
+                LocationErrorCode.PERMISSION_DENIED -> { /* 引导授权 */ }
+                LocationErrorCode.PRIVACY_NOT_AGREED -> { /* 展示隐私弹窗 */ }
+                LocationErrorCode.LOCATION_DISABLED -> { /* 引导开启系统定位 */ }
+                else -> { /* 通用错误提示 */ }
+            }
+        }
+    },
+    options = LocationRequestOptions(
+        priority = LocationPriority.HIGH_ACCURACY,
+        intervalMillis = 1_000L,
+        enableBearingUpdates = true, // 需要电子罗盘/航向回调时显式开启
+    ),
+)
+
+// 新版本地图：运动轨迹速度渐变需显式指定 MapRouteStyle.SPEED_GRADIENT
+val route = MapRoute(
+    points = points,
+    color = Color.Blue,
+    id = "workout-route",
+    style = MapRouteStyle.SPEED_GRADIENT,
+)
+```
+
+---
+
+### 12. 新增 `:trajectory` 纯 Kotlin/JVM 轨迹引擎、`:googlemap` SPI 模块，并升级 `:imap` / `:ilocation`（破坏性变更 / 新增模块）
+
+**影响模块**：`:trajectory`（新增）、`:googlemap`（新增）、`:imap`、`:mapboxmap`、`:amapmap`、`:ilocation`、`:googlelocation`、`:amaplocation`
+
+**变更内容**：
+- **新增纯 JVM 模块 `:trajectory`（`com.robining.games.trajectory.*`）**：
+  - 零 Android/地图依赖，开启 `explicitApi()`，提供：
+    - 在线轨迹管线：`TrajectoryProcessor`（三态运动状态机 `STATIONARY`/`UNCERTAIN`/`MOVING`、4 状态局部 ENU CV-KF、NIS 异常检验、3 点重定位确认队列、启动/静止锚点）与 `TrajectoryPolicy`；
+    - 离线后处理：`TrajectoryPostProcessor.smoothAndSimplify(...)`（RTS 双向卡尔曼平滑 + 米制 Douglas-Peucker）、`recalculateMetrics(...)`、`canJoinRecordingRecovery(...)`；
+    - 实时速度融合：`LiveSpeedProcessor`、`ImuSpeedFusion`（GNSS + IMU 加速度积分 + 步频自适应步长 + 零速更新锁零）；
+    - 几何与配色：`GeoMath`（Haversine 距离/航向、WGS-84 ↔ GCJ-02）、`RouteGeometry`（分段、断档 gap、孤立尖刺剔除、DP + 单调 Fritsch-Carlson Catmull-Rom 平滑、跨日界线 `cameraForPoints`、方向箭头切线与缩放自适应采样、回放时间轴与 `RouteLineMeasure`）、`RouteColorScale`（速度/海拔渐变色相公式、自适应分段合并、回放置灰 `grayPlayedPrefix`）。
+- **`:ilocation` & `:googlelocation` 增强（向后兼容）**：
+  - `LocationSample` 新增默认字段 `courseAccuracyDegrees`、`isPreciseSource`、`providerName` 及 `toTrajectorySample()` 转换方法；
+  - 新增 `LocationFixPolicy`、`FixSupplementPolicy`、`AndroidLocationMapper` 和 `ImuMotionSource` / `StepCounterBatches`；
+  - `GoogleHybridLocationProvider` 在 `HIGH_ACCURACY` 下升级为「原生 GPS 主源 + GMS Fused 5s 补字段 / GPS 静默 10s 升主源」，显式避开国产 ROM 篡改的 `LocationManager.FUSED_PROVIDER`。
+- **`:imap` 全面升级 & 新增 `:googlemap` SPI 模块（`id = "google"`）**：
+  - **多引擎运行时切换**：`MapModule.adapter(adapterId)`、`MapRuntime.initialize(context, adapterId)`、`rememberAppMapController(initialCamera, adapterId)`、`AppMap(adapterId = ...)`、`MapSnapshotRenderer.renderRoute(..., adapterId = ...)` 均支持按 `adapterId` 指定引擎，同时兼容原有 `MapModule.select(...)`。
+  - **坐标口径归属地图类型**：`MapAdapter.defaultCoordinateSystem` 声明该引擎固有坐标系（`:mapboxmap` 内置样式为 `WGS84`、`:googlemap` 与 `:amapmap` 为 `GCJ02`）；外部样式通过 `MapStyleSpec.CustomUri(styleUri, coordinateSystem, darkScrimAlpha, importProperties)` 声明自身坐标系，`:imap` 对外全程保持 WGS-84。
+  - **`AppMapController` 能力扩展**：新增 `camera`、`moveTo(camera, animate = false)`、`fitBounds(points, insets, animate)`、`project`/`unproject`、`observeCamera`、绕过 Compose 重组的 `moveMarker(id, coordinate, rotationDegrees)` 快通道、`captureSnapshot` 以及 3D 俯仰透视航向角转换 `screenRotationForBearing(coordinate, trueNorthBearingDegrees)`。
+  - **覆盖物与路线模型升级（破坏性变更）**：
+    - `MapMarker` 新增必填 `id: String` 与强类型 `icon: MapMarkerIcon`（`Resource(resId)` / `BitmapImage(bitmap)`），支持 `anchorX/Y`、`mapBearingDegrees`、`flat`、`zIndex`、`draggable`（提供 `MapMarker.fromResource(...)` 便捷工厂）；
+    - `MapRoute` 由单段 `points` 升级为多段 `segments: List<List<MapRoutePoint>>`（提供 `MapRoute.singleSegment(...)` 便捷工厂），新增 `MapRouteStyle.ALTITUDE_GRADIENT`、`widthDp`、`outlineColor`/`outlineWidthDp`、`smooth`、`gaps`（断档虚线）、`showDirectionArrows`、`playbackProgress`（回放置灰不重建几何），并可通过 `PreparedMapRoute.playbackCursor(pointPosition)` 计算紧贴平滑曲线的回放游标与进度；
+    - 新增 `MapPolygon`（含 `holes` 带洞多边形），`AppMap` 新增 `routes: List<MapRoute>`、`polygons`、`interactive`、`trafficEnabled`、`onMapLongClick`、`onMarkerClick`、`onMarkerDragEnd`（同时保留接受单 `route` 和 `appearance` 的便捷重载）。
+  - **新增 `:googlemap` 模块**：独立 SPI 模块（`id = "google"`），接入官方 Google Maps SDK（需在宿主声明 `com.google.android.geo.API_KEY`，详见 `MAP_KEYS.md`）；`:mapboxmap` 与 `:amapmap` 同步对齐上述全部新能力。
+
+**老版本升级方式**：
+
+```kotlin
+// 老版本（MapMarker / MapRoute）
+val marker = MapMarker(
+    coordinate = MapCoordinate(31.23, 121.47),
+    iconResourceId = R.drawable.ic_pin,
+    size = 0.55,
+    rotationDegrees = 45.0,
+)
+val route = MapRoute(
+    points = points,
+    color = Color.Blue,
+    id = "workout-route",
+    style = MapRouteStyle.SPEED_GRADIENT,
+)
+
+// 新版本（按 id 增量更新 + 多段/单段工厂 + 多引擎支持）
+val marker = MapMarker.fromResource(
+    id = "start-pin",
+    coordinate = MapCoordinate(31.23, 121.47),
+    iconResourceId = R.drawable.ic_pin,
+    size = 0.55,
+    rotationDegrees = 45.0,
+)
+val route = MapRoute.singleSegment(
+    id = "workout-route",
+    points = points,
+    color = Color.Blue,
+    style = MapRouteStyle.SPEED_GRADIENT,
+    showDirectionArrows = true,
+)
+
+// 如需同时集成 Mapbox + Google Maps 并在运行时切换：
+val controller = rememberAppMapController(adapterId = activeEngineId)
+AppMap(
+    adapterId = activeEngineId,
+    controller = controller,
+    style = MapStyleSpec.Standard(MapAppearance.DARK),
+    routes = listOf(route),
+    markers = listOf(marker),
+    polygons = polygons,
+    trafficEnabled = showTraffic,
+)
+```
+
+---
+
+### 升级自查清单
+
+- [ ] 妙智项目已将 `:frame` 依赖替换为 `:miaozhi`，并迁移直接引用 `Game` / `GameCenter.URL_*` / `GameContext.PACKAGE_NAME_*` 的代码。
+- [ ] 使用高德地图或高德定位的宿主，已在用户同意隐私后调用 `MapRuntime.updatePrivacyConsent` / `LocationModule.updatePrivacyConsent`。
+- [ ] 使用定位模块的宿主已将 `TrajectoryLocationProvider` / `TrajectoryLocationSample` 迁移为 `LocationProvider` / `LocationSample`，补齐 `onError(code, message, cause)`，并在需要指南针/航向回调时传 `LocationRequestOptions(enableBearingUpdates = true)`。
+- [ ] 使用地图模块的宿主已将 `MapMarker` 迁移为带 `id` 与 `MapMarkerIcon`（或 `MapMarker.fromResource(...)`），将 `MapRoute(points = ...)` 迁移为 `MapRoute(segments = ...)` 或 `MapRoute.singleSegment(...)`。
+- [ ] 引入 `:googlemap` 的宿主已确保 `minSdk >= 24` 并在 `AndroidManifest.xml` 中配置 `com.google.android.geo.API_KEY`（详见 `MAP_KEYS.md`）。
+- [ ] 广告接入方已按需配置 `IAds.Config.isPrivacyAgreed`，且 Debug 包需要测试广告时已通过 `testDeviceIds` 传入；检查是否依赖了 `doOnInitCompleted` 的旧提前触发时机。
+- [ ] 检查宿主代码中对 `IAds.rewardAdState`、`NextGenAdManager.initializationState`、`IPay.ownProductIdsLiveData` 的类型声明已改为只读 `LiveData`，且不再直接访问 `GPay.ownProductIds`、`GPay.queryProductDetail` 或 `GPayException.billingResult`。
+- [ ] 若宿主直接传递自定义 `Any` 作为支付 token，已改为使用 `detail.offers` / `IPay.PayToken`。
+- [ ] 若宿主依赖定位轨迹诊断日志文件，已在调试或诊断入口调用 `LocationModule.configure(enableTraceLog = true)`。
+- [ ] 若宿主直接引用了 GMA Next-Gen SDK 类（而非仅用 `IAds`），已迁移至 `IAds` 或在宿主显式添加 `ads-mobile-sdk` 依赖。
+- [ ] 依赖 `:gpgsranking` 的宿主 `minSdk >= 24`。
+- [ ] 如宿主业务依赖存储或 `ACCESS_WIFI_STATE` 权限，已确认在宿主自身 `AndroidManifest.xml` 中声明。

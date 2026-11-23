@@ -27,6 +27,7 @@ data. New UI should render `offers` so the player can select a plan or discount.
   `pricePhases`, and optional `discount` information, and keep the provider
   checkout payload in `PayOffer.token`.
 
-`PayOffer.token` is intentionally opaque. The abstract library never assumes a
-Google Play class, so providers such as Huawei IAP, Samsung Galaxy Store, Amazon
-Appstore, or a server-hosted checkout can implement the same contract.
+`PayOffer.token` uses the opaque `IPay.PayToken` marker interface. The abstract
+library never assumes a Google Play class, so providers such as Huawei IAP,
+Samsung Galaxy Store, Amazon Appstore, or a server-hosted checkout can implement
+the same contract with compile-time token type safety.

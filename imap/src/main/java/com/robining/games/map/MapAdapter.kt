@@ -4,35 +4,95 @@ import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 
-interface AppMapController {
-    val bearing: Double
-    fun moveTo(camera: MapCamera)
+/**
+ * Engine-agnostic map camera and fast-path imperative control surface.
+ * All geographic coordinates are strictly WGS-84; adapters handle datum projection internally.
+ */
+public interface AppMapController {
+    /** Current camera pose in WGS-84, or null before the underlying map view is ready. */
+    public val camera: MapCamera?
 
-    /** 用户手势开始移动地图时回调（拖拽/双指缩放/旋转/双指推移）；程序化 moveTo 不触发。回调在主线程。 */
-    fun setOnUserCameraMoved(listener: (() -> Unit)?)
+    /** Current map camera bearing in degrees in the range `[0.0, 360.0)`. */
+    public val bearing: Double
+
+    public fun moveTo(camera: MapCamera, animate: Boolean = false)
+
+    /** Fits [points] into the visible viewport accounting for overlaid UI [insets]. */
+    public fun fitBounds(
+        points: List<MapCoordinate>,
+        insets: MapEdgeInsets = MapEdgeInsets(),
+        animate: Boolean = false,
+    ): Boolean = false
+
+    /** Projects a WGS-84 [coordinate] to viewport pixels, or null if map is not ready. */
+    public fun project(coordinate: MapCoordinate): Offset? = null
+
+    /** Unprojects viewport pixels to a WGS-84 [MapCoordinate], or null if map is not ready. */
+    public fun unproject(offset: Offset): MapCoordinate? = null
+
+    /** Subscribes to camera changes; close the returned [AutoCloseable] to unsubscribe. */
+    public fun observeCamera(onChange: () -> Unit): AutoCloseable = AutoCloseable {}
+
+    /** Invoked on the main thread when a user gesture begins moving the camera. */
+    public fun setOnUserCameraMoved(listener: (() -> Unit)?)
+
+    /**
+     * Imperatively repositions an existing marker by [id] without triggering Compose recomposition.
+     * Useful for high-frequency dragging or frame-by-frame playback cursors.
+     */
+    public fun moveMarker(
+        id: String,
+        coordinate: MapCoordinate,
+        rotationDegrees: Float? = null,
+    ): Unit = Unit
+
+    /** Captures a live viewport snapshot bitmap when supported by the underlying map view. */
+    public fun captureSnapshot(onResult: (Bitmap?) -> Unit): Unit = onResult(null)
 }
 
-/** Implemented by a concrete map SDK module and discovered at runtime. */
-interface MapAdapter {
-    val id: String
-    fun initialize(context: Context)
+/** Implemented by a concrete map SDK module and discovered via SPI or registered explicitly. */
+public interface MapAdapter {
+    public val id: String
+
+    /** Inherent coordinate datum of this map SDK's built-in styles. */
+    public val defaultCoordinateSystem: MapCoordinateSystem
+
+    /**
+     * Reports host-owned user privacy compliance state to the underlying map SDK.
+     * Providers that require explicit privacy consent (such as AMap) must not fabricate
+     * consent internally and rely on this call.
+     */
+    public fun updatePrivacyConsent(
+        context: Context,
+        privacyShown: Boolean,
+        privacyAgreed: Boolean,
+    ): Unit = Unit
+
+    public fun initialize(context: Context)
 
     @Composable
-    fun rememberController(initialCamera: MapCamera): AppMapController
+    public fun rememberController(initialCamera: MapCamera): AppMapController
 
     @Composable
-    fun MapCanvas(
+    public fun MapCanvas(
         modifier: Modifier,
         mapName: String,
         controller: AppMapController,
-        appearance: MapAppearance,
-        route: MapRoute?,
+        style: MapStyleSpec,
+        routes: List<MapRoute>,
         markers: List<MapMarker>,
+        polygons: List<MapPolygon>,
+        interactive: Boolean,
+        trafficEnabled: Boolean,
         onMapClick: ((MapCoordinate) -> Boolean)?,
+        onMapLongClick: ((MapCoordinate) -> Unit)?,
+        onMarkerClick: ((String) -> Unit)?,
+        onMarkerDragEnd: ((String, MapCoordinate) -> Unit)?,
     )
 
-    fun renderRouteSnapshot(
+    public fun renderRouteSnapshot(
         context: Context,
         points: List<MapCoordinate>,
         width: Int,

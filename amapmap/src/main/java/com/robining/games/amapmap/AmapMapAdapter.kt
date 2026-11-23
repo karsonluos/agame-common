@@ -8,18 +8,48 @@ import androidx.compose.ui.Modifier
 import com.amap.api.maps.MapsInitializer
 import com.robining.games.map.AppMapController
 import com.robining.games.map.MapAdapter
-import com.robining.games.map.MapAppearance
 import com.robining.games.map.MapCamera
 import com.robining.games.map.MapCoordinate
+import com.robining.games.map.MapCoordinateSystem
 import com.robining.games.map.MapMarker
+import com.robining.games.map.MapPolygon
 import com.robining.games.map.MapRoute
+import com.robining.games.map.MapStyleSpec
+
+internal object AmapMapPrivacy {
+    @Volatile
+    var isConsentGranted: Boolean = false
+        private set
+
+    fun updateConsent(
+        context: Context,
+        privacyShown: Boolean,
+        privacyAgreed: Boolean,
+    ) {
+        val appContext = context.applicationContext
+        MapsInitializer.updatePrivacyShow(appContext, privacyShown, privacyShown)
+        MapsInitializer.updatePrivacyAgree(appContext, privacyAgreed)
+        isConsentGranted = privacyShown && privacyAgreed
+    }
+}
 
 class AmapMapAdapter : MapAdapter {
-    override val id: String = "amap"
+    override val id: String = ID
+
+    override val defaultCoordinateSystem: MapCoordinateSystem = MapCoordinateSystem.GCJ02
+
+    override fun updatePrivacyConsent(
+        context: Context,
+        privacyShown: Boolean,
+        privacyAgreed: Boolean,
+    ) {
+        AmapMapPrivacy.updateConsent(context, privacyShown, privacyAgreed)
+    }
 
     override fun initialize(context: Context) {
-        MapsInitializer.updatePrivacyShow(context.applicationContext, true, true)
-        MapsInitializer.updatePrivacyAgree(context.applicationContext, true)
+        check(AmapMapPrivacy.isConsentGranted) {
+            "AMap privacy consent has not been granted. Call MapRuntime.updatePrivacyConsent(context, privacyShown = true, privacyAgreed = true) after obtaining user consent."
+        }
     }
 
     @Composable
@@ -31,18 +61,33 @@ class AmapMapAdapter : MapAdapter {
         modifier: Modifier,
         mapName: String,
         controller: AppMapController,
-        appearance: MapAppearance,
-        route: MapRoute?,
+        style: MapStyleSpec,
+        routes: List<MapRoute>,
         markers: List<MapMarker>,
+        polygons: List<MapPolygon>,
+        interactive: Boolean,
+        trafficEnabled: Boolean,
         onMapClick: ((MapCoordinate) -> Boolean)?,
+        onMapLongClick: ((MapCoordinate) -> Unit)?,
+        onMarkerClick: ((String) -> Unit)?,
+        onMarkerDragEnd: ((String, MapCoordinate) -> Unit)?,
     ) {
+        val amapController = requireNotNull(controller as? AmapMapController) {
+            "Map controller was created by a different map adapter"
+        }
         AmapMapCanvas(
             modifier = modifier,
-            controller = controller as AmapMapController,
-            appearance = appearance,
-            route = route,
+            controller = amapController,
+            style = style,
+            routes = routes,
             markers = markers,
+            polygons = polygons,
+            interactive = interactive,
+            trafficEnabled = trafficEnabled,
             onMapClick = onMapClick,
+            onMapLongClick = onMapLongClick,
+            onMarkerClick = onMarkerClick,
+            onMarkerDragEnd = onMarkerDragEnd,
         )
     }
 
@@ -53,4 +98,8 @@ class AmapMapAdapter : MapAdapter {
         height: Int,
         onResult: (Bitmap?) -> Unit,
     ) = onResult(AmapRouteSnapshotRenderer.render(points, width, height))
+
+    companion object {
+        const val ID: String = "amap"
+    }
 }

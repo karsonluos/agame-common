@@ -55,9 +55,11 @@ class SplashFragment : KsBaseFragment() {
             mView.tvPbMessage.text = it
         }
 
-        (SplashManager.overrideLogoResId
-            ?: Game.findByPackageName(activity.packageName)?.iconResId)?.let {
-            mView.ivIcon.setImageResource(it)
+        val overrideLogoResId = SplashManager.overrideLogoResId
+        if (overrideLogoResId != null) {
+            mView.ivIcon.setImageResource(overrideLogoResId)
+        } else {
+            mView.ivIcon.setImageDrawable(activity.applicationInfo.loadIcon(activity.packageManager))
         }
 
         UmpGdprManager.request(requireActivity()) {

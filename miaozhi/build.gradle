@@ -1,0 +1,12 @@
+apply from: rootProject.file("gradle/android-library-common.gradle")
+
+android {
+    namespace = 'com.robining.games.miaozhi'
+}
+
+dependencies {
+    api project(":frame")
+    implementation libs.androidx.core.ktx
+    implementation libs.androidx.startup.runtime
+    testImplementation libs.junit
+}

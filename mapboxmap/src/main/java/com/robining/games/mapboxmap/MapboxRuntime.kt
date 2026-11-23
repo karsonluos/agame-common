@@ -12,10 +12,25 @@ import com.mapbox.common.location.DeviceLocationProvider
 import com.mapbox.common.location.GetLocationCallback
 import com.mapbox.common.location.LocationObserver
 
+/** Host-configurable options for the Mapbox map provider. */
+object MapboxConfig {
+    /**
+     * When `true` (default), [MapRuntime.initialize] disables Mapbox telemetry event
+     * collection and replaces the telemetry location provider with a no-op implementation.
+     * Set to `false` before `MapRuntime.initialize(context)` to keep Mapbox defaults.
+     */
+    @Volatile
+    var disableTelemetry: Boolean = true
+}
+
 /** Map provider bootstrap kept out of the application module. */
 internal object MapboxRuntime {
     @SuppressLint("RestrictedApi")
     fun initialize(context: Context) {
+        if (!MapboxConfig.disableTelemetry) {
+            Log.i(TAG, "Map telemetry kept at Mapbox default by host configuration")
+            return
+        }
         runCatching {
             TelemetryLocationProvider.setDeviceLocationProvider(NoOpTelemetryLocationProvider)
             TelemetryUtils.setEventsCollectionState(false, null)
@@ -38,4 +53,3 @@ internal object MapboxRuntime {
         override fun getName(): String = "disabled-map-telemetry-location"
     }
 }
-

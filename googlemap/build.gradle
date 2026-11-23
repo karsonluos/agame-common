@@ -1,0 +1,32 @@
+plugins {
+    alias(libs.plugins.kotlin.compose)
+}
+
+apply from: rootProject.file("gradle/android-library-common.gradle")
+
+android {
+    namespace = 'com.robining.games.googlemap'
+
+    defaultConfig {
+        // play-services-maps:20.1.0 requires Android API 24 or higher.
+        minSdk = 24
+    }
+
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    api project(":imap")
+    implementation platform(libs.androidx.compose.bom)
+    implementation libs.androidx.compose.foundation
+    implementation libs.androidx.compose.ui
+    implementation libs.androidx.compose.ui.graphics
+    implementation libs.androidx.lifecycle.runtime.ktx
+    implementation libs.androidx.lifecycle.runtime.compose
+    implementation libs.google.play.services.maps
+    testImplementation libs.junit
+    androidTestImplementation libs.androidx.junit
+    androidTestImplementation libs.androidx.espresso.core
+}

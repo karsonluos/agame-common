@@ -16,7 +16,6 @@ import com.robining.games.frame.databinding.ItemGamesBinding
 import com.robining.games.frame.databinding.LayoutSettingItemBinding
 import com.robining.games.frame.feedback.FeedBackManager
 import com.robining.games.frame.ktx.dp2px
-import com.robining.games.frame.startup.StartUpContext
 import com.robining.games.frame.utils.AppUtil
 import com.robining.games.frame.views.SimpleVBViewHolder
 
@@ -42,11 +41,19 @@ class SettingFragment : KsBaseFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         mView.rvContent.layoutManager = LinearLayoutManager(requireContext())
-        val adapter = MoreGameAdapter()
-        adapter.items.addAll(Game.values().filter {
-            it.packageName != StartUpContext.context.packageName
-        })
-        mView.rvContent.adapter = adapter
+        val recommendedApps = GameCenter.recommendedApps.filter {
+            it.packageName != requireContext().packageName
+        }
+        if (recommendedApps.isEmpty()) {
+            mView.tvMoreGamesTitle.visibility = View.GONE
+            mView.rvContent.visibility = View.GONE
+        } else {
+            mView.tvMoreGamesTitle.visibility = View.VISIBLE
+            mView.rvContent.visibility = View.VISIBLE
+            val adapter = MoreGameAdapter()
+            adapter.items.addAll(recommendedApps)
+            mView.rvContent.adapter = adapter
+        }
         val to = requireContext().theme.obtainStyledAttributes(intArrayOf(R.attr.setting_divider))
         var dividerDrawable = to.getDrawable(0)
         to.recycle()
@@ -99,16 +106,39 @@ class SettingFragment : KsBaseFragment() {
         }
         mView.switchVibrate.isChecked = FeedBackManager.vibrateEnable
         mView.btnFeedback.setOnClickListener {
-            AppUtil.jumpToMarket(requireContext())
+            val feedbackHandler = GameCenter.onFeedbackClick
+            if (feedbackHandler != null) {
+                feedbackHandler(requireContext())
+            } else {
+                AppUtil.jumpToMarket(requireContext())
+            }
         }
-        mView.btnPrivacyPolicy.setOnClickListener {
-            AppUtil.viewH5(GameCenter.URL_PRIVACY_POLICY)
+        val privacyPolicyUrl = GameCenter.privacyPolicyUrl
+        if (privacyPolicyUrl.isNullOrBlank()) {
+            mView.btnPrivacyPolicy.visibility = View.GONE
+        } else {
+            mView.btnPrivacyPolicy.visibility = View.VISIBLE
+            mView.btnPrivacyPolicy.setOnClickListener {
+                AppUtil.viewH5(privacyPolicyUrl)
+            }
         }
-        mView.btnTermsService.setOnClickListener {
-            AppUtil.viewH5(GameCenter.URL_TERMS_SERVICE)
+        val termsOfServiceUrl = GameCenter.termsOfServiceUrl
+        if (termsOfServiceUrl.isNullOrBlank()) {
+            mView.btnTermsService.visibility = View.GONE
+        } else {
+            mView.btnTermsService.visibility = View.VISIBLE
+            mView.btnTermsService.setOnClickListener {
+                AppUtil.viewH5(termsOfServiceUrl)
+            }
         }
-        mView.btnContactUs.setOnClickListener {
-            AppUtil.viewH5(GameCenter.URL_CONTACT_US)
+        val contactUsUrl = GameCenter.contactUsUrl
+        if (contactUsUrl.isNullOrBlank()) {
+            mView.btnContactUs.visibility = View.GONE
+        } else {
+            mView.btnContactUs.visibility = View.VISIBLE
+            mView.btnContactUs.setOnClickListener {
+                AppUtil.viewH5(contactUsUrl)
+            }
         }
 
         SettingConfig.datas.forEach { data ->
@@ -121,7 +151,7 @@ class SettingFragment : KsBaseFragment() {
     }
 
     class MoreGameAdapter : RecyclerView.Adapter<SimpleVBViewHolder<ItemGamesBinding>>() {
-        val items = mutableListOf<Game>()
+        val items = mutableListOf<RecommendedApp>()
 
         override fun onCreateViewHolder(
             parent: ViewGroup,
@@ -141,6 +171,7 @@ class SettingFragment : KsBaseFragment() {
             holder.view.ivIcon.setImageResource(item.iconResId)
             holder.view.tvTitle.setText(item.nameResId)
             holder.view.tvDesc.setText(item.introduceResId)
+            holder.view.vAdvertFlag.visibility = if (item.showAdBadge) View.VISIBLE else View.GONE
             holder.view.root.setOnClickListener {
                 AppUtil.startAppOrInstall(it.context, item.packageName)
             }

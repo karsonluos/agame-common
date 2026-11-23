@@ -54,8 +54,9 @@ class GooglePlayGamesLeaderboardAdapter : LeaderboardAdapter {
         collection: LeaderboardCollection,
         onComplete: (Result<LeaderboardPage>) -> Unit,
     ) {
+        val safeMax = maxResults.coerceIn(1, 25)
         PlayGames.getLeaderboardsClient(activity)
-            .loadTopScores(leaderboardId, timeSpan.toGoogle(), collection.toGoogle(), maxResults, false)
+            .loadTopScores(leaderboardId, timeSpan.toGoogle(), collection.toGoogle(), safeMax, false)
             .addOnSuccessListener { data ->
                 val scores = data.get()
                 if (scores == null) {
@@ -89,8 +90,11 @@ class GooglePlayGamesLeaderboardAdapter : LeaderboardAdapter {
         PlayGames.getLeaderboardsClient(activity)
             .getLeaderboardIntent(leaderboardId, options.timeSpan.toGoogle(), options.collection.toGoogle())
             .addOnSuccessListener { intent ->
-                activity.startActivityForResult(intent, options.requestCode)
-                onComplete(Result.success(Unit))
+                if (activity.isFinishing || activity.isDestroyed) {
+                    onComplete(Result.failure(IllegalStateException("Activity is no longer active.")))
+                    return@addOnSuccessListener
+                }
+                onComplete(runCatching { activity.startActivityForResult(intent, options.requestCode) })
             }
             .addOnFailureListener { onComplete(Result.failure(it)) }
     }
@@ -103,8 +107,11 @@ class GooglePlayGamesLeaderboardAdapter : LeaderboardAdapter {
         PlayGames.getLeaderboardsClient(activity)
             .allLeaderboardsIntent
             .addOnSuccessListener { intent ->
-                activity.startActivityForResult(intent, requestCode)
-                onComplete(Result.success(Unit))
+                if (activity.isFinishing || activity.isDestroyed) {
+                    onComplete(Result.failure(IllegalStateException("Activity is no longer active.")))
+                    return@addOnSuccessListener
+                }
+                onComplete(runCatching { activity.startActivityForResult(intent, requestCode) })
             }
             .addOnFailureListener { onComplete(Result.failure(it)) }
     }

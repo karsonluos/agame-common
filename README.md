@@ -1,1 +1,10 @@
 [![](https://jitpack.io/v/karsonluos/agame-common.svg)](https://jitpack.io/#karsonluos/agame-common)
+
+## 文档索引
+
+- [升级指南（MIGRATION.md）](./MIGRATION.md) — 版本破坏性变更与老版本迁移步骤
+- [广告 Next-Gen 接入说明（ADS_NEXT_GEN.md）](./ADS_NEXT_GEN.md)
+- [地图与定位 Key 及隐私配置（MAP_KEYS.md）](./MAP_KEYS.md)
+- [支付报价与优惠模型（PAY_OFFERS.md）](./PAY_OFFERS.md)
+- [排行榜接入说明（RANKING.md）](./RANKING.md)
+- [仓库协作与 SDK 规范（AGENTS.md）](./AGENTS.md)

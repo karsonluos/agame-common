@@ -13,6 +13,7 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import com.google.android.gms.ads.*
 import com.google.android.gms.ads.admanager.AdManagerAdRequest
@@ -26,11 +27,6 @@ import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.robining.games.ads.templates.NativeTemplateStyle
 import com.robining.games.ads.templates.TemplateView
-import com.robining.games.frame.common.Ref
-import com.robining.games.frame.managers.PrivacyManager
-import com.robining.games.frame.utils.App
-import com.robining.games.frame.utils.AppLifeCycleListener
-import com.robining.games.frame.utils.Net
 
 object Ads : AdsProvider {
     data class Config(
@@ -47,12 +43,13 @@ object Ads : AdsProvider {
         val minIntervalOpenId: Int = 10000, //10s最小播放间隔
         val isValidOpenAdActivity: (Activity) -> Boolean = {
             true
-        }
+        },
+        val isPrivacyAgreed: () -> Boolean = { true },
+        val testDeviceIds: List<String> = emptyList(),
     )
 
     private const val MAX_RETRY_COUNT = 3
     private const val TAG = "Ads"
-    private val TEST_DEVICE_IDS = arrayOf("1EE13FC64E4080073CE7D50EE5BB0561", "BCA4DE4D6F0C6E9D46162A532370FE91")
 
     private fun log(type: String, message: String) {
         Log.d(TAG, "[$type] $message")
@@ -77,6 +74,9 @@ object Ads : AdsProvider {
 
     @Volatile
     private var inited = false
+
+    @Volatile
+    private var sdkInitialized = false
     private lateinit var mApplication: Application
     private lateinit var config: Config
 
@@ -145,7 +145,8 @@ object Ads : AdsProvider {
     private var lastShowOpenAdTimeStamp: Long? = null
     private var lastShowRewardAdTimeStamp: Long? = null
 
-    override val rewardAdState = MutableLiveData(false)
+    private val _rewardAdState = MutableLiveData(false)
+    override val rewardAdState: LiveData<Boolean> = _rewardAdState
 
     override fun isReadyBannerAd(): Boolean {
         return bannerIsActive
@@ -181,10 +182,13 @@ object Ads : AdsProvider {
             interstitialAdIgnoreCount = config.interstitialAdIgnoreCount,
             minIntervalOpenId = config.minIntervalOpenId,
             isValidOpenAdActivity = config.isValidOpenAdActivity,
+            isPrivacyAgreed = config.isPrivacyAgreed,
+            testDeviceIds = config.testDeviceIds,
         ))
     }
 
     fun preInit(application: Application, config: Config): AdsProvider {
+        AdProcessObserver.attach(application)
         if (preInited) {
             log("Init", "preInit skipped: already pre-inited")
             return this
@@ -207,8 +211,12 @@ object Ads : AdsProvider {
     }
 
     override fun ready(): AdsProvider {
-        if (!PrivacyManager.isAgree()){
-            log("Init", "ready blocked: privacy not agreed; call Ads.ready() after PrivacyManager.onAgree()")
+        if (!preInited) {
+            log("Init", "ready skipped: preInit not called")
+            return this
+        }
+        if (!config.isPrivacyAgreed()) {
+            log("Init", "ready blocked: privacy not agreed; call Ads.ready() after user consent")
             return this
         }
 
@@ -221,12 +229,12 @@ object Ads : AdsProvider {
         if (config.setIntervalOnInit) {
             lastShowInterstitialAdTimeStamp = SystemClock.elapsedRealtime()
         }
-        //注册网络连接变化的广播
-        Net.doAfterConnectedAlways({
+        //注册网络连接恢复监听
+        AdProcessObserver.addNetworkConnectedListener {
             onNetworkResume()
-        })
+        }
         //注册前后台切换监听
-        App.registerUntilListener {
+        AdProcessObserver.addUntilActivityResumedListener {
             val isValid = config.isValidOpenAdActivity(it)
             //尝试显示开屏广告
             if (isValid && allowOpenAd) {
@@ -235,21 +243,29 @@ object Ads : AdsProvider {
             isValid
         }
 
-        App.registerListener(object : AppLifeCycleListener {
-            override fun onFirstActivityResumedSinceEnterApp() {
-                tryResumeAdverts()
-            }
-        })
+        AdProcessObserver.addForegroundResumeListener {
+            tryResumeAdverts()
+        }
 
-        log("Init", "notify ${initCompletedListeners.size} pending init-completed listener(s)")
-        val itr = initCompletedListeners.iterator()
-        while (itr.hasNext()) {
-            val listener = itr.next()
-            mMainThreadHandler.post { listener.invoke(this) }
-            itr.remove()
+        if (AdProcessObserver.isNetworkConnected(mApplication)) {
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                onNetworkResume()
+            } else {
+                mMainThreadHandler.post { onNetworkResume() }
+            }
         }
 
         return this
+    }
+
+    private fun notifyInitCompleted() {
+        mMainThreadHandler.post {
+            if (initCompletedListeners.isEmpty()) return@post
+            log("Init", "notify ${initCompletedListeners.size} pending init-completed listener(s)")
+            val snapshot = initCompletedListeners.toList()
+            initCompletedListeners.clear()
+            snapshot.forEach { listener -> listener.invoke(this) }
+        }
     }
 
     private fun onNetworkResume() {
@@ -262,7 +278,7 @@ object Ads : AdsProvider {
             log("Init", "resume adverts skipped: not inited")
             return
         }
-        val topActivity = App.mTopActivity.get() ?: run {
+        val topActivity = AdProcessObserver.topActivity ?: run {
             log("Init", "resume adverts skipped: no top activity")
             return
         }
@@ -275,11 +291,13 @@ object Ads : AdsProvider {
         openRetryCount = 0
         interstitialRetryCount = 0
 
-        val configuration = RequestConfiguration.Builder()
-            .setTestDeviceIds(TEST_DEVICE_IDS.toList())
-            .build()
-        MobileAds.setRequestConfiguration(configuration)
-        log("Init", "request configuration set | testDeviceIds=$TEST_DEVICE_IDS")
+        if (config.testDeviceIds.isNotEmpty()) {
+            val configuration = RequestConfiguration.Builder()
+                .setTestDeviceIds(config.testDeviceIds)
+                .build()
+            MobileAds.setRequestConfiguration(configuration)
+            log("Init", "request configuration set | testDeviceCount=${config.testDeviceIds.size}")
+        }
 
 //        val metaData = MetaData(topActivity)
 //        metaData["gdpr.consent"] = true
@@ -291,10 +309,12 @@ object Ads : AdsProvider {
             for (adapterClass in statusMap.keys) {
                 val status = statusMap[adapterClass]
                 Log.d(
-                    TAG, "[Init] SDK adapter | name=$adapterClass, state=${status!!.initializationState}, latency=${status.latency}ms, desc=${status.description}"
+                    TAG, "[Init] SDK adapter | name=$adapterClass, state=${status?.initializationState}, latency=${status?.latency}ms, desc=${status?.description}"
                 )
             }
             log("Init", "SDK initialize completed, start loading all ads")
+            sdkInitialized = true
+            notifyInitCompleted()
 
             //无论结果如何 都尝试进行广告初始化
             initBanner()
@@ -348,13 +368,21 @@ object Ads : AdsProvider {
         if (request.neighboringContentUrls.isNotEmpty()) builder.setNeighboringContentUrls(request.neighboringContentUrls.toList())
         request.requestAgent?.let(builder::setRequestAgent)
         request.categoryExclusions.forEach(builder::addCategoryExclusion)
-        request.customTargeting.forEach(builder::addCustomTargeting)
-        showBannerAdIn(container, adUnitId, builder.build())
+        request.customTargeting.forEach { (key, value) -> builder.addCustomTargeting(key, value) }
+        showBannerAdInInternal(container, adUnitId, builder.build())
     }
 
     /** Legacy AdMob-specific overload for callers that need a custom [AdRequest]. */
+    @Deprecated(
+        message = "Use the provider-neutral IAds.showBannerAdIn(container, adUnitId, IAds.RequestOptions) overload.",
+        replaceWith = ReplaceWith("showBannerAdIn(container, adUnitId, IAds.RequestOptions())"),
+    )
     fun showBannerAdIn(container: FrameLayout, adUnitId: String, adRequest: AdRequest) {
-        if (!PrivacyManager.isAgree()){
+        showBannerAdInInternal(container, adUnitId, adRequest)
+    }
+
+    private fun showBannerAdInInternal(container: FrameLayout, adUnitId: String, adRequest: AdRequest) {
+        if (!preInited || !config.isPrivacyAgreed()) {
             log("Banner", "showBannerAdIn blocked: privacy not agreed")
             return
         }
@@ -369,55 +397,52 @@ object Ads : AdsProvider {
             log("Banner", "inline banner created | unitId=$adUnitId, width=${width}px, size=$bannerSize")
             bannerView.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 private val mainHandler = Handler(Looper.getMainLooper())
-                private val adLoadStateRef = Ref(AdLoadState.IDLE)
+                private var adLoadState = AdLoadState.IDLE
                 private var adListener = object : AdListener() {
                     override fun onAdFailedToLoad(p0: LoadAdError) {
                         logLoadFailure("Banner", p0, "mode=inline")
-                        adLoadStateRef.value = AdLoadState.FAILED
+                        adLoadState = AdLoadState.FAILED
                         //创建恢复策略
                         mainHandler.post { registerPending() }
                     }
 
                     override fun onAdLoaded() {
-                        adLoadStateRef.value = AdLoadState.SUCCEED
+                        adLoadState = AdLoadState.SUCCEED
                         logLoadSuccess("Banner", bannerView.responseInfo)
                     }
                 }
-                private var cancelPendingJob: Runnable? = null
+                private var cancelPendingJob: (() -> Unit)? = null
 
                 private fun registerPending() {
                     log("Banner", "inline banner retry armed on network-recovered/foreground")
-                    val refTask = Ref<Runnable?>(null)
-                    val refListener = Ref<AppLifeCycleListener?>(null)
-                    cancelPendingJob = Runnable {
-                        refTask.value?.let { Net.removeTaskInOnes(it) }
-                        refListener.value?.let { App.unregisterListener(it) }
+                    cancelPendingJob?.invoke()
+                    var cancelNet: (() -> Unit)? = null
+                    var cancelLifecycle: (() -> Unit)? = null
+                    val cancelAll: () -> Unit = {
+                        cancelNet?.invoke()
+                        cancelLifecycle?.invoke()
+                        cancelNet = null
+                        cancelLifecycle = null
                     }
-                    val task = Runnable {
-                        cancelPendingJob?.run()
+                    cancelPendingJob = cancelAll
+                    val retry = {
+                        cancelAll()
                         cancelPendingJob = null
-                        if (adLoadStateRef.value == AdLoadState.FAILED || adLoadStateRef.value == AdLoadState.IDLE) {
-                            adLoadStateRef.value = AdLoadState.LOADING
+                        if (adLoadState == AdLoadState.FAILED || adLoadState == AdLoadState.IDLE) {
+                            adLoadState = AdLoadState.LOADING
                             bannerView.loadAd(adRequest)
                         }
                     }
-                    refTask.value = task
-                    val lifeCycleListener = object : AppLifeCycleListener {
-                        override fun onFirstActivityResumedSinceEnterApp() {
-                            task.run()
-                        }
-                    }
-                    refListener.value = lifeCycleListener
-                    Net.doAfterConnectedOnce(task, false)
-                    App.registerListener(lifeCycleListener)
+                    cancelNet = AdProcessObserver.doAfterNetworkConnectedOnce(retry)
+                    cancelLifecycle = AdProcessObserver.addForegroundResumeListener(retry)
                 }
 
                 override fun onViewAttachedToWindow(v: View) {
                     bannerView.adListener = adListener
                     //如果当前没有初始化成功或没有初始化
-                    if (adLoadStateRef.value == AdLoadState.FAILED || adLoadStateRef.value == AdLoadState.IDLE) {
-                        adLoadStateRef.value = AdLoadState.LOADING
-                        log("Banner", "inline banner attached, load | unitId=$adUnitId, state=${adLoadStateRef.value}")
+                    if (adLoadState == AdLoadState.FAILED || adLoadState == AdLoadState.IDLE) {
+                        adLoadState = AdLoadState.LOADING
+                        log("Banner", "inline banner attached, load | unitId=$adUnitId, state=$adLoadState")
                         //此时加载在监控中有崩溃的情况，所以尝试延迟处理
                         bannerView.postDelayed({
                             bannerView.loadAd(adRequest)
@@ -429,7 +454,7 @@ object Ads : AdsProvider {
                 override fun onViewDetachedFromWindow(v: View) {
                     log("Banner", "inline banner detached, cancel pending tasks")
                     mainHandler.removeCallbacksAndMessages(null)
-                    cancelPendingJob?.run()
+                    cancelPendingJob?.invoke()
                     cancelPendingJob = null
                 }
             })
@@ -460,7 +485,7 @@ object Ads : AdsProvider {
         nativeIsLoading = true
         nativeIsActive = false
         logLoadStart("Native", unitId, "attempt=${nativeRetryCount + 1}/$MAX_RETRY_COUNT")
-        AdLoader.Builder(App.mTopActivity.get() ?: mApplication, unitId)
+        AdLoader.Builder(AdProcessObserver.topActivity ?: mApplication, unitId)
             .forNativeAd {
                 this.nativeAd = it
                 logLoadSuccess("Native", it.responseInfo)
@@ -494,7 +519,7 @@ object Ads : AdsProvider {
         rewardIsActive = false
         logLoadStart("Reward", unitId, "attempt=${rewardRetryCount + 1}/$MAX_RETRY_COUNT")
         RewardedAd.load(
-            App.mTopActivity.get() ?: mApplication,
+            AdProcessObserver.topActivity ?: mApplication,
             unitId,
             AdRequest.Builder().build(),
             object : RewardedAdLoadCallback() {
@@ -503,7 +528,7 @@ object Ads : AdsProvider {
                     this@Ads.rewardAd = rewardedAd
                     rewardIsLoading = false
                     rewardIsActive = true
-                    rewardAdState.postValue(true)
+                    _rewardAdState.postValue(true)
                     logLoadSuccess("Reward", rewardedAd.responseInfo)
                 }
 
@@ -526,7 +551,7 @@ object Ads : AdsProvider {
         interstitialIsActive = false
         logLoadStart("Interstitial", unitId, "attempt=${interstitialRetryCount + 1}/$MAX_RETRY_COUNT")
         InterstitialAd.load(
-            App.mTopActivity.get() ?: mApplication,
+            AdProcessObserver.topActivity ?: mApplication,
             unitId,
             AdRequest.Builder().build(),
             object : InterstitialAdLoadCallback() {
@@ -557,7 +582,7 @@ object Ads : AdsProvider {
         openIsActive = false
         logLoadStart("Open", unitId, "attempt=${openRetryCount + 1}/$MAX_RETRY_COUNT")
         AppOpenAd.load(
-            App.mTopActivity.get() ?: mApplication,
+            AdProcessObserver.topActivity ?: mApplication,
             unitId,
             AdRequest.Builder().build(),
             object : AppOpenAd.AppOpenAdLoadCallback() {
@@ -579,10 +604,16 @@ object Ads : AdsProvider {
     }
 
     override fun getBannerAdHeightInPixel(): Int {
+        if (!this::mApplication.isInitialized) return 0
         return getBannerAdSize().getHeightInPixels(mApplication)
     }
 
     override fun showBannerAd(container: FrameLayout, alwaysPlaceHolder: Boolean): Boolean {
+        if (!preInited) {
+            log("Banner", "showBannerAd skipped: preInit not called")
+            container.visibility = if (alwaysPlaceHolder) View.INVISIBLE else View.GONE
+            return false
+        }
         log("Banner", "showBannerAd | active=$bannerIsActive, alwaysPlaceHolder=$alwaysPlaceHolder")
         container.removeAllViews()
         when {
@@ -679,6 +710,11 @@ object Ads : AdsProvider {
         nativeAdSize: IAds.NativeAdSize,
         alwaysPlaceHolder: Boolean
     ): Boolean {
+        if (!preInited) {
+            log("Native", "showNativeAd skipped: preInit not called")
+            container.visibility = if (alwaysPlaceHolder) View.INVISIBLE else View.GONE
+            return false
+        }
         log("Native", "showNativeAd | active=$nativeIsActive, size=$nativeAdSize, alwaysPlaceHolder=$alwaysPlaceHolder")
         container.removeAllViews()
         val nativeAd = this.nativeAd
@@ -724,13 +760,18 @@ object Ads : AdsProvider {
     }
 
     override fun showRewardAd(callback: IAds.RewardAdCallback) {
+        if (!preInited) {
+            log("Reward", "show blocked: preInit not called")
+            mMainThreadHandler.post { callback.onShowFailed() }
+            return
+        }
         if (isWatchingAd()) {
             log("Reward", "show blocked: another ad showing")
             mMainThreadHandler.post { callback.onShowFailed() }
             return
         }
         val rewardAd = this.rewardAd
-        val topActivity = App.mTopActivity.get()
+        val topActivity = AdProcessObserver.topActivity
         val gotRef = Array(1) { false }
         if (rewardIsActive && rewardAd != null && topActivity != null) {
             log("Reward", "show start | responseId=${rewardAd.responseInfo.responseId}, adapter=${rewardAd.responseInfo.mediationAdapterClassName}")
@@ -759,16 +800,25 @@ object Ads : AdsProvider {
                 log("Reward", "reward earned")
             }
             rewardIsActive = false
+            this.rewardAd = null
+            _rewardAdState.postValue(false)
         } else {
             log("Reward", "show failed: ad not ready | active=$rewardIsActive, ad=${rewardAd != null}, topActivity=${topActivity != null}")
+            if (!rewardIsActive || rewardAd == null) {
+                _rewardAdState.postValue(false)
+            }
             mMainThreadHandler.post { callback.onShowFailed() }
         }
 
-        rewardAdState.postValue(false)
         initReward()
     }
 
     override fun showInterstitialAd(callback: IAds.InterstitialAdCallback) {
+        if (!preInited) {
+            log("Interstitial", "show blocked: preInit not called")
+            mMainThreadHandler.post { callback.onShowFailed() }
+            return
+        }
         if (isWatchingAd()) {
             log("Interstitial", "show blocked: another ad showing")
             mMainThreadHandler.post { callback.onShowFailed() }
@@ -818,7 +868,7 @@ object Ads : AdsProvider {
         }
 
         val interstitialAd = this.interstitialAd
-        val topActivity = App.mTopActivity.get()
+        val topActivity = AdProcessObserver.topActivity
         if (interstitialIsActive && interstitialAd != null && topActivity != null) {
             log("Interstitial", "show start | responseId=${interstitialAd.responseInfo.responseId}, adapter=${interstitialAd.responseInfo.mediationAdapterClassName}")
             interstitialAd.fullScreenContentCallback = object : FullScreenContentCallback() {
@@ -852,12 +902,18 @@ object Ads : AdsProvider {
     }
 
     override fun doOnInitCompleted(listener: (AdsProvider) -> Unit) {
-        if (inited) {
-            log("Init", "doOnInitCompleted: already inited, invoke immediately")
+        if (sdkInitialized) {
+            log("Init", "doOnInitCompleted: already initialized, invoke immediately")
             mMainThreadHandler.post { listener.invoke(this) }
         } else {
-            log("Init", "doOnInitCompleted: listener queued")
-            initCompletedListeners.add(listener)
+            mMainThreadHandler.post {
+                if (sdkInitialized) {
+                    listener.invoke(this)
+                } else {
+                    log("Init", "doOnInitCompleted: listener queued")
+                    initCompletedListeners.add(listener)
+                }
+            }
         }
     }
 
@@ -867,6 +923,10 @@ object Ads : AdsProvider {
     }
 
     override fun showOpenAd() {
+        if (!preInited) {
+            log("Open", "show skipped: preInit not called")
+            return
+        }
         if (isWatchingAd()) {
             log("Open", "show blocked: another ad showing")
             return
@@ -893,13 +953,18 @@ object Ads : AdsProvider {
             }
         }
         val openAd = this.openAd
-        val topActivity = App.mTopActivity.get()
+        val topActivity = AdProcessObserver.topActivity
         if (openIsActive && openAd != null && topActivity != null) {
             log("Open", "show start | responseId=${openAd.responseInfo.responseId}, adapter=${openAd.responseInfo.mediationAdapterClassName}")
             openAd.fullScreenContentCallback = object : FullScreenContentCallback() {
                 override fun onAdShowedFullScreenContent() {
                     isShowingOpenAd = true
                     log("Open", "showed")
+                }
+
+                override fun onAdFailedToShowFullScreenContent(p0: AdError) {
+                    isShowingOpenAd = false
+                    Log.e(TAG, "[Open] show failed | code=${p0.code}, msg=${p0.message}, cause=${p0.cause?.message ?: "none"}")
                 }
 
                 override fun onAdDismissedFullScreenContent() {

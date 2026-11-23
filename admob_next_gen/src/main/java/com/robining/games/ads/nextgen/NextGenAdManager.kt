@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import android.view.View
 import android.view.ViewGroup
@@ -38,12 +39,9 @@ import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdLoader
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdLoaderCallback
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdRequest
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdView
+import com.robining.games.ads.AdProcessObserver
 import com.robining.games.ads.IAds
 import com.robining.games.ads.AdsProvider
-import com.robining.games.frame.managers.PrivacyManager
-import com.robining.games.frame.utils.App
-import com.robining.games.frame.utils.AppLifeCycleListener
-import com.robining.games.frame.utils.Net
 import java.util.WeakHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -54,7 +52,6 @@ object NextGenAdManager : AdsProvider {
     private const val OPEN_AD_FOREGROUND_DELAY_MILLIS = 300L
     private const val IGNORE_COUNT_PREFS = "a2LcOoh2Hq"
     private const val IGNORE_COUNT_KEY = "QPpanuUMIb"
-    private val TEST_DEVICE_IDS = listOf("1EE13FC64E4080073CE7D50EE5BB0561", "BCA4DE4D6F0C6E9D46162A532370FE91")
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private data class InlineBannerRequest(
@@ -80,14 +77,22 @@ object NextGenAdManager : AdsProvider {
         val interstitialAdIgnoreCount: Int = 0,
         val minIntervalOpenId: Int = 10_000,
         val isValidOpenAdActivity: (Activity) -> Boolean = { true },
+        val isPrivacyAgreed: () -> Boolean = { true },
+        val testDeviceIds: List<String> = emptyList(),
     )
 
-    val initializationState = MutableLiveData(State.IDLE)
-    override val rewardAdState = MutableLiveData(false)
+    private val _initializationState = MutableLiveData(State.IDLE)
+    val initializationState: LiveData<State> = _initializationState
+    private val _rewardAdState = MutableLiveData(false)
+    override val rewardAdState: LiveData<Boolean> = _rewardAdState
     private val initCompletedListeners = mutableListOf<(AdsProvider) -> Unit>()
 
     @Volatile
     private var initStarted = false
+
+    @Volatile
+    private var sdkInitialized = false
+    private val observersRegistered = AtomicBoolean(false)
 
     @Volatile
     private var initializedAppId: String? = null
@@ -112,8 +117,11 @@ object NextGenAdManager : AdsProvider {
     private var rewardLoading = false
     private var openLoading = false
     private var nativeLoading = false
+    @Volatile
     private var isShowingInterstitial = false
+    @Volatile
     private var isShowingReward = false
+    @Volatile
     private var isShowingOpen = false
     @Volatile
     private var allowOpenAd = true
@@ -140,11 +148,14 @@ object NextGenAdManager : AdsProvider {
             interstitialAdIgnoreCount = config.interstitialAdIgnoreCount,
             minIntervalOpenId = config.minIntervalOpenId,
             isValidOpenAdActivity = config.isValidOpenAdActivity,
+            isPrivacyAgreed = config.isPrivacyAgreed,
+            testDeviceIds = config.testDeviceIds,
         ))
     }
 
     fun preInit(application: Application, config: Config): AdsProvider {
         check(config.appId.isNotBlank()) { "Google Ad Manager appId must not be blank" }
+        AdProcessObserver.attach(application)
         if (preInited) {
             Log.d(TAG, "[Init] preInit skipped: already pre-inited")
             return this
@@ -164,9 +175,13 @@ object NextGenAdManager : AdsProvider {
 
     /** Starts SDK initialization after the business app has obtained privacy consent. */
     override fun ready(): AdsProvider {
-        if (!PrivacyManager.isAgree()) {
-            initializationState.postValue(State.WAITING_FOR_PRIVACY)
-            Log.i(TAG, "privacy not agreed; call NextGenAdManager.ready() after PrivacyManager.onAgree()")
+        if (!preInited) {
+            Log.w(TAG, "ready skipped: call preInit() first")
+            return this
+        }
+        if (!config.isPrivacyAgreed()) {
+            _initializationState.postValue(State.WAITING_FOR_PRIVACY)
+            Log.i(TAG, "privacy not agreed; call NextGenAdManager.ready() after user consent")
             return this
         }
 
@@ -182,18 +197,17 @@ object NextGenAdManager : AdsProvider {
         }
 
         if (config.setIntervalOnInit) lastShowInterstitialAt = SystemClock.elapsedRealtime()
-        Net.doAfterConnectedAlways(Runnable { onNetworkOrForegroundResume() })
-        App.registerUntilListener { activity ->
-            val valid = config.isValidOpenAdActivity(activity)
-            if (valid && allowOpenAd) scheduleAutomaticOpenAd(activity)
-            valid
+        if (observersRegistered.compareAndSet(false, true)) {
+            AdProcessObserver.addNetworkConnectedListener { onNetworkOrForegroundResume() }
+            AdProcessObserver.addUntilActivityResumedListener { activity ->
+                val valid = config.isValidOpenAdActivity(activity)
+                if (valid && allowOpenAd) scheduleAutomaticOpenAd(activity)
+                valid
+            }
+            AdProcessObserver.addForegroundResumeListener { onNetworkOrForegroundResume() }
         }
-        App.registerListener(object : AppLifeCycleListener {
-            override fun onFirstActivityResumedSinceEnterApp() = onNetworkOrForegroundResume()
-        })
 
-        initializationState.postValue(State.INITIALIZING)
-        notifyInitCompleted()
+        _initializationState.postValue(State.INITIALIZING)
         Thread {
             try {
                 MobileAds.initialize(
@@ -202,12 +216,16 @@ object NextGenAdManager : AdsProvider {
                 ) { initializationStatus ->
                     onMain {
                         // Next-Gen requires initialize() before every other MobileAds API call.
-                        // Apply test-device configuration before starting any ad load.
-                        MobileAds.setRequestConfiguration(
-                            RequestConfiguration.Builder().setTestDeviceIds(TEST_DEVICE_IDS).build()
-                        )
-                        initializationState.value = State.READY
+                        // Apply test-device configuration only when explicitly supplied by the host.
+                        if (config.testDeviceIds.isNotEmpty()) {
+                            MobileAds.setRequestConfiguration(
+                                RequestConfiguration.Builder().setTestDeviceIds(config.testDeviceIds).build()
+                            )
+                        }
+                        sdkInitialized = true
+                        _initializationState.value = State.READY
                         Log.i(TAG, "GMA Next-Gen initialized: $initializationStatus")
+                        notifyInitCompleted()
                         loadAll()
                     }
                 }
@@ -217,7 +235,7 @@ object NextGenAdManager : AdsProvider {
                     initStarted = false
                     initializedAppId = null
                 }
-                initializationState.postValue(State.FAILED)
+                _initializationState.postValue(State.FAILED)
             }
         }.start()
         return this
@@ -260,13 +278,13 @@ object NextGenAdManager : AdsProvider {
         if (request.neighboringContentUrls.isNotEmpty()) builder.setNeighboringContentUrls(request.neighboringContentUrls)
         request.requestAgent?.let(builder::setRequestAgent)
         request.categoryExclusions.forEach(builder::addCategoryExclusion)
-        request.customTargeting.forEach(builder::putCustomTargeting)
+        request.customTargeting.forEach { (key, value) -> builder.putCustomTargeting(key, value) }
         adView.loadAd(builder.build(), object : AdLoadCallback<BannerAd> {
             override fun onAdLoaded(ad: BannerAd) {
                 onMain {
                     if (pendingInlineBanners[container]?.token != pending.token) return@onMain
                     loadingInlineBannerTokens.remove(container)
-                    val activity = App.mTopActivity.get() ?: return@onMain
+                    val activity = AdProcessObserver.topActivity ?: return@onMain
                     pendingInlineBanners.remove(container)
                     ad.adEventCallback = bannerLogger("BannerInline")
                     adView.registerBannerAd(ad, activity)
@@ -302,7 +320,7 @@ object NextGenAdManager : AdsProvider {
         val adView = bannerView ?: run { loadBanner(); return false }
         (adView.parent as? ViewGroup)?.removeView(adView)
         container.addView(adView, bannerLayoutParams(container.context))
-        val activity = App.mTopActivity.get() ?: return false
+        val activity = AdProcessObserver.topActivity ?: return false
         registerCachedBannerIfNeeded(activity)
         container.visibility = View.VISIBLE
         return true
@@ -333,25 +351,35 @@ object NextGenAdManager : AdsProvider {
             mainHandler.post { showRewardAd(callback) }
             return
         }
+        if (!preInited) {
+            Log.d(TAG, "[Reward] show blocked: preInit not called")
+            callback.onShowFailed()
+            return
+        }
         if (isWatchingAd()) {
             Log.d(TAG, "[Reward] show blocked: another full-screen ad is showing")
             callback.onShowFailed()
             return
         }
         val ad = rewardedAd ?: run { onMain { callback.onShowFailed() }; loadRewarded(); return }
-        val activity = App.mTopActivity.get() ?: run { onMain { callback.onShowFailed() }; return }
+        val activity = AdProcessObserver.topActivity ?: run { onMain { callback.onShowFailed() }; return }
         val gotReward = AtomicBoolean(false)
         ad.adEventCallback = rewardedLogger(callback, gotReward)
         Log.d(TAG, "[Reward] show start | response=${ad.getResponseInfo()}")
         ad.show(activity) { gotReward.set(true); Log.d(TAG, "[Reward] reward earned") }
         rewardedAd = null
-        rewardAdState.value = false
+        _rewardAdState.value = false
         loadRewarded()
     }
 
     override fun showInterstitialAd(callback: IAds.InterstitialAdCallback) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             mainHandler.post { showInterstitialAd(callback) }
+            return
+        }
+        if (!preInited) {
+            Log.d(TAG, "[Interstitial] show blocked: preInit not called")
+            callback.onShowFailed()
             return
         }
         if (isWatchingAd()) {
@@ -364,7 +392,7 @@ object NextGenAdManager : AdsProvider {
             return
         }
         val ad = interstitialAd ?: run { onMain { callback.onShowFailed() }; loadInterstitial(); return }
-        val activity = App.mTopActivity.get() ?: run { onMain { callback.onShowFailed() }; return }
+        val activity = AdProcessObserver.topActivity ?: run { onMain { callback.onShowFailed() }; return }
         ad.adEventCallback = interstitialLogger(callback)
         Log.d(TAG, "[Interstitial] show start | response=${ad.getResponseInfo()}")
         ad.show(activity)
@@ -373,10 +401,16 @@ object NextGenAdManager : AdsProvider {
     }
 
     override fun doOnInitCompleted(listener: (AdsProvider) -> Unit) {
-        if (initStarted) {
+        if (sdkInitialized) {
             mainHandler.post { listener(this) }
         } else {
-            initCompletedListeners += listener
+            onMain {
+                if (sdkInitialized) {
+                    listener(this)
+                } else {
+                    initCompletedListeners += listener
+                }
+            }
         }
     }
 
@@ -402,9 +436,9 @@ object NextGenAdManager : AdsProvider {
     }
 
     private fun bannerSize(container: FrameLayout? = null): AdSize {
-        val context = container?.context ?: App.mTopActivity.get() ?: application
+        val context = container?.context ?: AdProcessObserver.topActivity ?: application
         val width = container?.width?.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
-        return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, (width / context.resources.displayMetrics.density).toInt())
+        return AdSize.getLargeAnchoredAdaptiveBannerAdSize(context, (width / context.resources.displayMetrics.density).toInt())
     }
 
     private fun bannerLayoutParams(context: Context) = FrameLayout.LayoutParams(
@@ -424,7 +458,7 @@ object NextGenAdManager : AdsProvider {
     private fun loadBanner() {
         if (initializationState.value != State.READY) return
         if (bannerAd != null || bannerLoading || bannerRetryCount >= MAX_RETRY_COUNT) return
-        val activity = App.mTopActivity.get() ?: return
+        val activity = AdProcessObserver.topActivity ?: return
         config.bannerId?.let { id ->
             val view = AdView(activity)
             bannerView = view
@@ -436,7 +470,7 @@ object NextGenAdManager : AdsProvider {
                     bannerLoading = false
                     bannerRetryCount = 0
                     bannerAd = ad
-                    App.mTopActivity.get()?.let { topActivity ->
+                    AdProcessObserver.topActivity?.let { topActivity ->
                         if (view.parent != null) registerCachedBannerIfNeeded(topActivity)
                     }
                     Log.d(TAG, "[Banner] loaded | response=${ad.getResponseInfo()}")
@@ -489,8 +523,8 @@ object NextGenAdManager : AdsProvider {
         rewardLoading = true
         Log.d(TAG, "[Reward] load start | unitId=$id, attempt=${rewardRetryCount + 1}/$MAX_RETRY_COUNT")
         RewardedAd.load(AdRequest.Builder(id).build(), object : AdLoadCallback<RewardedAd> {
-            override fun onAdLoaded(ad: RewardedAd) = onMain { rewardLoading = false; rewardRetryCount = 0; rewardedAd = ad; rewardAdState.value = true; Log.d(TAG, "[Reward] loaded | response=${ad.getResponseInfo()}") }
-            override fun onAdFailedToLoad(adError: com.google.android.libraries.ads.mobile.sdk.common.LoadAdError) = onMain { rewardLoading = false; rewardRetryCount++; rewardAdState.value = false; Log.w(TAG, "[Reward] load failed | ${adError.message}, retry=$rewardRetryCount/$MAX_RETRY_COUNT") }
+            override fun onAdLoaded(ad: RewardedAd) = onMain { rewardLoading = false; rewardRetryCount = 0; rewardedAd = ad; _rewardAdState.value = true; Log.d(TAG, "[Reward] loaded | response=${ad.getResponseInfo()}") }
+            override fun onAdFailedToLoad(adError: com.google.android.libraries.ads.mobile.sdk.common.LoadAdError) = onMain { rewardLoading = false; rewardRetryCount++; _rewardAdState.value = false; Log.w(TAG, "[Reward] load failed | ${adError.message}, retry=$rewardRetryCount/$MAX_RETRY_COUNT") }
         })
     }
 
@@ -514,7 +548,7 @@ object NextGenAdManager : AdsProvider {
         val recent = listOfNotNull(lastShowInterstitialAt, lastShowRewardAt, lastShowOpenAt).maxOrNull()
         if (recent != null && now - recent < config.minIntervalOpenId) { Log.d(TAG, "[Open] show skipped: interval=${now - recent}ms, min=${config.minIntervalOpenId}ms"); return }
         val ad = openAd ?: run { Log.d(TAG, "[Open] show skipped: ad not ready"); loadOpen(); return }
-        val activity = App.mTopActivity.get()
+        val activity = AdProcessObserver.topActivity
         if (activity == null || !isForegroundActivity(activity)) {
             Log.d(TAG, "[Open] show skipped: no foreground activity")
             return
@@ -529,7 +563,7 @@ object NextGenAdManager : AdsProvider {
     private fun requireMainThread() { check(Looper.myLooper() == Looper.getMainLooper()) { "IAds show APIs must be called on the main thread." } }
     private fun scheduleAutomaticOpenAd(activity: Activity) {
         mainHandler.postDelayed({
-            if (App.mTopActivity.get() !== activity || !allowOpenAd || !isForegroundActivity(activity)) {
+            if (AdProcessObserver.topActivity !== activity || !allowOpenAd || !isForegroundActivity(activity)) {
                 Log.d(TAG, "[Open] automatic show skipped: activity is no longer foreground")
                 return@postDelayed
             }
@@ -541,11 +575,12 @@ object NextGenAdManager : AdsProvider {
         !activity.isFinishing && !activity.isDestroyed && activity.hasWindowFocus()
 
     private fun notifyInitCompleted() = onMain {
-        initCompletedListeners.toList().forEach { listener -> listener(this) }
+        val snapshot = initCompletedListeners.toList()
         initCompletedListeners.clear()
+        snapshot.forEach { listener -> listener(this) }
     }
     private fun canRequestAds(format: String): Boolean {
-        if (!PrivacyManager.isAgree()) {
+        if (!preInited || !config.isPrivacyAgreed()) {
             Log.w(TAG, "[$format] request blocked: privacy not agreed")
             return false
         }

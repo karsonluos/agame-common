@@ -5,27 +5,48 @@ import com.amap.api.location.AMapLocationClient
 import com.robining.games.location.LocationAdapter
 import com.robining.games.location.api.LocationDiagnosticSnapshot
 import com.robining.games.location.api.LocationDiagnostics
-import com.robining.games.location.api.TrajectoryLocationProvider
+import com.robining.games.location.api.LocationProvider
+
+internal object AmapLocationPrivacy {
+    @Volatile
+    var isConsentGranted: Boolean = false
+        private set
+
+    fun updateConsent(
+        context: Context,
+        privacyShown: Boolean,
+        privacyAgreed: Boolean,
+    ) {
+        val appContext = context.applicationContext
+        AMapLocationClient.updatePrivacyShow(appContext, privacyShown, privacyShown)
+        AMapLocationClient.updatePrivacyAgree(appContext, privacyAgreed)
+        isConsentGranted = privacyShown && privacyAgreed
+    }
+}
 
 class AmapLocationAdapter : LocationAdapter {
-    override val id: String = "amap-location"
+    override val id: String = ID
 
-    override fun createProvider(context: Context): TrajectoryLocationProvider {
-        initializePrivacy(context)
-        return AmapTrajectoryLocationProvider(context)
+    override fun updatePrivacyConsent(
+        context: Context,
+        privacyShown: Boolean,
+        privacyAgreed: Boolean,
+    ) {
+        AmapLocationPrivacy.updateConsent(context, privacyShown, privacyAgreed)
+    }
+
+    override fun createProvider(context: Context): LocationProvider {
+        return AmapLocationProvider(context)
     }
 
     override fun createDiagnostics(
         context: Context,
         onSnapshot: (LocationDiagnosticSnapshot) -> Unit,
     ): LocationDiagnostics {
-        initializePrivacy(context)
         return AmapLocationDiagnostics(context, onSnapshot)
     }
 
-    private fun initializePrivacy(context: Context) {
-        val appContext = context.applicationContext
-        runCatching { AMapLocationClient.updatePrivacyShow(appContext, true, true) }
-        runCatching { AMapLocationClient.updatePrivacyAgree(appContext, true) }
+    companion object {
+        const val ID: String = "amap-location"
     }
 }

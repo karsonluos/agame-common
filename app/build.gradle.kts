@@ -8,17 +8,36 @@ android {
 
     defaultConfig {
         applicationId = "cn.karsonluos.agame.common"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        manifestPlaceholders["AMAP_API_KEY"] =
+            providers.gradleProperty("AMAP_API_KEY").orElse("sample-amap-key").get()
+        manifestPlaceholders["GOOGLE_MAPS_API_KEY"] =
+            providers.gradleProperty("GOOGLE_MAPS_API_KEY").orElse("").get()
+        resValue(
+            "string",
+            "mapbox_access_token",
+            providers.gradleProperty("MAPBOX_ACCESS_TOKEN").orElse("").get(),
+        )
+        resValue(
+            "string",
+            "games_app_id",
+            providers.gradleProperty("GOOGLE_PLAY_GAMES_APP_ID").orElse("000000000000").get(),
+        )
+    }
+
+    buildFeatures {
+        resValues = true
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -32,6 +51,18 @@ android {
 }
 
 dependencies {
+    // Integration verification: only depend on implementation / business modules
+    // to verify transitive contract `api` exposure, dual-provider SPI merging,
+    // AndroidX Startup manifest merging, and R8 consumer ProGuard rules.
+    implementation(project(":admob_next_gen"))
+    implementation(project(":gpay"))
+    implementation(project(":amapmap"))
+    implementation(project(":mapboxmap"))
+    implementation(project(":googlemap"))
+    implementation(project(":amaplocation"))
+    implementation(project(":googlelocation"))
+    implementation(project(":gpgsranking"))
+    implementation(project(":miaozhi"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

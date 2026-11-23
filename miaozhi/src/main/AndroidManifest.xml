@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <queries>
+        <package android:name="com.anjona.game.puzzlelover" />
+        <package android:name="saiwen.game.guessnumber.oatb" />
+        <package android:name="saiwen.game.yukon" />
+        <package android:name="saiwen.game.klotski" />
+        <package android:name="saiwen.game.slidegame" />
+        <package android:name="saiwen.game.minesweeper" />
+        <package android:name="saiwen.game.math24" />
+        <package android:name="saiwen.game.montana" />
+    </queries>
+
+    <application>
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="com.robining.games.miaozhi.MiaozhiStartupInitializer"
+                android:value="@string/androidx_startup" />
+        </provider>
+    </application>
+</manifest>

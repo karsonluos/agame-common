@@ -26,6 +26,7 @@ unity = "4.20.0.1"
 userMessagingPlatform = "4.0.0"
 composeBom = "2026.08.00"
 mapboxMaps = "11.28.0"
+playServicesMaps = "20.1.0"
 playServicesLocation = "21.4.0"
 lifecycleRuntimeKtx = "2.11.0"
 amap = "11.2.100_loc11.2.100_sea9.8.1"
@@ -63,6 +64,7 @@ androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graph
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 mapbox-maps-ndk27 = { group = "com.mapbox.maps", name = "android-ndk27", version.ref = "mapboxMaps" }
 mapbox-maps-compose-ndk27 = { group = "com.mapbox.extension", name = "maps-compose-ndk27", version.ref = "mapboxMaps" }
+google-play-services-maps = { group = "com.google.android.gms", name = "play-services-maps", version.ref = "playServicesMaps" }
 google-play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntimeKtx" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }

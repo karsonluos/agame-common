@@ -2,6 +2,25 @@ package com.robining.games.map
 
 import android.content.Context
 
-object MapRuntime {
-    fun initialize(context: Context) = MapModule.adapter.initialize(context.applicationContext)
+public object MapRuntime {
+    /**
+     * Reports user privacy consent status to the active (or specified [adapterId]) map SDK.
+     * Hosts integrating privacy-gated SDKs (such as AMap) must invoke this after obtaining
+     * genuine user consent and before calling [initialize].
+     */
+    public fun updatePrivacyConsent(
+        context: Context,
+        privacyShown: Boolean,
+        privacyAgreed: Boolean,
+        adapterId: String? = null,
+    ): Unit = MapModule.adapter(adapterId).updatePrivacyConsent(
+        context = context.applicationContext,
+        privacyShown = privacyShown,
+        privacyAgreed = privacyAgreed,
+    )
+
+    public fun initialize(
+        context: Context,
+        adapterId: String? = null,
+    ): Unit = MapModule.adapter(adapterId).initialize(context.applicationContext)
 }

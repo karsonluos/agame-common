@@ -14,7 +14,6 @@ import android.view.*
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentTransaction
 import com.robining.games.frame.R
-import com.robining.games.frame.common.Game
 import com.robining.games.frame.common.GameCenter
 import com.robining.games.frame.databinding.DialogPrivacyBinding
 import com.robining.games.frame.managers.PrivacyManager
@@ -46,13 +45,20 @@ class PrivacyDialog(
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val game = Game.findByPackageName(requireContext().packageName)
-        mView.tvAppName.text = getString(game?.nameResId ?: R.string.privacy_policy)
+        val context = requireContext()
+        val appLabel = context.applicationInfo.loadLabel(context.packageManager)
+            .toString()
+            .takeIf { it.isNotBlank() }
+        mView.tvAppName.text = appLabel ?: getString(R.string.privacy_policy)
         val content = SpannableStringBuilder(getString(R.string.privacy_content))
         val privacyPolicyKeyword = getString(R.string.privacy_policy_keyword)
         val termsServiceKeyword = getString(R.string.privacy_terms_keyword)
-        bindClickWithSpan(content, privacyPolicyKeyword, GameCenter.URL_PRIVACY_POLICY)
-        bindClickWithSpan(content, termsServiceKeyword, GameCenter.URL_TERMS_SERVICE)
+        GameCenter.privacyPolicyUrl?.takeIf { it.isNotBlank() }?.let { url ->
+            bindClickWithSpan(content, privacyPolicyKeyword, url)
+        }
+        GameCenter.termsOfServiceUrl?.takeIf { it.isNotBlank() }?.let { url ->
+            bindClickWithSpan(content, termsServiceKeyword, url)
+        }
         mView.tvContent.text = content
         mView.tvContent.movementMethod = LinkMovementMethod.getInstance()
 
@@ -71,6 +77,7 @@ class PrivacyDialog(
 
     private fun bindClickWithSpan(content: SpannableStringBuilder, keyword: String, url: String) {
         val startIndex = content.indexOf(keyword)
+        if (startIndex < 0) return
         val endIndex = startIndex + keyword.length
         content.setSpan(object : ClickableSpan() {
             override fun onClick(widget: View) {
