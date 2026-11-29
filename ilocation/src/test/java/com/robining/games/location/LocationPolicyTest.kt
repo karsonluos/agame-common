@@ -5,6 +5,8 @@ import com.robining.games.location.policy.FixSupplementFields
 import com.robining.games.location.policy.FixSupplementPolicy
 import com.robining.games.location.policy.LocationFix
 import com.robining.games.location.policy.LocationFixPolicy
+import com.robining.games.location.policy.LocationGeoMath
+import com.robining.games.location.sensor.MotionTracer
 import com.robining.games.location.sensor.StepCounterBatches
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,7 +72,7 @@ class LocationPolicyTest {
     }
 
     @Test
-    fun locationSampleConvertsCleanlyToTrajectorySample() {
+    fun locationSampleAndGeoMathStaySelfContainedWithoutTrajectoryDependency() {
         val sample = LocationSample(
             latitude = 31.23,
             longitude = 121.47,
@@ -85,13 +87,19 @@ class LocationPolicyTest {
             isPreciseSource = true,
             providerName = "gps",
         )
-        val trajectory = sample.toTrajectorySample()
-        assertEquals(sample.latitude, trajectory.latitude, 0.0)
-        assertEquals(sample.courseAccuracyDegrees, trajectory.courseAccuracyDegrees)
-        assertTrue(trajectory.isPreciseSource)
-        assertFalse(trajectory.isFusedSource)
+        assertTrue(sample.isPreciseSource)
+        assertFalse(sample.isMock)
+        assertTrue(sample.copy(isMock = true).isMock)
 
-        val fusedSample = sample.copy(providerName = "agame.play_services_fused")
-        assertTrue(fusedSample.toTrajectorySample().isFusedSource)
+        val (gcjLat, gcjLon) = LocationGeoMath.wgs84ToGcj02(31.2304, 121.4737)
+        assertFalse(gcjLat == 31.2304 && gcjLon == 121.4737)
+        val (wgsLat, wgsLon) = LocationGeoMath.gcj02ToWgs84(gcjLat, gcjLon)
+        assertEquals(31.2304, wgsLat, 1e-5)
+        assertEquals(121.4737, wgsLon, 1e-5)
+
+        val traced = mutableListOf<String>()
+        val batches = StepCounterBatches(MotionTracer { tag, message -> traced += "$tag:${message()}" })
+        batches.add(10f, 1_000_000_000L)
+        assertTrue(traced.any { it.startsWith("STEP-COUNTER:") })
     }
 }

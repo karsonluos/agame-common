@@ -11,6 +11,7 @@ import com.mapbox.geojson.FeatureCollection
 import com.mapbox.geojson.Geometry
 import com.mapbox.geojson.LineString
 import com.mapbox.geojson.MultiLineString
+import com.mapbox.geojson.MultiPolygon
 import com.mapbox.geojson.Point
 import com.mapbox.geojson.Polygon
 import com.mapbox.maps.LayerPosition
@@ -18,6 +19,7 @@ import com.mapbox.maps.MapboxExperimental
 import com.mapbox.maps.Style
 import com.mapbox.maps.extension.style.expressions.generated.Expression
 import com.mapbox.maps.extension.style.layers.addLayer
+import com.mapbox.maps.extension.style.layers.addLayerBelow
 import com.mapbox.maps.extension.style.layers.generated.FillLayer
 import com.mapbox.maps.extension.style.layers.generated.LineLayer
 import com.mapbox.maps.extension.style.layers.generated.SymbolLayer
@@ -36,6 +38,8 @@ import com.mapbox.maps.extension.style.sources.getSourceAs
 import com.robining.games.map.MapCoordinate
 import com.robining.games.map.MapCoordinateSystem
 import com.robining.games.map.MapPolygon
+import com.robining.games.map.MapPolygonPlacement
+import com.robining.games.map.MapRouteArrowStyle
 import com.robining.games.map.MapRouteGradientStop
 import com.robining.games.map.MapRoutePlaybackProgress
 import com.robining.games.map.PreparedMapRoute
@@ -43,9 +47,11 @@ import com.robining.games.map.projectTo
 
 internal const val AGAME_ROUTE_PREFIX = "agame-route-"
 internal const val AGAME_POLY_PREFIX = "agame-poly-"
+internal const val AGAME_POLY_BELOW_PREFIX = "agame-poly-below-"
 internal const val AGAME_ARROW_SOURCE = "agame-route-arrows-source"
 internal const val AGAME_ARROW_LAYER = "agame-route-arrows-layer"
 internal const val AGAME_ARROW_IMAGE = "agame-route-arrow-img"
+internal const val AGAME_LINE_ARROW_IMAGE = "agame-route-line-arrow-img"
 
 /**
  * In-place Mapbox Style painter for multi-route polylines (solid, speed/altitude gradient,
@@ -139,6 +145,24 @@ internal class MapboxStyleOverlayPainter {
                 }
             }
 
+            if (route.effectiveArrowStyle == MapRouteArrowStyle.CONTINUOUS) {
+                val allLines = prepared.segments
+                    .filter { it.coordinates.size >= 2 }
+                    .map { seg -> seg.coordinates.map { it.toMapboxPoint(datum) } }
+                if (allLines.isNotEmpty()) {
+                    ensureLineArrowImage(style)
+                    val arrowIds = layerIds("${AGAME_ROUTE_PREFIX}${route.id}-line-arrows")
+                    val geometry = if (allLines.size == 1) {
+                        LineString.fromLngLats(allLines.first())
+                    } else {
+                        MultiLineString.fromLngLats(allLines)
+                    }
+                    if (upsertLineArrowLayer(style, arrowIds, geometry)) {
+                        keep += arrowIds
+                    }
+                }
+            }
+
             segmentStyles[route.id] = stylesForRoute
         }
 
@@ -175,7 +199,7 @@ internal class MapboxStyleOverlayPainter {
         datum: MapCoordinateSystem,
     ) {
         val features = preparedRoutes.flatMap { prepared ->
-            if (!prepared.route.showDirectionArrows) emptyList()
+            if (prepared.route.effectiveArrowStyle != MapRouteArrowStyle.SAMPLED) emptyList()
             else {
                 val arrows = if (zoom != null && centerLatitude != null) {
                     prepared.arrowsForZoom(zoom, centerLatitude)
@@ -230,47 +254,108 @@ internal class MapboxStyleOverlayPainter {
         style.sendRouteLayersBehindAnnotations()
     }
 
+    private data class PolygonBatchKey(
+        val placement: MapPolygonPlacement,
+        val zIndex: Float,
+        val fillArgb: Int,
+        val strokeArgb: Int,
+        val strokeWidthDp: Float,
+        val useSlot: Boolean,
+    )
+
+    private class PolygonBatch(
+        val polygons: MutableList<Polygon> = mutableListOf(),
+        val strokeRings: MutableList<List<Point>> = mutableListOf(),
+    )
+
     fun syncPolygons(
         style: Style,
         polygons: List<MapPolygon>,
         datum: MapCoordinateSystem,
+        useStandardSlot: Boolean = false,
     ) {
         val keep = mutableSetOf<LayerIds>()
+        val batches = LinkedHashMap<PolygonBatchKey, PolygonBatch>()
+        val hasStandardImports = useStandardSlot || runCatching { style.styleSlots.contains("middle") }.getOrDefault(false)
+
         polygons.forEach { polygon ->
             val outer = polygon.points.filter { it.isValid() }.map { it.toMapboxPoint(datum) }
             if (outer.size < 3) return@forEach
-            val closedOuter = if (outer.first() == outer.last()) outer else outer + outer.first()
+            // Mapbox GL expects clockwise outer rings and counter-clockwise holes.
+            val closedOuter = normalizeRingWinding(outer, clockwise = true)
             val holeRings = polygon.holes.mapNotNull { hole ->
                 val pts = hole.filter { it.isValid() }.map { it.toMapboxPoint(datum) }
-                if (pts.size < 3) null else if (pts.first() == pts.last()) pts else pts + pts.first()
+                if (pts.size < 3) null else normalizeRingWinding(pts, clockwise = false)
             }
-            val geometry = Polygon.fromLngLats(listOf(closedOuter) + holeRings)
-            val fillArgb = polygon.fillColor.toArgb()
-            val fillAlpha = ((fillArgb ushr 24) and 0xFF) / 255.0
-            val opaqueFill = fillArgb or 0xFF000000.toInt()
-            val fillIds = layerIds("${AGAME_POLY_PREFIX}${polygon.id}-fill")
-            if (upsertFillLayer(style, fillIds, geometry) {
-                    fillColor(opaqueFill)
-                    fillOpacity(fillAlpha)
-                    preserveAppColors()
+            val key = PolygonBatchKey(
+                placement = polygon.placement,
+                zIndex = polygon.zIndex,
+                fillArgb = polygon.fillColor.toArgb(),
+                strokeArgb = polygon.strokeColor.toArgb(),
+                strokeWidthDp = polygon.strokeWidthDp,
+                useSlot = polygon.placement == MapPolygonPlacement.BELOW_LABELS && hasStandardImports,
+            )
+            val batch = batches.getOrPut(key) { PolygonBatch() }
+            batch.polygons += Polygon.fromLngLats(listOf(closedOuter) + holeRings)
+            batch.strokeRings += closedOuter
+            batch.strokeRings += holeRings
+        }
+
+        val firstSymbolLayerId = if (batches.keys.any { it.placement == MapPolygonPlacement.BELOW_LABELS && !it.useSlot }) {
+            style.styleLayers.firstOrNull { it.type == "symbol" }?.id
+        } else {
+            null
+        }
+
+        batches.entries.forEachIndexed { batchIndex, (key, batch) ->
+            val prefix = if (key.placement == MapPolygonPlacement.BELOW_LABELS) {
+                AGAME_POLY_BELOW_PREFIX
+            } else {
+                AGAME_POLY_PREFIX
+            }
+            val slotTag = if (key.useSlot) "slot-" else ""
+            val batchBase = "${prefix}${slotTag}b${batchIndex}-${key.hashCode().toUInt().toString(16)}"
+            val fillGeometry: Geometry = if (batch.polygons.size == 1) {
+                batch.polygons.first()
+            } else {
+                MultiPolygon.fromPolygons(batch.polygons)
+            }
+            val fillAlpha = ((key.fillArgb ushr 24) and 0xFF) / 255.0
+            if (fillAlpha > 0.0) {
+                val opaqueFill = key.fillArgb or 0xFF000000.toInt()
+                val fillIds = layerIds("$batchBase-fill")
+                val belowId = if (key.placement == MapPolygonPlacement.BELOW_LABELS && !key.useSlot) firstSymbolLayerId else null
+                if (upsertFillLayer(style, fillIds, fillGeometry, slotName = if (key.useSlot) "middle" else null, belowLayerId = belowId) {
+                        fillColor(opaqueFill)
+                        fillOpacity(fillAlpha)
+                        fillAntialias(true)
+                        preserveAppColors()
+                    }
+                ) {
+                    keep += fillIds
                 }
-            ) {
-                keep += fillIds
             }
 
-            val strokeArgb = polygon.strokeColor.toArgb()
-            val strokeAlpha = ((strokeArgb ushr 24) and 0xFF) / 255.0
-            if (strokeAlpha > 0.0 && polygon.strokeWidthDp > 0f) {
-                val strokeIds = layerIds("${AGAME_POLY_PREFIX}${polygon.id}-stroke")
-                val strokeGeom = if (holeRings.isEmpty()) {
-                    LineString.fromLngLats(closedOuter)
+            val strokeAlpha = ((key.strokeArgb ushr 24) and 0xFF) / 255.0
+            if (strokeAlpha > 0.0 && key.strokeWidthDp > 0f && batch.strokeRings.isNotEmpty()) {
+                val strokeIds = layerIds("$batchBase-stroke")
+                val strokeGeom: Geometry = if (batch.strokeRings.size == 1) {
+                    LineString.fromLngLats(batch.strokeRings.first())
                 } else {
-                    MultiLineString.fromLngLats(listOf(closedOuter) + holeRings)
+                    MultiLineString.fromLngLats(batch.strokeRings)
                 }
-                if (upsertLineLayer(style, strokeIds, strokeGeom, lineMetrics = false) {
-                        lineColor(strokeArgb or 0xFF000000.toInt())
+                val belowId = if (key.placement == MapPolygonPlacement.BELOW_LABELS && !key.useSlot) firstSymbolLayerId else null
+                if (upsertLineLayer(
+                        style = style,
+                        ids = strokeIds,
+                        geometry = strokeGeom,
+                        lineMetrics = false,
+                        slotName = if (key.useSlot) "middle" else null,
+                        belowLayerId = belowId,
+                    ) {
+                        lineColor(key.strokeArgb or 0xFF000000.toInt())
                         lineOpacity(strokeAlpha)
-                        lineWidth(polygon.strokeWidthDp.toDouble())
+                        lineWidth(key.strokeWidthDp.toDouble())
                         lineJoin(LineJoin.ROUND)
                         preserveAppColors()
                     }
@@ -289,6 +374,53 @@ internal class MapboxStyleOverlayPainter {
         style.sendRouteLayersBehindAnnotations()
     }
 
+    private fun ensureLineArrowImage(style: Style) {
+        if (style.hasStyleImage(AGAME_LINE_ARROW_IMAGE)) return
+        val bitmap = Bitmap.createBitmap(24, 18, Bitmap.Config.ARGB_8888)
+        val path = Path().apply {
+            moveTo(23f, 9f)
+            lineTo(3f, 1f)
+            lineTo(6f, 9f)
+            lineTo(3f, 17f)
+            close()
+        }
+        Canvas(bitmap).drawPath(
+            path,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                this.style = Paint.Style.FILL
+            },
+        )
+        runCatching { style.addImage(AGAME_LINE_ARROW_IMAGE, bitmap) }
+    }
+
+    private fun upsertLineArrowLayer(
+        style: Style,
+        ids: LayerIds,
+        geometry: Geometry,
+    ): Boolean = runCatching {
+        val source = style.getSourceAs<GeoJsonSource>(ids.source)
+        val layer = style.getLayerAs<SymbolLayer>(ids.layer)
+        if (source == null) {
+            style.addSource(geoJsonSource(ids.source) { geometry(geometry) })
+        } else {
+            source.geometry(geometry)
+        }
+        if (layer == null) {
+            style.addLayer(
+                symbolLayer(ids.layer, ids.source) {
+                    symbolPlacement(SymbolPlacement.LINE)
+                    symbolSpacing(48.0)
+                    iconImage(AGAME_LINE_ARROW_IMAGE)
+                    iconSize(1.0)
+                    iconRotationAlignment(IconRotationAlignment.MAP)
+                    iconAllowOverlap(true)
+                    iconIgnorePlacement(true)
+                }.preserveAppColors(),
+            )
+        }
+    }.isSuccess
+
     private fun layerIds(base: String) = LayerIds("$base-layer", "$base-source")
 
     private fun upsertLineLayer(
@@ -296,6 +428,8 @@ internal class MapboxStyleOverlayPainter {
         ids: LayerIds,
         geometry: Geometry,
         lineMetrics: Boolean,
+        slotName: String? = null,
+        belowLayerId: String? = null,
         configure: LineLayer.() -> Unit,
     ): Boolean = runCatching {
         val source = style.getSourceAs<GeoJsonSource>(ids.source)
@@ -311,7 +445,14 @@ internal class MapboxStyleOverlayPainter {
             source.geometry(geometry)
         }
         if (layer == null) {
-            style.addLayer(lineLayer(ids.layer, ids.source) {}.apply(configure))
+            val created = lineLayer(ids.layer, ids.source) {
+                if (slotName != null) slot(slotName)
+            }.apply(configure)
+            if (belowLayerId != null && style.styleLayerExists(belowLayerId)) {
+                style.addLayerBelow(created, belowLayerId)
+            } else {
+                style.addLayer(created)
+            }
         } else {
             layer.configure()
         }
@@ -321,6 +462,8 @@ internal class MapboxStyleOverlayPainter {
         style: Style,
         ids: LayerIds,
         geometry: Geometry,
+        slotName: String? = null,
+        belowLayerId: String? = null,
         configure: FillLayer.() -> Unit,
     ): Boolean = runCatching {
         val source = style.getSourceAs<GeoJsonSource>(ids.source)
@@ -331,7 +474,14 @@ internal class MapboxStyleOverlayPainter {
             source.geometry(geometry)
         }
         if (layer == null) {
-            style.addLayer(fillLayer(ids.layer, ids.source) {}.apply(configure))
+            val created = fillLayer(ids.layer, ids.source) {
+                if (slotName != null) slot(slotName)
+            }.apply(configure)
+            if (belowLayerId != null && style.styleLayerExists(belowLayerId)) {
+                style.addLayerBelow(created, belowLayerId)
+            } else {
+                style.addLayer(created)
+            }
         } else {
             layer.configure()
         }
@@ -347,8 +497,11 @@ internal fun Style.sendScrimBelowOverlays() {
     val scrimId = "agame-dark-scrim-layer"
     if (!styleLayerExists(scrimId)) return
     val firstOverlay = styleLayers.map { it.id }.firstOrNull {
-        it.startsWith(AGAME_POLY_PREFIX) || it.startsWith(AGAME_ROUTE_PREFIX) ||
-            it == AGAME_ARROW_LAYER || (!it.contains("draglayer") && it.contains("pointAnnotation-layer"))
+        it.startsWith(AGAME_POLY_BELOW_PREFIX) ||
+            it.startsWith(AGAME_POLY_PREFIX) ||
+            it.startsWith(AGAME_ROUTE_PREFIX) ||
+            it == AGAME_ARROW_LAYER ||
+            (!it.contains("draglayer") && it.contains("pointAnnotation-layer"))
     } ?: return
     runCatching { moveStyleLayer(scrimId, LayerPosition(null, firstOverlay, null)) }
 }
@@ -358,10 +511,24 @@ internal fun Style.sendRouteLayersBehindAnnotations() {
     val ids = styleLayers.map { it.id }
     val firstMarker = ids.firstOrNull { !it.contains("draglayer") && it.contains("pointAnnotation-layer") } ?: return
     ids.filter {
-        it.startsWith(AGAME_POLY_PREFIX) || it.startsWith(AGAME_ROUTE_PREFIX) || it == AGAME_ARROW_LAYER
+        (it.startsWith(AGAME_POLY_PREFIX) && !it.startsWith("${AGAME_POLY_BELOW_PREFIX}slot-")) ||
+            it.startsWith(AGAME_ROUTE_PREFIX) ||
+            it == AGAME_ARROW_LAYER
     }.forEach { id ->
         runCatching { moveStyleLayer(id, LayerPosition(null, firstMarker, null)) }
     }
+}
+
+private fun normalizeRingWinding(points: List<Point>, clockwise: Boolean): List<Point> {
+    val closed = if (points.first() == points.last()) points else points + points.first()
+    var signedArea2 = 0.0
+    for (i in 0 until closed.lastIndex) {
+        val a = closed[i]
+        val b = closed[i + 1]
+        signedArea2 += (b.longitude() - a.longitude()) * (b.latitude() + a.latitude())
+    }
+    val isClockwise = signedArea2 > 0.0
+    return if (isClockwise == clockwise) closed else closed.asReversed()
 }
 
 private fun solidGradient(colorArgb: Int): Expression = Expression.interpolate(
@@ -403,27 +570,27 @@ private fun applyPlaybackFraction(base: Expression, fraction: Double): Expressio
 
 @OptIn(MapboxExperimental::class)
 internal fun LineLayer.preserveAppColors(): LineLayer = apply {
-    lineColorUseTheme("none")
-    lineBorderColorUseTheme("none")
-    lineEmissiveStrength(1.0)
+    runCatching { lineColorUseTheme("none") }
+    runCatching { lineBorderColorUseTheme("none") }
+    runCatching { lineEmissiveStrength(1.0) }
 }
 
 @OptIn(MapboxExperimental::class)
 internal fun LineLayer.preserveGradientColors(): LineLayer = preserveAppColors().apply {
-    lineGradientUseTheme("none")
+    runCatching { lineGradientUseTheme("none") }
 }
 
 @OptIn(MapboxExperimental::class)
 internal fun FillLayer.preserveAppColors(): FillLayer = apply {
-    fillColorUseTheme("none")
-    fillOutlineColorUseTheme("none")
-    fillEmissiveStrength(1.0)
+    runCatching { fillColorUseTheme("none") }
+    runCatching { fillOutlineColorUseTheme("none") }
+    runCatching { fillEmissiveStrength(1.0) }
 }
 
 @OptIn(MapboxExperimental::class)
 internal fun SymbolLayer.preserveAppColors(): SymbolLayer = apply {
-    iconColorUseTheme("none")
-    textColorUseTheme("none")
-    iconEmissiveStrength(1.0)
-    textEmissiveStrength(1.0)
+    runCatching { iconColorUseTheme("none") }
+    runCatching { textColorUseTheme("none") }
+    runCatching { iconEmissiveStrength(1.0) }
+    runCatching { textEmissiveStrength(1.0) }
 }

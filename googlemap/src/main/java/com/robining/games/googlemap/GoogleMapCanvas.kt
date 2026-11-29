@@ -26,11 +26,14 @@ import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.MapView
 import com.google.android.gms.maps.model.StyleSpan
 import com.robining.games.map.MapAppearance
+import com.robining.games.map.MapAttributionPlacement
 import com.robining.games.map.MapCoordinate
 import com.robining.games.map.MapMarker
 import com.robining.games.map.MapMarkerIcon
 import com.robining.games.map.MapPolygon
+import com.robining.games.map.MapPolygonPlacement
 import com.robining.games.map.MapRoute
+import com.robining.games.map.MapRouteArrowStyle
 import com.robining.games.map.MapRoutePlaybackProgress
 import com.robining.games.map.MapStyleSpec
 import com.robining.games.map.PreparedMapRoute
@@ -49,6 +52,8 @@ internal fun GoogleMapCanvas(
     polygons: List<MapPolygon>,
     interactive: Boolean,
     trafficEnabled: Boolean,
+    @Suppress("UNUSED_PARAMETER")
+    attributionPlacement: MapAttributionPlacement?,
     onMapClick: ((MapCoordinate) -> Boolean)?,
     onMapLongClick: ((MapCoordinate) -> Unit)?,
     onMarkerClick: ((String) -> Unit)?,
@@ -65,6 +70,7 @@ internal fun GoogleMapCanvas(
     var mapReady by remember(controller) { mutableStateOf(false) }
     var mapView by remember(controller) { mutableStateOf<MapView?>(null) }
     val appliedMarkers = remember(controller, mapReady) { mutableMapOf<String, MapMarker>() }
+    val appliedPolygons = remember(controller, mapReady) { mutableMapOf<String, MapPolygon>() }
 
     val (mapType, nightMode) = resolveGoogleStyle(style)
 
@@ -247,7 +253,7 @@ internal fun GoogleMapCanvas(
     val arrowBitmap = remember(density) { createDirectionArrowBitmap(density) }
     val allMarkers = remember(controller, markers, preparedRoutes, arrowBitmap, controller.bearing, zoomBucket, cameraPoseTick) {
         val arrows = preparedRoutes.flatMap { prepared ->
-            if (!prepared.route.showDirectionArrows) emptyList()
+            if (prepared.route.effectiveArrowStyle == MapRouteArrowStyle.NONE) emptyList()
             else {
                 val cam = controller.camera
                 val center = cam?.center
@@ -321,7 +327,14 @@ internal fun GoogleMapCanvas(
         if (!mapReady) return@LaunchedEffect
         val wanted = polygons.map { it.id }.toSet()
         controller.removePolygonsNotIn(wanted)
+        appliedPolygons.keys.retainAll(wanted)
         polygons.forEach { polygon ->
+            if (appliedPolygons[polygon.id] == polygon) return@forEach
+            val effectiveZIndex = if (polygon.placement == MapPolygonPlacement.BELOW_LABELS && polygon.zIndex >= 0f) {
+                polygon.zIndex - 10f
+            } else {
+                polygon.zIndex
+            }
             controller.upsertPolygon(
                 id = polygon.id,
                 points = polygon.points,
@@ -329,8 +342,9 @@ internal fun GoogleMapCanvas(
                 fillArgb = polygon.fillColor.toArgb(),
                 strokeArgb = polygon.strokeColor.toArgb(),
                 strokeWidthDp = polygon.strokeWidthDp,
-                zIndex = polygon.zIndex,
+                zIndex = effectiveZIndex,
             )
+            appliedPolygons[polygon.id] = polygon
         }
     }
 }

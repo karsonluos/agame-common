@@ -3,6 +3,7 @@ package com.robining.games.mapboxmap
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.view.Gravity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -17,6 +18,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.mapbox.android.gestures.MoveGestureDetector
 import com.mapbox.android.gestures.RotateGestureDetector
@@ -54,6 +57,7 @@ import com.mapbox.maps.plugin.annotation.generated.PointAnnotation
 import com.mapbox.maps.plugin.annotation.generated.PointAnnotationManager
 import com.mapbox.maps.plugin.annotation.generated.PointAnnotationOptions
 import com.mapbox.maps.plugin.annotation.generated.createPointAnnotationManager
+import com.mapbox.maps.plugin.attribution.attribution
 import com.mapbox.maps.plugin.compass.compass
 import com.mapbox.maps.plugin.gestures.OnMapClickListener
 import com.mapbox.maps.plugin.gestures.OnMapLongClickListener
@@ -63,9 +67,12 @@ import com.mapbox.maps.plugin.gestures.OnScaleListener
 import com.mapbox.maps.plugin.gestures.OnShoveListener
 import com.mapbox.maps.plugin.gestures.gestures
 import com.mapbox.maps.plugin.locationcomponent.location
+import com.mapbox.maps.plugin.logo.logo
 import com.mapbox.maps.plugin.scalebar.scalebar
 import com.robining.games.map.AppMapController
 import com.robining.games.map.MapAppearance
+import com.robining.games.map.MapAttributionAlignment
+import com.robining.games.map.MapAttributionPlacement
 import com.robining.games.map.MapCamera
 import com.robining.games.map.MapCoordinate
 import com.robining.games.map.MapCoordinateSystem
@@ -74,6 +81,7 @@ import com.robining.games.map.MapMarker
 import com.robining.games.map.MapMarkerIcon
 import com.robining.games.map.MapPolygon
 import com.robining.games.map.MapRoute
+import com.robining.games.map.MapRouteArrowStyle
 import com.robining.games.map.MapStyleSpec
 import com.robining.games.map.PreparedMapRoute
 import com.robining.games.map.screenRotationForBearing
@@ -105,6 +113,10 @@ internal class MapboxAppMapController(initialCamera: MapCamera) : AppMapControll
         }
 
     override val bearing: Double get() = bearingState
+
+    override val viewportWidthPx: Int get() = mapView?.width ?: 0
+
+    override val viewportHeightPx: Int get() = mapView?.height ?: 0
 
     fun attach(view: MapView, activeDatum: MapCoordinateSystem) {
         mapView = view
@@ -267,11 +279,13 @@ internal fun MapboxMapCanvas(
     polygons: List<MapPolygon>,
     interactive: Boolean,
     trafficEnabled: Boolean,
+    attributionPlacement: MapAttributionPlacement?,
     onMapClick: ((MapCoordinate) -> Boolean)?,
     onMapLongClick: ((MapCoordinate) -> Unit)?,
     onMarkerClick: ((String) -> Unit)?,
     onMarkerDragEnd: ((String, MapCoordinate) -> Unit)?,
 ) {
+    val density = LocalDensity.current
     val resolvedStyle = remember(style) { resolveMapboxStyle(style) }
     val latestClick by rememberUpdatedState(onMapClick)
     val latestLongClick by rememberUpdatedState(onMapLongClick)
@@ -454,11 +468,12 @@ internal fun MapboxMapCanvas(
         appliedMarkerDatums.clear()
         iconKeyById.clear()
         val manager = runCatching {
-            view.annotations.createPointAnnotationManager().apply {
-                iconRotationAlignment = IconRotationAlignment.VIEWPORT
-                preserveAppColors()
-            }
+            view.annotations.createPointAnnotationManager()
         }.getOrNull() ?: return@LaunchedEffect
+        runCatching { manager.iconRotationAlignment = IconRotationAlignment.VIEWPORT }
+        runCatching { manager.iconAllowOverlap = true }
+        runCatching { manager.iconIgnorePlacement = true }
+        manager.preserveAppColors()
         manager.addClickListener { annotation ->
             val id = annotationsById.entries.firstOrNull { it.value === annotation }?.key
             if (id != null) latestMarkerClick?.invoke(id)
@@ -514,9 +529,48 @@ internal fun MapboxMapCanvas(
         )
     }
 
+    LaunchedEffect(mapView, attributionPlacement) {
+        val view = mapView ?: return@LaunchedEffect
+        val placement = attributionPlacement ?: return@LaunchedEffect
+        val defaultInfoOffsetPx = with(density) { 96.dp.roundToPx() }
+        val infoOffsetPx = (placement.infoOffsetPx ?: defaultInfoOffsetPx).coerceAtLeast(0)
+        val bottomPx = placement.marginBottomPx.coerceAtLeast(0).toFloat()
+        val horizontalPx = placement.marginHorizontalPx.coerceAtLeast(0).toFloat()
+        when (placement.alignment) {
+            MapAttributionAlignment.BOTTOM_END -> {
+                view.logo.updateSettings {
+                    enabled = true
+                    position = Gravity.BOTTOM or Gravity.END
+                    marginRight = horizontalPx
+                    marginBottom = bottomPx
+                }
+                view.attribution.updateSettings {
+                    enabled = true
+                    position = Gravity.BOTTOM or Gravity.END
+                    marginRight = horizontalPx + infoOffsetPx
+                    marginBottom = bottomPx
+                }
+            }
+            MapAttributionAlignment.BOTTOM_START -> {
+                view.logo.updateSettings {
+                    enabled = true
+                    position = Gravity.BOTTOM or Gravity.START
+                    marginLeft = horizontalPx
+                    marginBottom = bottomPx
+                }
+                view.attribution.updateSettings {
+                    enabled = true
+                    position = Gravity.BOTTOM or Gravity.START
+                    marginLeft = horizontalPx + infoOffsetPx
+                    marginBottom = bottomPx
+                }
+            }
+        }
+    }
+
     LaunchedEffect(activeStyle, styleVersion, zoomBucket, preparedRoutes, resolvedStyle.datum) {
         val styleObj = activeStyle ?: return@LaunchedEffect
-        if (preparedRoutes.none { it.route.showDirectionArrows }) return@LaunchedEffect
+        if (preparedRoutes.none { it.route.effectiveArrowStyle == MapRouteArrowStyle.SAMPLED }) return@LaunchedEffect
         val cam = controller.camera
         overlayPainter.syncDirectionArrows(
             style = styleObj,
@@ -537,9 +591,11 @@ internal fun MapboxMapCanvas(
         applyMapboxTrafficLayer(styleObj, trafficEnabled)
     }
 
-    LaunchedEffect(activeStyle, styleVersion, polygons, resolvedStyle.datum) {
+    LaunchedEffect(activeStyle, styleVersion, polygons, resolvedStyle.datum, resolvedStyle.importProperties, resolvedStyle.styleUri) {
         val styleObj = activeStyle ?: return@LaunchedEffect
-        overlayPainter.syncPolygons(styleObj, polygons, resolvedStyle.datum)
+        val useStandardSlot = resolvedStyle.importProperties.isNotEmpty() ||
+            resolvedStyle.styleUri.contains("standard", ignoreCase = true)
+        overlayPainter.syncPolygons(styleObj, polygons, resolvedStyle.datum, useStandardSlot = useStandardSlot)
     }
 
     // Sync markers incrementally by id (with 3D-tilt-aware bearing compensation)
@@ -622,14 +678,12 @@ internal fun MapboxMapCanvas(
 
 @OptIn(MapboxExperimental::class)
 private fun PointAnnotationManager.preserveAppColors(): PointAnnotationManager = apply {
-    iconColorUseTheme = "none"
-    iconHaloColorUseTheme = "none"
-    textColorUseTheme = "none"
-    textHaloColorUseTheme = "none"
-    iconEmissiveStrength = 1.0
-    textEmissiveStrength = 1.0
-    iconAllowOverlap = true
-    iconIgnorePlacement = true
+    runCatching { iconColorUseTheme = "none" }
+    runCatching { iconHaloColorUseTheme = "none" }
+    runCatching { textColorUseTheme = "none" }
+    runCatching { textHaloColorUseTheme = "none" }
+    runCatching { iconEmissiveStrength = 1.0 }
+    runCatching { textEmissiveStrength = 1.0 }
 }
 
 private fun PointAnnotationOptions.preserveAppColors(): PointAnnotationOptions = apply {

@@ -1,6 +1,5 @@
 package com.robining.games.location.policy
 
-import com.robining.games.trajectory.geom.GeoMath
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -55,5 +54,5 @@ public object FixSupplementPolicy {
     }
 
     private fun distanceMeters(first: FixSupplementFields, second: FixSupplementFields): Double =
-        GeoMath.distanceMeters(first.latitude, first.longitude, second.latitude, second.longitude)
+        LocationGeoMath.distanceMeters(first.latitude, first.longitude, second.latitude, second.longitude)
 }

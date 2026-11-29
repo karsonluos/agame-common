@@ -5,8 +5,10 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.mapbox.maps.MapboxMap
 import com.robining.games.map.AppMapController
 import com.robining.games.map.MapAdapter
+import com.robining.games.map.MapAttributionPlacement
 import com.robining.games.map.MapCamera
 import com.robining.games.map.MapCoordinate
 import com.robining.games.map.MapCoordinateSystem
@@ -21,6 +23,10 @@ class MapboxMapAdapter : MapAdapter {
     override val defaultCoordinateSystem: MapCoordinateSystem = MapCoordinateSystem.WGS84
 
     override fun initialize(context: Context) = MapboxRuntime.initialize(context)
+
+    override fun clearCache(context: Context, onComplete: (Boolean) -> Unit) {
+        MapboxMap.clearData { result -> onComplete(!result.isError) }
+    }
 
     @Composable
     override fun rememberController(initialCamera: MapCamera): AppMapController =
@@ -37,6 +43,7 @@ class MapboxMapAdapter : MapAdapter {
         polygons: List<MapPolygon>,
         interactive: Boolean,
         trafficEnabled: Boolean,
+        attributionPlacement: MapAttributionPlacement?,
         onMapClick: ((MapCoordinate) -> Boolean)?,
         onMapLongClick: ((MapCoordinate) -> Unit)?,
         onMarkerClick: ((String) -> Unit)?,
@@ -55,6 +62,7 @@ class MapboxMapAdapter : MapAdapter {
             polygons = polygons,
             interactive = interactive,
             trafficEnabled = trafficEnabled,
+            attributionPlacement = attributionPlacement,
             onMapClick = onMapClick,
             onMapLongClick = onMapLongClick,
             onMarkerClick = onMarkerClick,

@@ -70,6 +70,27 @@ public data class MapEdgeInsets(
     public val end: Double = 0.0,
 )
 
+/** Horizontal alignment of provider attribution ornaments (logo / legal info icon). */
+public enum class MapAttributionAlignment {
+    BOTTOM_START,
+    BOTTOM_END,
+}
+
+/**
+ * Optional placement for native map provider attribution ornaments (e.g., Mapbox logo & info icon,
+ * AMap logo) so overlaid bottom panels do not obscure legally required credits.
+ *
+ * Adapters whose SDKs do not expose independent ornament margins (such as Google Maps, where
+ * `setPadding` also shifts the camera center) safely ignore this without moving the camera focus.
+ */
+public data class MapAttributionPlacement(
+    public val alignment: MapAttributionAlignment = MapAttributionAlignment.BOTTOM_END,
+    public val marginBottomPx: Int = 0,
+    public val marginHorizontalPx: Int = 0,
+    /** Horizontal separation between logo and info button in pixels; null uses the adapter default. */
+    public val infoOffsetPx: Int? = null,
+)
+
 public enum class MapAppearance {
     LIGHT,
     DARK,
@@ -182,6 +203,16 @@ public data class MapRoutePlaybackProgress(
     }
 }
 
+/** Controls how directional arrows are rendered along a [MapRoute]. */
+public enum class MapRouteArrowStyle {
+    /** No directional arrows. */
+    NONE,
+    /** Zoom-adaptive discrete arrows placed at regular screen intervals (e.g. recorded tracks). */
+    SAMPLED,
+    /** Continuous tightly spaced arrows along the polyline (e.g. navigation guide lines). */
+    CONTINUOUS,
+}
+
 public data class MapRoute(
     public val id: String,
     public val segments: List<List<MapRoutePoint>>,
@@ -193,9 +224,18 @@ public data class MapRoute(
     public val smooth: Boolean = true,
     public val gaps: List<MapRouteGap> = emptyList(),
     public val showDirectionArrows: Boolean = false,
+    public val arrowStyle: MapRouteArrowStyle = MapRouteArrowStyle.NONE,
     public val playbackProgress: MapRoutePlaybackProgress? = null,
     public val zIndex: Float = 0f,
 ) {
+    /** Resolved arrow rendering mode, honoring [arrowStyle] and legacy [showDirectionArrows]. */
+    public val effectiveArrowStyle: MapRouteArrowStyle
+        get() = when {
+            arrowStyle != MapRouteArrowStyle.NONE -> arrowStyle
+            showDirectionArrows -> MapRouteArrowStyle.SAMPLED
+            else -> MapRouteArrowStyle.NONE
+        }
+
     public companion object {
         public fun singleSegment(
             id: String,
@@ -207,6 +247,7 @@ public data class MapRoute(
             outlineWidthDp: Float = 0f,
             smooth: Boolean = true,
             showDirectionArrows: Boolean = false,
+            arrowStyle: MapRouteArrowStyle = MapRouteArrowStyle.NONE,
             playbackProgress: MapRoutePlaybackProgress? = null,
             zIndex: Float = 0f,
         ): MapRoute = MapRoute(
@@ -219,10 +260,19 @@ public data class MapRoute(
             outlineWidthDp = outlineWidthDp,
             smooth = smooth,
             showDirectionArrows = showDirectionArrows,
+            arrowStyle = arrowStyle,
             playbackProgress = playbackProgress,
             zIndex = zIndex,
         )
     }
+}
+
+/** Controls vertical placement of a [MapPolygon] relative to base-map labels. */
+public enum class MapPolygonPlacement {
+    /** Standard overlay layer above base map layers and below routes and markers. */
+    ABOVE_BASE_MAP,
+    /** Above roads/buildings but underneath base-map place labels (e.g. Mapbox Standard `middle` slot). */
+    BELOW_LABELS,
 }
 
 /** Filled/stroked geographic polygon with optional interior holes (all coordinates WGS-84). */
@@ -234,6 +284,7 @@ public data class MapPolygon(
     public val strokeWidthDp: Float = 2f,
     public val holes: List<List<MapCoordinate>> = emptyList(),
     public val zIndex: Float = 0f,
+    public val placement: MapPolygonPlacement = MapPolygonPlacement.ABOVE_BASE_MAP,
 )
 
 /** Computes an antimeridian-safe camera framing all valid [points]. */

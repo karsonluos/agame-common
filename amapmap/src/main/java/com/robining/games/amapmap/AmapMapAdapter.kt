@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import com.amap.api.maps.MapsInitializer
 import com.robining.games.map.AppMapController
 import com.robining.games.map.MapAdapter
+import com.robining.games.map.MapAttributionPlacement
 import com.robining.games.map.MapCamera
 import com.robining.games.map.MapCoordinate
 import com.robining.games.map.MapCoordinateSystem
@@ -67,6 +68,7 @@ class AmapMapAdapter : MapAdapter {
         polygons: List<MapPolygon>,
         interactive: Boolean,
         trafficEnabled: Boolean,
+        attributionPlacement: MapAttributionPlacement?,
         onMapClick: ((MapCoordinate) -> Boolean)?,
         onMapLongClick: ((MapCoordinate) -> Unit)?,
         onMarkerClick: ((String) -> Unit)?,
@@ -84,6 +86,7 @@ class AmapMapAdapter : MapAdapter {
             polygons = polygons,
             interactive = interactive,
             trafficEnabled = trafficEnabled,
+            attributionPlacement = attributionPlacement,
             onMapClick = onMapClick,
             onMapLongClick = onMapLongClick,
             onMarkerClick = onMarkerClick,

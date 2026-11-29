@@ -1,7 +1,5 @@
 package com.robining.games.location.api
 
-import com.robining.games.trajectory.model.TrajectorySample
-
 /** Power vs. accuracy trade-off requested from a [LocationProvider]. */
 public enum class LocationPriority {
     HIGH_ACCURACY,
@@ -77,19 +75,5 @@ public data class LocationSample(
     public val courseAccuracyDegrees: Float? = null,
     public val isPreciseSource: Boolean = false,
     public val providerName: String? = null,
-) {
-    /** Converts this location sample into a platform-neutral [TrajectorySample] for trajectory processing. */
-    public fun toTrajectorySample(): TrajectorySample = TrajectorySample(
-        latitude = latitude,
-        longitude = longitude,
-        altitudeMeters = altitudeMeters,
-        accuracyMeters = accuracyMeters,
-        timestampMillis = recordedAtMillis,
-        elapsedRealtimeNanos = elapsedRealtimeNanos,
-        speedMetersPerSecond = speedMetersPerSecond,
-        speedAccuracyMetersPerSecond = speedAccuracyMetersPerSecond,
-        courseAccuracyDegrees = courseAccuracyDegrees,
-        isPreciseSource = isPreciseSource,
-        isFusedSource = providerName?.contains("fused", ignoreCase = true) == true,
-    )
-}
+    public val isMock: Boolean = false,
+)

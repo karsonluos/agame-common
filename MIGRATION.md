@@ -4,6 +4,117 @@
 
 ---
 
+## 从 `v2.0.0` 升级到 `v2.0.1`（定位与轨迹解耦、地图归属避让、批量多边形/地名下插槽与连续引导箭头）
+
+本版本包含 `:ilocation` 解除 `:trajectory` 反向依赖的架构修正，以及 `:imap` / `:ilocation` 的多项向后兼容能力增强。
+
+### 1. `:imap` / `:mapboxmap` / `:googlemap` / `:amapmap` 新增地图通用渲染与视口能力（新增能力）
+
+**影响模块**：`:imap`、`:mapboxmap`、`:googlemap`、`:amapmap`
+
+**变更内容**：
+- **版权/Logo 归属避让**：新增 `MapAttributionAlignment`（`BOTTOM_START` / `BOTTOM_END`）与 `MapAttributionPlacement(alignment, marginBottomPx, marginHorizontalPx, infoOffsetPx)`；`AppMap(...)` 与 `MapAdapter.MapCanvas(...)` 新增可选参数 `attributionPlacement: MapAttributionPlacement? = null`。
+  - `:mapboxmap` 动态调整原生 Mapbox Logo 与 ⓘ 归属按钮的对齐与边距，避免被底部卡片/面板遮挡；
+  - `:amapmap` 同步高德 Logo 位置与底部边距；
+  - `:googlemap` 安全忽略（不调用 `setPadding`，避免偏移相机投影中心）。
+- **多边形图层插槽与自动合批**：新增 `MapPolygonPlacement`（`ABOVE_BASE_MAP` / `BELOW_LABELS`），`MapPolygon` 新增 `placement` 参数（默认 `ABOVE_BASE_MAP`）。
+  - `:mapboxmap` 将共享相同样式签名 `(placement, zIndex, fillColor, strokeColor, strokeWidthDp)` 的多个 `MapPolygon` 自动合批为单个 `MultiPolygon` GeoJSON Source + 1 个 FillLayer（透明填充时跳过）+ 1 个 LineLayer（无描边时跳过），支撑上千个足迹/热力网格而不产生图层爆炸；
+  - `placement = MapPolygonPlacement.BELOW_LABELS` 在 Mapbox Standard 样式自动放入 `middle` slot（道路之上、地名注记之下），非 Standard 样式自动插在首个 `symbol` 图层下方；`:googlemap` / `:amapmap` 对其压低有效 `zIndex` 并增加多边形 diff 缓存。
+- **路线连续沿线箭头模式**：新增 `MapRouteArrowStyle`（`NONE` / `SAMPLED` / `CONTINUOUS`），`MapRoute` 及 `MapRoute.singleSegment(...)` 新增 `arrowStyle` 参数与 `effectiveArrowStyle` 属性（完全兼容 `showDirectionArrows`）。
+  - `CONTINUOUS` 在 `:mapboxmap` 走 `SymbolPlacement.LINE` 沿线密集随图旋转箭头（支持多条并发，适合点对点导航引导线）；在 `:googlemap` / `:amapmap` 自动降级为缩放自适应采样箭头。
+- **视口像素尺寸**：`AppMapController` 新增 `viewportWidthPx: Int` 与 `viewportHeightPx: Int` 只读属性，供离线选区反投影、比例尺计算等场景直接使用。
+- **地图缓存清理**：`MapAdapter` 与 `MapRuntime` 新增 `clearCache(context, adapterId, onComplete)`（`:mapboxmap` 委派至 `MapboxMap.clearData`，其它适配器默认返回 `true`）。
+
+**使用示例（Before → After）**：
+
+```kotlin
+// 老版本（v2.0.0）：需要直接触碰底层 MapView 调 logo 边距、单写足迹雾层和引导线
+// 新版本（v2.0.1）：全程通过 :imap 声明式 API 完成
+val guideRoute = MapRoute.singleSegment(
+    id = "guide-line",
+    points = listOf(MapRoutePoint(origin), MapRoutePoint(target)),
+    color = Color(0xFF00D91A),
+    widthDp = 8f,
+    smooth = false,
+    arrowStyle = MapRouteArrowStyle.CONTINUOUS,
+)
+val fogPolygon = MapPolygon(
+    id = "world-fog",
+    points = worldRect,
+    holes = exploredBlockRings,
+    fillColor = Color(0x80555555),
+    placement = MapPolygonPlacement.BELOW_LABELS,
+)
+
+AppMap(
+    adapterId = activeEngineId,
+    controller = controller,
+    style = styleSpec,
+    routes = listOf(guideRoute),
+    polygons = listOf(fogPolygon) + glowCellPolygons,
+    attributionPlacement = MapAttributionPlacement(
+        alignment = MapAttributionAlignment.BOTTOM_END,
+        marginBottomPx = bottomPanelHeightPx,
+        marginHorizontalPx = horizontalMarginPx,
+    ),
+)
+
+// 读取视口尺寸反算选区边界
+if (controller.viewportWidthPx > 0 && controller.viewportHeightPx > 0) {
+    val topLeft = controller.unproject(Offset(insetPx, insetPx))
+    val bottomRight = controller.unproject(
+        Offset(controller.viewportWidthPx - insetPx, controller.viewportHeightPx - insetPx),
+    )
+}
+```
+
+### 2. `:ilocation` 解除对 `:trajectory` 的反向依赖 & 新增 `LocationSample.isMock`（破坏性变更 / 新增能力）
+
+**影响模块**：`:ilocation`、`:amaplocation`、`:googlelocation`
+
+**变更内容**：
+- `:ilocation` 移除 `api project(":trajectory")`，定位模块不再强制拉入轨迹卡尔曼滤波、速度融合与路线配色算法；定位策略与高德纠偏内部改用轻量自包含的 `LocationGeoMath`。
+- 移除 `LocationSample.toTrajectorySample()`；需要同时使用定位与轨迹引擎的宿主，请显式依赖 `:trajectory` 并在宿主侧自行映射为 `TrajectorySample`。
+- `ImuMotionSource` 与 `StepCounterBatches` 的诊断回调由 `TrajectoryTracer` 替换为定位模块自有的 `MotionTracer`（同为 `fun interface`，Lambda 写法无需改动，仅显式类型名变更）。
+- `LocationSample` 新增默认字段 `val isMock: Boolean = false`；`AndroidLocationMapper.toLocationSample(...)` 在 API 31+ 读取 `Location.isMock`，低版本读取 `Location.isFromMockProvider`，供诊断日志或防作弊校验使用。
+
+**老版本升级方式**：
+
+```kotlin
+// 老版本（v2.0.0）：依赖 :googlelocation 隐式带入 :trajectory，并直接调 sample.toTrajectorySample()
+implementation("com.github.karsonluos.agame-common:googlelocation:v2.0.0")
+val trajectorySample = sample.toTrajectorySample()
+val imu = ImuMotionSource(context, listener, TrajectoryTracer { tag, msg -> log(tag, msg()) })
+
+// 新版本（v2.0.1）：按需显式声明 :trajectory，定位与轨迹彻底解耦
+implementation("com.github.karsonluos.agame-common:googlelocation:v2.0.1")
+implementation("com.github.karsonluos.agame-common:trajectory:v2.0.1")
+
+val trajectorySample = TrajectorySample(
+    latitude = sample.latitude,
+    longitude = sample.longitude,
+    altitudeMeters = sample.altitudeMeters,
+    accuracyMeters = sample.accuracyMeters,
+    timestampMillis = sample.recordedAtMillis,
+    elapsedRealtimeNanos = sample.elapsedRealtimeNanos,
+    speedMetersPerSecond = sample.speedMetersPerSecond,
+    speedAccuracyMetersPerSecond = sample.speedAccuracyMetersPerSecond,
+    courseAccuracyDegrees = sample.courseAccuracyDegrees,
+    isPreciseSource = sample.isPreciseSource,
+    isFusedSource = sample.providerName?.contains("fused", ignoreCase = true) == true,
+)
+val imu = ImuMotionSource(context, listener, MotionTracer { tag, msg -> log(tag, msg()) })
+```
+
+### `v2.0.1` 升级自查清单
+
+- [ ] 如同时使用定位与轨迹算法，已在宿主 Gradle 显式添加 `com.github.karsonluos.agame-common:trajectory:v2.0.1`，并迁移 `LocationSample.toTrajectorySample()` 与 `MotionTracer`。
+- [ ] 如实现了自定义 `MapAdapter`，在 `MapCanvas(...)` 重写签名中补齐 `attributionPlacement: MapAttributionPlacement?` 参数。
+- [ ] 需要 Mapbox 版权标避让底部卡片的页面，可改用 `AppMap(..., attributionPlacement = ...)`，不再直接访问底层 `MapView`。
+- [ ] 足迹迷雾/区域覆盖类 `MapPolygon` 可设置 `placement = MapPolygonPlacement.BELOW_LABELS` 以避免遮挡地名。
+
+---
+
 ## 从 `v1.0.9` 升级到 `v2.0.0`（SDK 化重构 + 轨迹/定位/多引擎地图升级）
 
 本次升级包含两阶段改造：

@@ -61,6 +61,7 @@ dependencies {
     implementation(project(":googlemap"))
     implementation(project(":amaplocation"))
     implementation(project(":googlelocation"))
+    implementation(project(":trajectory"))
     implementation(project(":gpgsranking"))
     implementation(project(":miaozhi"))
 

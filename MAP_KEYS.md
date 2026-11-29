@@ -84,3 +84,5 @@ LocationModule.updatePrivacyConsent(context, privacyShown = true, privacyAgreed 
   ```
 - **Mapbox telemetry**: disabled by default inside `MapRuntime.initialize(context)`.
   Set `MapboxConfig.disableTelemetry = false` beforehand to keep Mapbox defaults.
+- **Provider attribution placement**: pass `attributionPlacement = MapAttributionPlacement(...)` to `AppMap(...)` when bottom overlays would otherwise cover the Mapbox logo / ⓘ button (or AMap logo). Google Maps ignores this parameter so camera focus is never shifted.
+- **Polygon layering & batching**: set `MapPolygon(placement = MapPolygonPlacement.BELOW_LABELS)` for fog/region overlays that should sit above roads and below base-map labels (Mapbox Standard `middle` slot or below the first symbol layer). Same-style polygons on `:mapboxmap` are automatically batched into a single `MultiPolygon` source/layer.

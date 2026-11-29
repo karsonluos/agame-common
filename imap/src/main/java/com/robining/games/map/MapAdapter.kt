@@ -17,6 +17,12 @@ public interface AppMapController {
     /** Current map camera bearing in degrees in the range `[0.0, 360.0)`. */
     public val bearing: Double
 
+    /** Current map viewport width in pixels, or 0 before layout completes. */
+    public val viewportWidthPx: Int get() = 0
+
+    /** Current map viewport height in pixels, or 0 before layout completes. */
+    public val viewportHeightPx: Int get() = 0
+
     public fun moveTo(camera: MapCamera, animate: Boolean = false)
 
     /** Fits [points] into the visible viewport accounting for overlaid UI [insets]. */
@@ -72,6 +78,12 @@ public interface MapAdapter {
 
     public fun initialize(context: Context)
 
+    /** Clears cached map tiles/styles owned by this adapter when supported by the underlying SDK. */
+    public fun clearCache(
+        context: Context,
+        onComplete: (Boolean) -> Unit = {},
+    ): Unit = onComplete(true)
+
     @Composable
     public fun rememberController(initialCamera: MapCamera): AppMapController
 
@@ -86,6 +98,7 @@ public interface MapAdapter {
         polygons: List<MapPolygon>,
         interactive: Boolean,
         trafficEnabled: Boolean,
+        attributionPlacement: MapAttributionPlacement? = null,
         onMapClick: ((MapCoordinate) -> Boolean)?,
         onMapLongClick: ((MapCoordinate) -> Unit)?,
         onMarkerClick: ((String) -> Unit)?,

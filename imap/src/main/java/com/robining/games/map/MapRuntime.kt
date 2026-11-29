@@ -23,4 +23,11 @@ public object MapRuntime {
         context: Context,
         adapterId: String? = null,
     ): Unit = MapModule.adapter(adapterId).initialize(context.applicationContext)
+
+    /** Clears cached tiles/styles for the active or specified [adapterId] map engine. */
+    public fun clearCache(
+        context: Context,
+        adapterId: String? = null,
+        onComplete: (Boolean) -> Unit = {},
+    ): Unit = MapModule.adapter(adapterId).clearCache(context.applicationContext, onComplete)
 }

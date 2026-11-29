@@ -28,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.amap.api.maps.AMap
+import com.amap.api.maps.AMapOptions
 import com.amap.api.maps.CameraUpdateFactory
 import com.amap.api.maps.TextureMapView
 import com.amap.api.maps.model.BitmapDescriptor
@@ -44,13 +45,17 @@ import com.amap.api.maps.model.Polyline
 import com.amap.api.maps.model.PolylineOptions
 import com.robining.games.map.AppMapController
 import com.robining.games.map.MapAppearance
+import com.robining.games.map.MapAttributionAlignment
+import com.robining.games.map.MapAttributionPlacement
 import com.robining.games.map.MapCamera
 import com.robining.games.map.MapCoordinate
 import com.robining.games.map.MapEdgeInsets
 import com.robining.games.map.MapMarker
 import com.robining.games.map.MapMarkerIcon
 import com.robining.games.map.MapPolygon
+import com.robining.games.map.MapPolygonPlacement
 import com.robining.games.map.MapRoute
+import com.robining.games.map.MapRouteArrowStyle
 import com.robining.games.map.MapStyleSpec
 import com.robining.games.map.PreparedMapRoute
 import com.robining.games.map.screenRotationForBearing
@@ -80,6 +85,10 @@ internal class AmapMapController(initialCamera: MapCamera) : AppMapController {
         }
 
     override val bearing: Double get() = bearingState
+
+    override val viewportWidthPx: Int get() = mapView?.width ?: 0
+
+    override val viewportHeightPx: Int get() = mapView?.height ?: 0
 
     fun attach(map: AMap, view: TextureMapView) {
         this.map = map
@@ -211,6 +220,7 @@ internal fun AmapMapCanvas(
     polygons: List<MapPolygon>,
     interactive: Boolean,
     trafficEnabled: Boolean,
+    attributionPlacement: MapAttributionPlacement?,
     onMapClick: ((MapCoordinate) -> Boolean)?,
     onMapLongClick: ((MapCoordinate) -> Unit)?,
     onMarkerClick: ((String) -> Unit)?,
@@ -254,7 +264,7 @@ internal fun AmapMapCanvas(
     val arrowBitmap = remember(density) { createAmapDirectionArrowBitmap(density) }
     val effectiveMarkers = remember(controller, markers, preparedRoutes, arrowBitmap, controller.bearing, zoomBucket, cameraPoseTick) {
         val arrows = preparedRoutes.flatMap { prepared ->
-            if (!prepared.route.showDirectionArrows) emptyList()
+            if (prepared.route.effectiveArrowStyle == MapRouteArrowStyle.NONE) emptyList()
             else {
                 val cam = controller.camera
                 val center = cam?.center
@@ -324,6 +334,7 @@ internal fun AmapMapCanvas(
                 polygons = polygons,
                 interactive = interactive,
                 trafficEnabled = trafficEnabled,
+                attributionPlacement = attributionPlacement,
                 onMapClick = latestClick,
                 onMapLongClick = latestLongClick,
                 onMarkerClick = latestMarkerClick,
@@ -350,6 +361,7 @@ private class AmapRenderState(private val controller: AmapMapController) {
     private var lastMapType: Int? = null
     private var lastTraffic: Boolean? = null
     private var lastInteractive: Boolean? = null
+    private var lastAttributionPlacement: MapAttributionPlacement? = null
     private var lastRoutesSignature: Any? = null
     private var lastPolygons: List<MapPolygon>? = null
 
@@ -437,6 +449,7 @@ private class AmapRenderState(private val controller: AmapMapController) {
         polygons: List<MapPolygon>,
         interactive: Boolean,
         trafficEnabled: Boolean,
+        attributionPlacement: MapAttributionPlacement?,
         onMapClick: ((MapCoordinate) -> Boolean)?,
         onMapLongClick: ((MapCoordinate) -> Unit)?,
         onMarkerClick: ((String) -> Unit)?,
@@ -469,6 +482,18 @@ private class AmapRenderState(private val controller: AmapMapController) {
         if (lastInteractive != interactive) {
             lastInteractive = interactive
             activeMap.uiSettings.setAllGesturesEnabled(interactive)
+        }
+        if (lastAttributionPlacement != attributionPlacement) {
+            lastAttributionPlacement = attributionPlacement
+            if (attributionPlacement != null) {
+                activeMap.uiSettings.logoPosition = when (attributionPlacement.alignment) {
+                    MapAttributionAlignment.BOTTOM_START -> AMapOptions.LOGO_POSITION_BOTTOM_LEFT
+                    MapAttributionAlignment.BOTTOM_END -> AMapOptions.LOGO_POSITION_BOTTOM_RIGHT
+                }
+                if (attributionPlacement.marginBottomPx >= 0) {
+                    runCatching { activeMap.uiSettings.setLogoBottomMargin(attributionPlacement.marginBottomPx) }
+                }
+            }
         }
 
         val routeSig = preparedRoutes to progressByRouteId
@@ -592,12 +617,17 @@ private class AmapRenderState(private val controller: AmapMapController) {
                 val outer = polygon.points.filter { it.isValid() }
                 renderedPolygons.remove(polygon.id)?.remove()
                 if (outer.size < 3) return@forEach
+                val effectiveZIndex = if (polygon.placement == MapPolygonPlacement.BELOW_LABELS && polygon.zIndex >= 0f) {
+                    -1f
+                } else {
+                    polygon.zIndex
+                }
                 val options = PolygonOptions()
                     .addAll(outer.map { AmapCoordinateTransform.wgs84ToGcj02(it).toLatLng() })
                     .fillColor(polygon.fillColor.toArgb())
                     .strokeColor(polygon.strokeColor.toArgb())
                     .strokeWidth(polygon.strokeWidthDp * density)
-                    .zIndex(polygon.zIndex)
+                    .zIndex(effectiveZIndex)
                 val holes = polygon.holes.mapNotNull { hole ->
                     val validHole = hole.filter { it.isValid() }
                     if (validHole.size < 3) null
@@ -671,6 +701,7 @@ private class AmapRenderState(private val controller: AmapMapController) {
         lastMapType = null
         lastTraffic = null
         lastInteractive = null
+        lastAttributionPlacement = null
         lastRoutesSignature = null
         lastPolygons = null
         resIconCache.clear()

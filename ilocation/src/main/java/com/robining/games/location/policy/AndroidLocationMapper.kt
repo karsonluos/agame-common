@@ -58,6 +58,12 @@ public object AndroidLocationMapper {
         } else {
             null
         }
+        val isMockLocation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            location.isMock
+        } else {
+            @Suppress("DEPRECATION")
+            location.isFromMockProvider
+        }
         return LocationSample(
             latitude = location.latitude,
             longitude = location.longitude,
@@ -76,6 +82,7 @@ public object AndroidLocationMapper {
             courseAccuracyDegrees = courseAccuracy,
             isPreciseSource = isPreciseProvider(provider),
             providerName = provider,
+            isMock = isMockLocation,
         )
     }
 

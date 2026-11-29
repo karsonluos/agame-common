@@ -57,10 +57,13 @@ class MapModuleContractTest {
 
         MapRuntime.updatePrivacyConsent(context, privacyShown = true, privacyAgreed = true, adapterId = "fake-map")
         MapRuntime.initialize(context, adapterId = "fake-map")
+        var cacheCleared = false
+        MapRuntime.clearCache(context, adapterId = "fake-map") { cacheCleared = it }
 
         assertTrue(fake.privacyShown)
         assertTrue(fake.privacyAgreed)
         assertTrue(fake.initialized)
+        assertTrue(cacheCleared)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -126,6 +129,51 @@ class MapModuleContractTest {
         val flatController = FakeMapAdapter("mapbox", MapCoordinateSystem.WGS84)
             .rememberControllerForTest(MapCamera(MapCoordinate(31.23, 121.47), zoom = 16.0, pitch = 0.0, bearing = 30.0))
         assertEquals(60.0, flatController.screenRotationForBearing(MapCoordinate(31.23, 121.47), 90.0), 1e-4)
+        assertEquals(0, flatController.viewportWidthPx)
+        assertEquals(0, flatController.viewportHeightPx)
+    }
+
+    @Test
+    fun routeArrowStylePolygonPlacementAndAttributionDefaultsWorkAsExpected() {
+        val points = listOf(
+            MapRoutePoint(MapCoordinate(31.23, 121.47)),
+            MapRoutePoint(MapCoordinate(31.24, 121.48)),
+        )
+        val plain = MapRoute.singleSegment(id = "plain", points = points, color = Color.Red)
+        assertEquals(MapRouteArrowStyle.NONE, plain.effectiveArrowStyle)
+
+        val sampled = MapRoute.singleSegment(
+            id = "sampled",
+            points = points,
+            color = Color.Red,
+            showDirectionArrows = true,
+        )
+        assertEquals(MapRouteArrowStyle.SAMPLED, sampled.effectiveArrowStyle)
+
+        val continuous = MapRoute.singleSegment(
+            id = "guide",
+            points = points,
+            color = Color.Green,
+            arrowStyle = MapRouteArrowStyle.CONTINUOUS,
+        )
+        assertEquals(MapRouteArrowStyle.CONTINUOUS, continuous.effectiveArrowStyle)
+        assertTrue(PreparedMapRoute.prepare(continuous).directionArrows.isNotEmpty())
+
+        val fog = MapPolygon(
+            id = "fog",
+            points = listOf(
+                MapCoordinate(31.0, 121.0),
+                MapCoordinate(31.0, 122.0),
+                MapCoordinate(32.0, 122.0),
+            ),
+            fillColor = Color(0x80555555),
+            placement = MapPolygonPlacement.BELOW_LABELS,
+        )
+        assertEquals(MapPolygonPlacement.BELOW_LABELS, fog.placement)
+
+        val attribution = MapAttributionPlacement(marginBottomPx = 120, marginHorizontalPx = 48)
+        assertEquals(MapAttributionAlignment.BOTTOM_END, attribution.alignment)
+        assertNull(attribution.infoOffsetPx)
     }
 
     private class FakeMapAdapter(
@@ -168,6 +216,7 @@ class MapModuleContractTest {
             polygons: List<MapPolygon>,
             interactive: Boolean,
             trafficEnabled: Boolean,
+            attributionPlacement: MapAttributionPlacement?,
             onMapClick: ((MapCoordinate) -> Boolean)?,
             onMapLongClick: ((MapCoordinate) -> Unit)?,
             onMarkerClick: ((String) -> Unit)?,

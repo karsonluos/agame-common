@@ -9,7 +9,6 @@ android {
 }
 
 dependencies {
-    api project(":trajectory")
     implementation libs.androidx.core.ktx
     api libs.kotlinx.coroutines.android
     testImplementation libs.junit

@@ -296,7 +296,7 @@ public data class PreparedMapRoute(
             }
 
             val totalLength = preparedSegments.sumOf { it.totalDistanceMeters }
-            val arrows = if (route.showDirectionArrows) {
+            val arrows = if (route.effectiveArrowStyle != MapRouteArrowStyle.NONE) {
                 RouteGeometry.buildDirectionArrows(
                     preparedSegments.map { seg -> seg.coordinates.map { GeoPoint(it.latitude, it.longitude) } },
                 ).map { MapRouteArrow(MapCoordinate(it.point.latitude, it.point.longitude), it.bearingDegrees) }

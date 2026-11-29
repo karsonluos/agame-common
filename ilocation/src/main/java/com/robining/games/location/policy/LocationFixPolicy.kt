@@ -1,7 +1,5 @@
 package com.robining.games.location.policy
 
-import com.robining.games.trajectory.geom.GeoMath
-
 /**
  * Platform-neutral location fix descriptor used by [LocationFixPolicy] so arbitration
  * rules can be tested cleanly on the JVM without Android framework stubs.
@@ -71,5 +69,5 @@ public object LocationFixPolicy {
     }
 
     private fun distanceMeters(a: LocationFix, b: LocationFix): Double =
-        GeoMath.distanceMeters(a.latitude, a.longitude, b.latitude, b.longitude)
+        LocationGeoMath.distanceMeters(a.latitude, a.longitude, b.latitude, b.longitude)
 }

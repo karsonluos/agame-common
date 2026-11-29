@@ -10,15 +10,23 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
-import com.robining.games.trajectory.diagnostics.TrajectoryTracer
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
+/** Optional diagnostic trace sink injected into motion sensor sources. */
+public fun interface MotionTracer {
+    public fun trace(tag: String, message: () -> String)
+
+    public companion object {
+        public val NONE: MotionTracer = MotionTracer { _, _ -> }
+    }
+}
+
 /**
  * Converts acquisition-timestamped Android motion sensors into signed acceleration along travel
- * direction and cadence inputs suitable for [com.robining.games.trajectory.speed.LiveSpeedProcessor].
+ * direction and cadence inputs suitable for downstream speed fusion.
  *
  * `STEP_DETECTOR` supplies individual steps; `STEP_COUNTER` acts as a batch-only fallback.
  * Unavailable absolute orientation disables acceleration projection without affecting GNSS/cadence.
@@ -26,7 +34,7 @@ import kotlin.math.sin
 public class ImuMotionSource(
     context: Context,
     private val listener: Listener,
-    private val tracer: TrajectoryTracer = TrajectoryTracer.NONE,
+    private val tracer: MotionTracer = MotionTracer.NONE,
 ) {
     public interface Listener {
         public fun onMotion(
@@ -323,7 +331,7 @@ public class ImuMotionSource(
 
 /** Preserves hardware `TYPE_STEP_COUNTER` batch provenance without inventing per-step timestamps. */
 public class StepCounterBatches(
-    private val tracer: TrajectoryTracer = TrajectoryTracer.NONE,
+    private val tracer: MotionTracer = MotionTracer.NONE,
 ) {
     public data class Batch(
         public val count: Int,

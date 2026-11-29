@@ -1,0 +1,556 @@
+# `agame-common` 使用说明文档
+
+> 当前版本：`v2.0.1` · 坐标分组：`com.github.karsonluos.agame-common`
+
+`agame-common` 是一套按能力域拆分的 Android / Kotlin 公共 SDK 集合，采用 **「契约模块（`i*`）+ 厂商实现模块 + 纯 JVM 算法模块」** 的解耦架构：
+
+- 业务代码面向契约编程，除 `:miaozhi` 外均不含具体业务资产，可按需独立集成；
+- 实现模块通过 `api` 自动传递对应契约模块，宿主无需重复声明契约依赖；
+- 所有契约与算法模块均启用 Kotlin `explicitApi()`，并通过 `ServiceLoader` SPI + 显式注册提供统一入口。
+
+---
+
+## 1. 环境与仓库配置
+
+### 1.1 工具链要求
+
+| 项目 | 要求 |
+|---|---|
+| Kotlin | `2.4.10`（宿主不可低于库编译版本，否则 Kotlin metadata 不兼容） |
+| JDK | `17`（库编译目标 JVM 17） |
+| Android `minSdk` | 基础模块 `23+`；涉及 `admob-next-gen` / `googlelocation` / `googlemap` / `gpgsranking` 时需 **`24+`** |
+| AGP | `9.x`（使用 `resValue(...)` 时需开启 `buildFeatures { resValues = true }`） |
+
+### 1.2 配置 Maven 仓库
+
+在宿主工程的 `settings.gradle.kts` 中配置仓库（本地联调时将 `mavenLocal()` 置于最前）：
+
+```kotlin
+import org.gradle.authentication.http.BasicAuthentication
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        mavenLocal() // 本地发布联调优先命中
+        google()
+        mavenCentral()
+        maven(url = "https://jitpack.io")
+        // 仅当集成 :mapboxmap 时需要配置 Mapbox 私有仓库
+        maven(url = "https://api.mapbox.com/downloads/v2/releases/maven") {
+            authentication { create<BasicAuthentication>("basic") }
+            credentials {
+                username = "mapbox"
+                password = providers.gradleProperty("MAPBOX_DOWNLOADS_TOKEN")
+                    .orElse(providers.environmentVariable("MAPBOX_DOWNLOADS_TOKEN")).orNull
+            }
+        }
+    }
+}
+```
+
+---
+
+## 2. 模块总览与坐标一览
+
+所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.0.1`）：
+
+| 能力域 | Gradle 模块 | Maven `artifactId` | `minSdk` | 自动传递契约 (`api`) | SPI `adapterId` | 说明 |
+|---|---|---|---|---|---|---|
+| 基础框架 | `:frame` | `frame` | 23 | — | — | 通用隐私管理、UMP GDPR、应用内评价、通用设置页壳 |
+| 妙智品牌 | `:miaozhi` | `miaozhi` | 23 | `:frame` | — | 妙智 8 款游戏目录、Logo、品牌链接与 `<queries>`（仅妙智游戏引入） |
+| 广告 | `:iads` | `iads` | 23 | — | — | 广告统一契约（`IAds` / `AdsProvider` / `AdProcessObserver`） |
+| 广告实现 | `:admob_next_gen` | `admob-next-gen` | **24** | `:iads` | — | Google GMA Next-Gen SDK 实现（推荐新项目使用） |
+| 广告实现 | `:ads_admob` | `ads-admob` | 23 | `:iads` | — | 传统 Google Mobile Ads (AdMob) SDK 实现 |
+| 支付 | `:ipay` | `ipay` | 23 | — | — | 支付统一契约（`IPay` / `IPayManager` / `PayOffer` / `PayToken`） |
+| 支付实现 | `:gpay` | `gpay` | 23 | `:ipay` | — | Google Play Billing 实现（自动注册到 `IPayManager`） |
+| 轨迹算法 | `:trajectory` | `trajectory` | JVM | — | — | 纯 Kotlin/JVM 轨迹滤波、速度融合、后处理、几何平滑与渐变配色 |
+| 定位 | `:ilocation` | `ilocation` | 23 | — | — | 定位统一契约（`LocationModule` / `LocationProvider` / `ImuMotionSource`） |
+| 定位实现 | `:googlelocation` | `googlelocation` | **24** | `:ilocation` | `google-fused-android-fallback` | 原生 GPS 主源 + GMS Fused 补字段/静默升主源（避开国产 ROM `LocationManager.fused`） |
+| 定位实现 | `:amaplocation` | `amaplocation` | 23 | `:ilocation` | `amap-location` | 高德定位实现（输出自动转 WGS-84；需宿主显式上报隐私同意） |
+| 地图 | `:imap` | `imap` | 23 | — | — | Compose 多引擎地图契约（`MapModule` / `AppMap` / `AppMapController`） |
+| 地图实现 | `:mapboxmap` | `mapboxmap` | 23 | `:imap` | `mapbox` | Mapbox GL NDK27 实现（支持内置样式与 `CustomUri` 外部/离线瓦片源） |
+| 地图实现 | `:googlemap` | `googlemap` | **24** | `:imap` | `google` | Google Maps SDK 矢量实现（中国区自动做 GCJ-02 边界投影） |
+| 地图实现 | `:amapmap` | `amapmap` | 23 | `:imap` | `amap` | 高德 3D 地图实现（自动 GCJ-02 投影；需宿主显式上报隐私同意） |
+| 排行榜 | `:iranking` | `iranking` | 23 | — | — | 排行榜统一契约（`RankingModule` / `LeaderboardAdapter`） |
+| 排行榜实现 | `:gpgsranking` | `gpgsranking` | **24** | `:iranking` | `google-play-games` | Google Play Games Services v2 排行榜实现 |
+
+---
+
+## 3. 各能力域快速上手
+
+### 3.1 基础框架（`:frame` / `:miaozhi`）
+
+```kotlin
+// 通用项目（仅需隐私/UMP 等基础能力，不含妙智游戏资产）
+implementation("com.github.karsonluos.agame-common:frame:v2.0.1")
+
+// 妙智自有游戏项目（自动传递 :frame，并在启动时自动注入妙智品牌链接、推荐列表与 <queries>）
+implementation("com.github.karsonluos.agame-common:miaozhi:v2.0.1")
+```
+
+**通用项目自定义品牌链接与推荐列表（可选）**：
+
+```kotlin
+import com.robining.games.frame.common.GameCenter
+import com.robining.games.frame.common.RecommendedApp
+
+GameCenter.configure(
+    privacyPolicyUrl = "https://example.com/privacy",
+    termsOfServiceUrl = "https://example.com/terms",
+    contactUsUrl = "https://example.com/contact",
+    recommendedApps = listOf(
+        RecommendedApp(
+            nameResId = R.string.other_app_name,
+            introduceResId = R.string.other_app_desc,
+            iconResId = R.mipmap.other_app_icon,
+            packageName = "com.example.otherapp",
+        ),
+    ),
+)
+```
+
+**UMP GDPR 与隐私同意闸门**：
+
+```kotlin
+import com.robining.games.frame.managers.PrivacyManager
+import com.robining.games.frame.managers.UmpGdprManager
+
+// Application.onCreate() 中注册同意后回调
+PrivacyManager.doAfterAgree {
+    IAds.ready()
+}
+
+// 首页 Activity 中触发 UMP 表单
+UmpGdprManager.request(activity) { canRequestAds ->
+    if (canRequestAds) PrivacyManager.onAgree()
+}
+```
+
+> **Manifest 注意事项**：
+> - `:frame` 声明了 `androidx.core.content.FileProvider`（`authorities="${applicationId}.XProvider"`）。如果宿主也有自定义 `FileProvider`，请按标准方式用 `tools:replace="android:authorities"` 合并 `${applicationId}.fileprovider;${applicationId}.XProvider`。
+> - `:frame` 不再向宿主合并存储权限或 `ACCESS_WIFI_STATE`，如业务需要请在宿主清单自行声明。
+
+---
+
+### 3.2 广告变现（`:iads` + `:admob_next_gen` / `:ads_admob`）
+
+详细参数与生命周期说明见 [ADS_NEXT_GEN.md](./ADS_NEXT_GEN.md)。
+
+```kotlin
+// 推荐：GMA Next-Gen（minSdk >= 24，自动传递 :iads）
+implementation("com.github.karsonluos.agame-common:admob-next-gen:v2.0.1")
+
+// 或传统 AdMob（minSdk >= 23，自动传递 :iads）
+// implementation("com.github.karsonluos.agame-common:ads-admob:v2.0.1")
+```
+
+**Manifest 配置**：
+
+```xml
+<meta-data
+    android:name="com.google.android.gms.ads.APPLICATION_ID"
+    android:value="${ADMOB_APP_ID}" />
+```
+
+**初始化与展示**：
+
+```kotlin
+import com.robining.games.ads.IAds
+import com.robining.games.ads.nextgen.NextGenAdManager // 传统 AdMob 使用 com.robining.games.ads.Ads
+
+// 1. Application.onCreate() 中预初始化（不依赖 :frame，不会在同意前拉取广告）
+IAds.setProvider(NextGenAdManager)
+IAds.preInit(
+    application,
+    IAds.Config(
+        appId = BuildConfig.ADMOB_APP_ID,
+        bannerId = BuildConfig.ADVERT_ID_BANNER,
+        interstitialId = BuildConfig.ADVERT_ID_INTERSTITIAL,
+        nativeId = BuildConfig.ADVERT_ID_NATIVE.takeIf { it.isNotBlank() },
+        openId = BuildConfig.ADVERT_ID_OPEN,
+        rewardId = BuildConfig.ADVERT_ID_REWARD,
+        minIntervalInterstitialAd = 60_000,
+        isValidOpenAdActivity = { activity -> activity is MainActivity },
+        isPrivacyAgreed = { PrivacyManager.isAgree() },
+        testDeviceIds = if (BuildConfig.DEBUG) listOf("YOUR_TEST_DEVICE_ID") else emptyList(),
+    ),
+)
+
+// 2. 用户同意隐私/UMP 后启动广告 SDK
+IAds.ready()
+
+// 3. 展示插屏 / 激励 / 内嵌横幅
+IAds.showInterstitialAd(object : IAds.InterstitialAdCallback {
+    override fun onWatchCompleted() { /* 继续业务流程 */ }
+})
+
+IAds.showRewardAd(object : IAds.RewardAdCallback {
+    override fun onWatchCompleted(gotReward: Boolean) {
+        if (gotReward) { /* 发放奖励 */ }
+    }
+})
+
+// 需在容器完成布局（width > 0）后调用，避免自适应横幅宽度算偏
+IAds.showBannerAdIn(bannerContainer, BuildConfig.ADVERT_ID_BANNER)
+```
+
+---
+
+### 3.3 应用内购买（`:ipay` + `:gpay`）
+
+报价与优惠模型详见 [PAY_OFFERS.md](./PAY_OFFERS.md)。
+
+```kotlin
+// 自动传递 :ipay，无需额外依赖 :frame
+implementation("com.github.karsonluos.agame-common:gpay:v2.0.1")
+// IPay.startPay 需要 FragmentActivity
+implementation("androidx.fragment:fragment-ktx:1.8.9")
+```
+
+**初始化、查价、购买与恢复**：
+
+```kotlin
+import com.robining.games.gpay.GPayException
+import com.robining.games.ipay.IPay
+import com.robining.games.ipay.IPayManager
+
+// 1. 监听已拥有商品集合（只读 LiveData<Set<String>>）
+IPayManager.ownProductIdsLiveData.observeForever { ownedIds ->
+    val isPremium = "premium" in ownedIds
+}
+
+// 2. Application.onCreate() 中初始化（默认开启 androidx.startup 时 GPay 自动注册）
+//    若宿主禁用了 androidx.startup，请调用 GPay.init(application, configuration) 并 IPayManager.register(GPay)
+IPayManager.init(configuration)
+
+// 3. 查询商品与可选优惠（所有商品详情统一提供 detail.offers）
+val detail = IPayManager.queryDetail(premiumProduct).getOrThrow() ?: return
+val offer = detail.offers.firstOrNull { it.discount != null } ?: detail.offers.firstOrNull() ?: return
+
+// 4. 发起购买（强类型 PayOffer / PayToken，不暴露 BillingClient 内部类型）
+IPayManager.startPay(fragmentActivity, premiumProduct, offer)
+    .onFailure { error ->
+        if (error is GPayException) {
+            val code = error.responseCode // Google BillingResponseCode 整数码
+        }
+    }
+
+// 5. 恢复购买
+IPayManager.restoreAllPurchases()
+```
+
+---
+
+### 3.4 定位与 IMU 传感器（`:ilocation` + `:googlelocation` / `:amaplocation`）
+
+Key 配置与隐私细则详见 [MAP_KEYS.md](./MAP_KEYS.md)。
+
+```kotlin
+// Google 混合定位（推荐海外/通用，minSdk >= 24，自动传递 :ilocation，不绑带 :trajectory）
+implementation("com.github.karsonluos.agame-common:googlelocation:v2.0.1")
+
+// 高德定位（国内场景可选，自动传递 :ilocation，不绑带 :trajectory）
+implementation("com.github.karsonluos.agame-common:amaplocation:v2.0.1")
+```
+
+**核心用法**：
+
+```kotlin
+import com.robining.games.location.LocationModule
+import com.robining.games.location.api.LocationErrorCode
+import com.robining.games.location.api.LocationPriority
+import com.robining.games.location.api.LocationProvider
+import com.robining.games.location.api.LocationRequestOptions
+import com.robining.games.location.api.LocationSample
+import com.robining.games.location.sensor.ImuMotionSource
+import com.robining.games.location.sensor.MotionTracer
+
+// 1. 选择定位适配器
+LocationModule.select("google-fused-android-fallback") // 或 "amap-location"
+
+// 若使用高德定位，必须在获得用户明确同意后先上报隐私状态，否则 start() 返回 PRIVACY_NOT_AGREED
+// LocationModule.updatePrivacyConsent(context, privacyShown = true, privacyAgreed = true)
+
+// 可选：调试期开启定位落盘追踪日志（生产默认关闭，避免明文经纬度落盘）
+LocationModule.configure(enableTraceLog = BuildConfig.DEBUG, enableLastLocationCache = true)
+
+// 2. 持续定位（统一输出 WGS-84）
+val provider = LocationModule.createProvider(context)
+provider.start(
+    listener = object : LocationProvider.Listener {
+        override fun onLocation(sample: LocationSample) {
+            // sample.latitude / longitude / speedMetersPerSecond / bearingDegrees / isMock ...
+        }
+
+        override fun onBearing(degrees: Double) { /* 仅 enableBearingUpdates = true 时回调 */ }
+
+        override fun onError(code: LocationErrorCode, message: String, cause: Throwable?) {
+            when (code) {
+                LocationErrorCode.PERMISSION_DENIED -> { /* 申请定位权限 */ }
+                LocationErrorCode.PRIVACY_NOT_AGREED -> { /* 弹隐私同意 */ }
+                LocationErrorCode.LOCATION_DISABLED -> { /* 提示开启系统定位 */ }
+                else -> { /* 通用降级处理 */ }
+            }
+        }
+    },
+    options = LocationRequestOptions(
+        priority = LocationPriority.HIGH_ACCURACY,
+        intervalMillis = 1_000L,
+        minUpdateIntervalMillis = 500L,
+        enableBearingUpdates = false, // 仅需指南针朝向时打开，节省传感器功耗
+    ),
+)
+
+// 3. 单次定位挂起函数
+val once: LocationSample? = LocationModule.currentLocation(context, timeoutMillis = 10_000L)
+
+// 4. IMU 运动传感器源（可与 :trajectory 的 LiveSpeedProcessor 配合做瞬时速度融合）
+val imu = ImuMotionSource(
+    context = context,
+    listener = object : ImuMotionSource.Listener {
+        override fun onMotion(elapsedRealtimeNanos: Long, accelerationAlongMotion: Double?, horizontalMagnitude: Double?) { ... }
+        override fun onStep(elapsedRealtimeNanos: Long) { ... }
+        override fun onStepBatch(count: Int, startNanos: Long, endNanos: Long) { ... }
+    },
+    tracer = MotionTracer { tag, msg -> if (BuildConfig.DEBUG) Log.d(tag, msg()) },
+)
+imu.start()
+```
+
+---
+
+### 3.5 纯 Kotlin/JVM 轨迹算法引擎（`:trajectory`）
+
+零 Android 依赖、可直接跑 JVM 单元测试，与 `:ilocation` 相互独立（需要轨迹滤波/测速时显式引入）：
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:trajectory:v2.0.1")
+```
+
+**核心能力与调用链路**：
+
+```kotlin
+import com.robining.games.location.api.LocationSample
+import com.robining.games.trajectory.diagnostics.TrajectoryTracer
+import com.robining.games.trajectory.filter.TrajectoryPolicy
+import com.robining.games.trajectory.filter.TrajectoryPostProcessor
+import com.robining.games.trajectory.filter.TrajectoryProcessor
+import com.robining.games.trajectory.model.TrajectorySample
+import com.robining.games.trajectory.speed.LiveSpeedProcessor
+
+// 宿主侧按需将 LocationSample 映射为 TrajectorySample（定位层不耦合轨迹模型）
+fun LocationSample.toTrajectorySample(): TrajectorySample = TrajectorySample(
+    latitude = latitude,
+    longitude = longitude,
+    altitudeMeters = altitudeMeters,
+    accuracyMeters = accuracyMeters,
+    timestampMillis = recordedAtMillis,
+    elapsedRealtimeNanos = elapsedRealtimeNanos,
+    speedMetersPerSecond = speedMetersPerSecond,
+    speedAccuracyMetersPerSecond = speedAccuracyMetersPerSecond,
+    courseAccuracyDegrees = courseAccuracyDegrees,
+    isPreciseSource = isPreciseSource,
+    isFusedSource = providerName?.contains("fused", ignoreCase = true) == true,
+)
+
+val tracer = TrajectoryTracer { tag, msg -> /* 可对接宿主调试日志 */ }
+val processor = TrajectoryProcessor(policy = TrajectoryPolicy(), tracer = tracer)
+val speedProcessor = LiveSpeedProcessor(tracer = tracer)
+
+// 1. 在线实时轨迹过滤 + 速度融合
+val processed = processor.add(
+    sample = locationSample.toTrajectorySample(),
+    movementSpeedPriorMetersPerSecond = 1.4, // 步行/骑行/驾车先验速度
+    independentlyMoving = speedProcessor.hasMotionEvidence,
+)
+speedProcessor.onLocation(
+    observation = processed.speedObservation,
+    nowNanos = sample.elapsedRealtimeNanos,
+    recentDisplacementMeters = processor.recentDisplacementMeters(nowNanos = sample.elapsedRealtimeNanos),
+)
+val displaySpeedMps: Double? = speedProcessor.speedForDisplay(sample.elapsedRealtimeNanos)
+if (processed.shouldRecordTrackPoint) {
+    // 持久化 processed.trackPoints（已按原始时间顺序确认）
+}
+
+// 2. 轨迹结束后的离线 RTS 双向卡尔曼平滑 + Douglas-Peucker 抽稀 + 指标重算
+val smoothed = TrajectoryPostProcessor.smoothAndSimplify(rawTrajectoryPoints)
+val metrics = TrajectoryPostProcessor.recalculateMetrics(smoothed)
+```
+
+此外，`:trajectory` 还提供：
+- `GeoMath`：Haversine 距离/航向、WGS-84 ↔ GCJ-02 坐标互转；
+- `RouteGeometry`：分段、断档 gap 检测、孤立尖刺剔除、单调 Catmull-Rom 曲线平滑、跨日界线相机框选、方向箭头切线计算与缩放自适应抽样；
+- `RouteColorScale`：速度/海拔渐变色公式、自适应分段合并与回放置灰。
+
+---
+
+### 3.6 多引擎 Compose 地图（`:imap` + `:mapboxmap` / `:googlemap` / `:amapmap`）
+
+Key 与隐私配置详见 [MAP_KEYS.md](./MAP_KEYS.md)。
+
+```kotlin
+// 按需引入一个或多个地图引擎（均通过 api 传递 :imap），支持运行时无缝切换
+implementation("com.github.karsonluos.agame-common:mapboxmap:v2.0.1")
+implementation("com.github.karsonluos.agame-common:googlemap:v2.0.1") // minSdk >= 24
+implementation("com.github.karsonluos.agame-common:amapmap:v2.0.1")
+```
+
+**初始化与多引擎 Compose 渲染**：
+
+```kotlin
+import com.robining.games.map.*
+
+// Application.onCreate()：可按需初始化全部已集成引擎（高德需先 updatePrivacyConsent）
+MapRuntime.initialize(application, adapterId = "mapbox")
+MapRuntime.initialize(application, adapterId = "google")
+
+// Composable 中按 activeEngineId（"mapbox" / "google" / "amap"）动态切换，所有坐标全程 WGS-84
+val controller = rememberAppMapController(
+    initialCamera = MapCamera(center = MapCoordinate(31.2304, 121.4737), zoom = 15.0),
+    adapterId = activeEngineId,
+)
+
+// 1. 轨迹路线（支持多段、速度/海拔渐变、虚线断档、采样/连续箭头、回放置灰）
+val trackRoute = MapRoute(
+    id = "active-track",
+    segments = listOf(routePoints),
+    color = Color(0xFF2F7CF6),
+    style = MapRouteStyle.SPEED_GRADIENT,
+    widthDp = 5f,
+    outlineColor = Color.White,
+    outlineWidthDp = 7f,
+    gaps = routeGaps,
+    arrowStyle = MapRouteArrowStyle.SAMPLED, // 导航引导线可传 MapRouteArrowStyle.CONTINUOUS
+    playbackProgress = playbackProgress,     // 更新此字段不重建几何，走快速渲染通道
+)
+
+// 2. 多边形（支持带洞、BELOW_LABELS 地名下插槽；Mapbox 对同样式多边形自动 MultiPolygon 合批）
+val fogPolygon = MapPolygon(
+    id = "world-fog",
+    points = worldBoundary,
+    holes = exploredCells,
+    fillColor = Color(0x80555555),
+    placement = MapPolygonPlacement.BELOW_LABELS,
+)
+
+// 3. 渲染地图
+AppMap(
+    modifier = Modifier.fillMaxSize(),
+    adapterId = activeEngineId,
+    controller = controller,
+    // 内置样式用 MapStyleSpec.Standard(...)；外部矢量/本地离线代理瓦片用 MapStyleSpec.CustomUri(...)
+    style = MapStyleSpec.Standard(MapAppearance.DARK),
+    routes = listOf(trackRoute),
+    markers = markers,
+    polygons = listOf(fogPolygon),
+    interactive = true,
+    trafficEnabled = showTraffic,
+    // 动态避让底部面板，确保 Mapbox Logo/ⓘ 或高德 Logo 不被遮挡（Google Maps 自动安全忽略）
+    attributionPlacement = MapAttributionPlacement(
+        alignment = MapAttributionAlignment.BOTTOM_END,
+        marginBottomPx = bottomPanelHeightPx,
+        marginHorizontalPx = horizontalPaddingPx,
+    ),
+    onMapClick = { coord -> /* WGS-84 */ true },
+    onMapLongClick = { coord -> /* WGS-84 */ },
+    onMarkerClick = { markerId -> /* ... */ },
+    onMarkerDragEnd = { markerId, coord -> /* WGS-84 */ },
+)
+```
+
+**高频命令式操作（绕过 Compose 重组）**：
+
+```kotlin
+// 拖动图钉或每帧更新回放游标
+controller.moveMarker(id = "playback-cursor", coordinate = cursorCoord, rotationDegrees = bearing)
+
+// 框选轨迹并避开顶部/底部浮层
+controller.fitBounds(points, insets = MapEdgeInsets(top = 120.0, bottom = 300.0), animate = true)
+
+// 利用视口像素尺寸反投影屏幕四角（如离线地图区域框选）
+if (controller.viewportWidthPx > 0 && controller.viewportHeightPx > 0) {
+    val topLeft = controller.unproject(Offset(insetPx, insetPx))
+    val bottomRight = controller.unproject(
+        Offset(controller.viewportWidthPx - insetPx, controller.viewportHeightPx - insetPx),
+    )
+}
+
+// 截取实时视口或离屏路线缩略图
+controller.captureSnapshot { bitmap -> /* ... */ }
+MapSnapshotRenderer.renderRoute(context, routeCoords, width = 600, height = 400, adapterId = activeEngineId) { bitmap -> /* ... */ }
+
+// 清理底层地图 SDK 瓦片/样式缓存（如设置页清缓存）
+MapRuntime.clearCache(context, adapterId = "mapbox") { success -> /* ... */ }
+```
+
+---
+
+### 3.7 排行榜（`:iranking` + `:gpgsranking`）
+
+详细配置见 [RANKING.md](./RANKING.md)。
+
+```kotlin
+// minSdk >= 24，自动传递 :iranking
+implementation("com.github.karsonluos.agame-common:gpgsranking:v2.0.1")
+```
+
+```kotlin
+import com.robining.games.ranking.RankingModule
+
+RankingModule.select("google-play-games")
+RankingModule.submitScore(activity, "leaderboard_id", score = 12_500L)
+RankingModule.showLeaderboard(activity, "leaderboard_id")
+RankingModule.showAllLeaderboards(activity)
+```
+
+---
+
+## 4. 本地构建、验证与发布
+
+### 4.1 改动后完整校验命令
+
+```bash
+./gradlew \
+  :imap:compileReleaseSources :imap:processReleaseManifest \
+  :mapboxmap:compileReleaseSources :mapboxmap:processReleaseManifest \
+  :googlemap:compileReleaseSources :googlemap:processReleaseManifest \
+  :amapmap:compileReleaseSources :amapmap:processReleaseManifest \
+  :ilocation:compileReleaseSources :ilocation:processReleaseManifest \
+  :googlelocation:compileReleaseSources :googlelocation:processReleaseManifest \
+  :trajectory:test \
+  :iads:testDebugUnitTest :ipay:testDebugUnitTest :imap:testDebugUnitTest \
+  :ilocation:testDebugUnitTest :iranking:testDebugUnitTest :miaozhi:testDebugUnitTest \
+  :app:compileReleaseSources :app:checkReleaseDuplicateClasses \
+  :app:processReleaseMainManifest :app:mergeReleaseJavaResource
+```
+
+### 4.2 发布到本地 Maven (`mavenLocal`)
+
+1. 在根目录 `gradle.properties` 中更新 `LIB_VERSION`（例如 `v2.0.1`）；
+2. 执行发布：
+
+```bash
+./gradlew publishToMavenLocal
+```
+
+产物将写入 `~/.m2/repository/com/github/karsonluos/agame-common/<artifactId>/<LIB_VERSION>/`。
+
+### 4.3 发布到 JitPack
+
+提交变更并推送对应版本号的 Git Tag（如 `git tag v2.0.1 && git push origin master --tags`），随后在 JitPack 触发对应 Tag 构建。
+
+---
+
+## 5. 常见问题（FAQ）
+
+1. **宿主编译报 Kotlin metadata 版本不兼容**
+   - `agame-common` 使用 Kotlin `2.4.10` 编译，宿主工程的 Kotlin 插件版本需 `>= 2.4.10`。
+2. **`MapRuntime.initialize` 抛 `IllegalStateException` 或高德定位回调 `PRIVACY_NOT_AGREED`**
+   - 自 `v2.0.0` 起高德模块不再静默写死隐私同意，必须在用户同意后先调用 `MapRuntime.updatePrivacyConsent(...)` / `LocationModule.updatePrivacyConsent(...)`。
+3. **Mapbox 依赖拉取 401 或地图白屏**
+   - `MAPBOX_DOWNLOADS_TOKEN`（私有 `sk.` token）仅用于 Gradle 下载 SDK；`mapbox_access_token`（公开 `pk.` token）通过宿主 `resValue("string", "mapbox_access_token", ...)` 注入，两者不能混用。
+4. **Release 开启 R8 后 `ServiceLoader` 找不到适配器**
+   - 各契约与实现模块已在 `consumer-rules.pro` 内置 SPI keep 规则，正常集成无需宿主手写混淆规则。
+5. **从 `v1.x` 升级遇到接口变更**
+   - 请对照 [MIGRATION.md](./MIGRATION.md) 的 Before/After 示例与升级自查清单逐项迁移。

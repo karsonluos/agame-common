@@ -88,6 +88,10 @@ internal class GoogleAppMapController(initialCamera: MapCamera) : AppMapControll
 
     override val bearing: Double get() = bearingState
 
+    override val viewportWidthPx: Int get() = view?.width ?: 0
+
+    override val viewportHeightPx: Int get() = view?.height ?: 0
+
     fun attach(googleMap: GoogleMap, mapView: MapView) {
         map = googleMap
         view = mapView
