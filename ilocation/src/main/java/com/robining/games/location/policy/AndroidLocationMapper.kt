@@ -58,6 +58,15 @@ public object AndroidLocationMapper {
         } else {
             null
         }
+        val verticalAccuracy = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            location.hasVerticalAccuracy() &&
+            location.verticalAccuracyMeters.isFinite() &&
+            location.verticalAccuracyMeters >= 0f
+        ) {
+            location.verticalAccuracyMeters
+        } else {
+            null
+        }
         val isMockLocation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             location.isMock
         } else {
@@ -83,6 +92,7 @@ public object AndroidLocationMapper {
             isPreciseSource = isPreciseProvider(provider),
             providerName = provider,
             isMock = isMockLocation,
+            verticalAccuracyMeters = verticalAccuracy,
         )
     }
 
@@ -131,6 +141,15 @@ public object AndroidLocationMapper {
             },
             altitudeMeters = location.altitude.takeIf { location.hasAltitude() && it.isFinite() },
             elapsedRealtimeMs = elapsedNanos / 1_000_000L,
+            verticalAccuracyMeters = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                location.hasVerticalAccuracy() &&
+                location.verticalAccuracyMeters.isFinite() &&
+                location.verticalAccuracyMeters >= 0f
+            ) {
+                location.verticalAccuracyMeters
+            } else {
+                null
+            },
         )
     }
 }

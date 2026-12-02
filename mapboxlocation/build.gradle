@@ -1,0 +1,19 @@
+apply from: rootProject.file("gradle/android-library-common.gradle")
+
+android {
+    namespace = 'com.robining.games.mapboxlocation'
+
+    defaultConfig {
+        minSdk = 24
+    }
+}
+
+dependencies {
+    api project(":ilocation")
+    implementation libs.androidx.core.ktx
+    implementation libs.mapbox.maps.ndk27
+    implementation libs.google.play.services.location
+    testImplementation libs.junit
+    androidTestImplementation libs.androidx.junit
+    androidTestImplementation libs.androidx.espresso.core
+}

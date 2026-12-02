@@ -4,6 +4,106 @@
 
 ---
 
+## 从 `v2.0.1` 升级到 `v2.1.0`（局部相机更新、气压海拔/航向融合公共层、高速预设与可选 `:mapboxlocation`）
+
+本版本为**向后兼容的次版本升级**（不破坏 `v2.0.1` 现有调用），旨在把各业务端沉淀的通用能力收口到公共库：
+
+### 1. `:imap` / `:mapboxmap` / `:googlemap` / `:amapmap` 新增局部相机更新 `MapCameraUpdate`（新增能力）
+
+**影响模块**：`:imap`、`:mapboxmap`、`:googlemap`、`:amapmap`
+
+**变更内容**：
+- 新增 `MapCameraUpdate(center = null, zoom = null, pitch = null, bearing = null)` 与 `AppMapController.updateCamera(update, animate = false)`。
+- 任意字段传 `null` 均保留地图当前对应姿态（例如实时跟随中心点、倾角和航向时保持 `zoom = null`，不再覆盖用户双指缩放级别）；`:mapboxmap`、`:googlemap`、`:amapmap` 均提供原生实现。
+
+```kotlin
+// 老版本（v2.0.1）：moveTo 必须传非空 zoom，跟随时会重置用户缩放
+// 新版本（v2.1.0）：局部更新仅修改非空字段，保留用户当前 zoom
+controller.updateCamera(
+    MapCameraUpdate(center = currentCoord, pitch = 45.0, bearing = heading),
+    animate = false,
+)
+```
+
+### 2. `:ilocation` 新增气压海拔融合、速度门控航向裁决与垂直精度补充，新增 `:mapboxlocation` 可选模块（新增能力）
+
+**影响模块**：`:ilocation`、`:googlelocation`、`:mapboxlocation`（新增）
+
+**变更内容**：
+- 新增纯 Kotlin 策略 `AltitudeFusionFilter`（有气压计时标准大气海拔 + GPS 慢速 EMA 校准，无气压计时 GPS 海拔 EMA + 速率钳制 + 超时重锚定 + 标准大气气压估算）、`HeadingFusionPolicy`（车速/移速 ≥ 阈值时切 GPS 航迹向，静止回退罗盘并带死区防抖）及 `BarometerSource`（`Sensor.TYPE_PRESSURE` 封装）。
+- `LocationRequestOptions` 新增默认关闭的可选开关 `enableBarometerAltitude: Boolean = false` 与 `preferCourseBearingMinSpeedMps: Float? = null`；`LocationSample` 新增默认可空字段 `verticalAccuracyMeters`、`pressureKpa`、`rawAltitudeMeters`；`LocationModule.createProvider(context)` 统一织入装饰器，所有定位适配器自动共享。
+- `FixSupplementPolicy`、`AndroidLocationMapper` 与 `GoogleHybridLocationProvider` 补齐 `verticalAccuracyMeters` 的读取与 Fused 补充。
+- 新增独立可选定位模块 `:mapboxlocation`（SPI `adapterId = "mapbox-android-fused-hybrid"`，minSdk 24）：以 Mapbox Common `DeviceLocationProviderType.ANDROID` 为主源（失败回退 `LocationManager`），GMS Fused 做 5s 补字段 / 10s 静默升主源，可与 `:googlelocation` 无缝切换对比。
+
+```kotlin
+// 可选切换 Mapbox 原生 + Fused 混合定位
+LocationModule.select("mapbox-android-fused-hybrid") // 或 "google-fused-android-fallback"
+
+// 开启气压计校准海拔 + 速度门控航向裁决（对所有定位适配器生效）
+provider.start(
+    listener = listener,
+    options = LocationRequestOptions(
+        priority = LocationPriority.HIGH_ACCURACY,
+        enableBearingUpdates = true,
+        enableBarometerAltitude = true,
+        preferCourseBearingMinSpeedMps = 1.0f,
+    ),
+)
+```
+
+### 3. `:trajectory` 新增高速行车预设 `TrajectoryPolicy.VEHICLE`（新增能力）
+
+**影响模块**：`:trajectory`
+
+**变更内容**：
+- `TrajectoryPolicy.Companion` 新增 `OUTDOOR_DEFAULT`（现有默认配置）与 `VEHICLE`（面向行车测速仪，支持最高 `150 m/s` ≈ 540 km/h）。
+
+### 4. `:imap` 新增通用栅格离线地图能力，新增 `:openfreemap` 与 `:osmmap` 两个 SPI 地图模块（新增能力）
+
+**影响模块**：`:imap`、`:openfreemap`（新增）、`:osmmap`（新增）
+
+**变更内容**：
+- `:imap`（包名 `com.robining.games.map.offline`）新增通用 XYZ 栅格瓦片与 MBTiles 离线地图能力：`RasterTileSource` / `RasterTileSourceRegistry`、`MapBounds` / `OfflineMapPackage` / `TileMath`、`OfflineMapManager`、`OfflineMapDownloader`、`MapTileServer`（本地回环离线优先代理）以及统一入口 `OfflineMapRuntime`（自动生成 Mapbox Style Spec v8 `CustomUri`）。`:imap` 相应新增 `api libs.kotlinx.coroutines.android` 依赖。
+- 新增 `:openfreemap` 模块（SPI `adapterId = "openfreemap"`，`WGS84`）：提供 `OpenFreeMapAdapter` 与 `OpenFreeMapStyles`（浅色 `liberty` / 深色 `fiord`），底层委托 `:mapboxmap` 渲染，自动关闭路况图层。
+- 新增 `:osmmap` 模块（SPI `adapterId = "osm"`，`WGS84`）：提供 `OsmMapAdapter`、`OsmTileSources` 与 `OsmMapStyles`，内置免 Key 的 `OSM_STANDARD` 与 `OPEN_SEA_MAP`，并提供 `OsmTileSources.registerThunderforest(apiKey)` 由宿主注入自己的 Thunderforest API Key（公共库不硬编码 Key 与宿主 User-Agent）。
+
+```kotlin
+// 1. 初始化与可选注册 Thunderforest 离线源
+OfflineMapRuntime.install(application, userAgent = "MyApp-Android/1.0")
+OsmTileSources.registerThunderforest(apiKey = BuildConfig.THUNDERFOREST_API_KEY)
+MapRuntime.initialize(application, adapterId = "openfreemap")
+MapRuntime.initialize(application, adapterId = "osm")
+
+// 2. 通过 adapterId = "openfreemap" / "osm" 切换地图引擎
+val controller = rememberAppMapController(adapterId = activeEngineId)
+AppMap(
+    adapterId = activeEngineId,
+    controller = controller,
+    style = MapStyleSpec.Standard(MapAppearance.LIGHT, darkTheme = isDark),
+)
+```
+
+### 5. 新增 Android Sport 通用 UI 模块库 `:sportui`（新增能力）
+
+**影响模块**：`:sportui`（新增）
+
+**变更内容**：
+- 新增可按需组合、支持深浅色主题配置（`SportUiTheme` / `SportUiPalette`）的运动类 Compose UI 库 `:sportui`（坐标：`com.github.karsonluos.agame-common:sportui:v2.1.0`，自动传递 `:imap`），内部按 10 个能力子包解耦：
+  - `theme` / `glass`：深浅色主题与重力倾斜液态玻璃修饰符（`glassSurface`、`GlassCircleButton`、`mapGlassSurface` 等）；
+  - `telemetry`：`SportGForceCard`、`SportCompassRulerCard`、`SportInclinometerCard`、`SportAccelerationCard` / `SportTelemetryGridCard`、`SportMusicCard`、`SportTrendChartCard`；
+  - `map`：`SportMapScreen`（支持交互回调与自定义浮层插槽）、`SportMapSettingsScreen`、`SportMapEnginePickerScreen`、`SportOfflineMapScreen`（直接对接 `:imap` `OfflineMapRuntime`）、`SportAltitudeQueryScreen`、`SportMapSearchSheet`、`SportMarkersScreen`、`SportMarkerGuideScreen`；
+  - `tracks`：`SportRecordActionSheet`、`SportTracksScreen`（支持异步缩略图插槽）、`SportTrackDetailScreen`、`SportTrackReplayScreen`（可配置三模式回放工作台 + 速度/海拔/气压三轴交互图表 + 分享预览）、`SportTrackRetraceScreen`（循迹返航）、`SportTrackExportScreen`（多格式导出与付费锁配置）、`SportTrackGeometry`、`SportLineChart`；
+  - `voice` / `settings` / `about` / `checkin` / `dialog` / `picker` / `format`：`SportVoiceDistanceScreen`、`SportPermissionSettingsScreen`、`SportAboutScreen`（内置抖音版与 SF 图标预设）、`SportCheckInScreen`（内置 4 张默认背景图并支持自定义）、`SportGlassBottomSheet` / `SportGlassPopupMenu` / `SportGlassDialog` / `SportPermissionDialog`（支持合并多权限披露）、`SportWheelPickerSheet` / `SportWheelPickerPopup` / `SportDateWheelPickerSheet` / `SportAgePickerSheet`、`SportUnitFormatter`（含 `DMS`/`DDM`/`DECIMAL`/`UTM`/`MGRS` 与坐标文本解析）。
+
+### `v2.1.0` 升级自查清单
+
+- [ ] 实时跟随地图如需保留用户缩放级别，可改用 `controller.updateCamera(MapCameraUpdate(center = ..., pitch = ..., bearing = ...))`。
+- [ ] 需要气压计海拔平滑/实时气压 `kPa` 或车载速度门控航向的业务，在 `LocationRequestOptions` 开启 `enableBarometerAltitude = true` / `preferCourseBearingMinSpeedMps = 1.0f`。
+- [ ] 如需使用 Mapbox 原生定位混合策略，引入 `com.github.karsonluos.agame-common:mapboxlocation:v2.1.0` 并调用 `LocationModule.select("mapbox-android-fused-hybrid")`。
+- [ ] 如需使用 OpenFreeMap 或 OSM（含 MBTiles 离线下载），按需引入 `:openfreemap` / `:osmmap` 并在宿主侧通过 `OfflineMapRuntime.install(context, userAgent = ...)` 与 `OsmTileSources.registerThunderforest(apiKey)` 注入配置。
+
+---
+
 ## 从 `v2.0.0` 升级到 `v2.0.1`（定位与轨迹解耦、地图归属避让、批量多边形/地名下插槽与连续引导箭头）
 
 本版本包含 `:ilocation` 解除 `:trajectory` 反向依赖的架构修正，以及 `:imap` / `:ilocation` 的多项向后兼容能力增强。

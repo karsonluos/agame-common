@@ -1,6 +1,7 @@
 # Map provider keys
 
-The `amapmap`, `amaplocation`, `mapboxmap`, and `googlemap` AARs do not contain provider keys.
+The `amapmap`, `amaplocation`, `mapboxmap`, `openfreemap`, `osmmap`, and `googlemap` AARs do not contain provider keys.
+Because `:openfreemap` and `:osmmap` currently render through `:mapboxmap`, hosts integrating either module must also configure `MAPBOX_DOWNLOADS_TOKEN` and `mapbox_access_token`.
 The consuming Android application must supply keys for the providers it integrates:
 
 ```kotlin
@@ -47,11 +48,13 @@ MAPBOX_ACCESS_TOKEN=your-mapbox-public-token
 
 - All public `:imap` coordinates, markers, routes, polygons, and callbacks are **WGS-84**.
 - Datum projection is determined automatically by the active map type:
-  - `:mapboxmap` built-in styles → `WGS84`
+  - `:mapboxmap` (`id = "mapbox"`) built-in styles → `WGS84`
   - `:mapboxmap` external styles (`MapStyleSpec.CustomUri`) → declared on `CustomUri.coordinateSystem` (defaults to `WGS84`)
+  - `:openfreemap` (`id = "openfreemap"`) → `WGS84` (keyless OpenFreeMap vector styles rendered via `:mapboxmap`)
+  - `:osmmap` (`id = "osm"`) → `WGS84` (offline-first XYZ raster proxy via `:imap` `OfflineMapRuntime`, rendered via `:mapboxmap`; Thunderforest keys are injected by the host via `OsmTileSources.registerThunderforest(apiKey)`)
   - `:googlemap` (`id = "google"`) → `GCJ02` (identity no-op outside mainland China)
   - `:amapmap` (`id = "amap"`) → `GCJ02` (identity no-op outside mainland China)
-- Apps integrating multiple map engines simultaneously can pass `adapterId` (`"mapbox"`, `"google"`, `"amap"`) directly to `MapRuntime.initialize(...)`, `rememberAppMapController(...)`, and `AppMap(...)` without mutating global selection.
+- Apps integrating multiple map engines simultaneously can pass `adapterId` (`"mapbox"`, `"openfreemap"`, `"osm"`, `"google"`, `"amap"`) directly to `MapRuntime.initialize(...)`, `rememberAppMapController(...)`, and `AppMap(...)` without mutating global selection.
 
 If a provider is not used, do not include that provider's AAR. A missing AMap
 placeholder fails the consuming app's manifest merge. The Mapbox AAR contains an
@@ -86,3 +89,4 @@ LocationModule.updatePrivacyConsent(context, privacyShown = true, privacyAgreed 
   Set `MapboxConfig.disableTelemetry = false` beforehand to keep Mapbox defaults.
 - **Provider attribution placement**: pass `attributionPlacement = MapAttributionPlacement(...)` to `AppMap(...)` when bottom overlays would otherwise cover the Mapbox logo / ⓘ button (or AMap logo). Google Maps ignores this parameter so camera focus is never shifted.
 - **Polygon layering & batching**: set `MapPolygon(placement = MapPolygonPlacement.BELOW_LABELS)` for fog/region overlays that should sit above roads and below base-map labels (Mapbox Standard `middle` slot or below the first symbol layer). Same-style polygons on `:mapboxmap` are automatically batched into a single `MultiPolygon` source/layer.
+- **Loopback tile proxy cleartext traffic**: `:imap`'s `MapTileServer` binds to `127.0.0.1`. On Android 9+, hosts using `:osmmap` or `OfflineMapRuntime` must permit cleartext traffic to loopback in `network_security_config.xml` (for example `<domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">127.0.0.1</domain></domain-config>`).

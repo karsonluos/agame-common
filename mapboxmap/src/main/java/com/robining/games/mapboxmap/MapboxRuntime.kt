@@ -27,6 +27,14 @@ object MapboxConfig {
 internal object MapboxRuntime {
     @SuppressLint("RestrictedApi")
     fun initialize(context: Context) {
+        val appContext = context.applicationContext
+        runCatching {
+            val initializer = androidx.startup.AppInitializer.getInstance(appContext)
+            initializer.initializeComponent(com.mapbox.common.MapboxSDKCommonInitializer::class.java)
+            initializer.initializeComponent(com.mapbox.maps.loader.MapboxMapsInitializer::class.java)
+        }.onFailure {
+            Log.w(TAG, "Mapbox startup initializer skipped", it)
+        }
         if (!MapboxConfig.disableTelemetry) {
             Log.i(TAG, "Map telemetry kept at Mapbox default by host configuration")
             return

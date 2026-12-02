@@ -12,6 +12,7 @@ public data class FixSupplementFields(
     public val speedAccuracyMetersPerSecond: Float?,
     public val altitudeMeters: Double?,
     public val elapsedRealtimeMs: Long,
+    public val verticalAccuracyMeters: Float? = null,
 )
 
 /**
@@ -29,11 +30,10 @@ public object FixSupplementPolicy {
         native: FixSupplementFields,
         fused: FixSupplementFields?,
     ): FixSupplementFields {
-        val withAltitude = if (native.altitudeMeters == null && fused?.altitudeMeters != null) {
-            native.copy(altitudeMeters = fused.altitudeMeters)
-        } else {
-            native
-        }
+        val withAltitude = native.copy(
+            altitudeMeters = native.altitudeMeters ?: fused?.altitudeMeters,
+            verticalAccuracyMeters = native.verticalAccuracyMeters ?: fused?.verticalAccuracyMeters,
+        )
         if (native.speedMetersPerSecond != null || fused == null) return withAltitude
         if (abs(native.elapsedRealtimeMs - fused.elapsedRealtimeMs) > MAX_PAIRING_GAP_MS) {
             return withAltitude

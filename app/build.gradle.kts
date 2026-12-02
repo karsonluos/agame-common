@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -33,6 +34,7 @@ android {
 
     buildFeatures {
         resValues = true
+        compose = true
     }
 
     buildTypes {
@@ -59,9 +61,13 @@ dependencies {
     implementation(project(":amapmap"))
     implementation(project(":mapboxmap"))
     implementation(project(":googlemap"))
+    implementation(project(":openfreemap"))
+    implementation(project(":osmmap"))
     implementation(project(":amaplocation"))
     implementation(project(":googlelocation"))
+    implementation(project(":mapboxlocation"))
     implementation(project(":trajectory"))
+    implementation(project(":sportui"))
     implementation(project(":gpgsranking"))
     implementation(project(":miaozhi"))
 
@@ -69,6 +75,7 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
     implementation(libs.androidx.activity)
+    implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.constraintlayout)
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)

@@ -17,10 +17,17 @@ public data class LocationRequestOptions(
     public val intervalMillis: Long = 1_000L,
     public val minUpdateIntervalMillis: Long = 500L,
     public val enableBearingUpdates: Boolean = false,
+    /** Enables barometer-calibrated altitude (or rate-clamped GNSS EMA when no barometer exists) and pressureKpa output. */
+    public val enableBarometerAltitude: Boolean = false,
+    /** When set (e.g. `1.0f`), prefers GNSS course-over-ground over compass bearing whenever speed >= threshold (m/s). */
+    public val preferCourseBearingMinSpeedMps: Float? = null,
 ) {
     init {
         require(intervalMillis > 0L) { "intervalMillis must be positive, was $intervalMillis" }
         require(minUpdateIntervalMillis > 0L) { "minUpdateIntervalMillis must be positive, was $minUpdateIntervalMillis" }
+        preferCourseBearingMinSpeedMps?.let {
+            require(it.isFinite() && it >= 0f) { "preferCourseBearingMinSpeedMps must be non-negative and finite, was $it" }
+        }
     }
 }
 
@@ -76,4 +83,7 @@ public data class LocationSample(
     public val isPreciseSource: Boolean = false,
     public val providerName: String? = null,
     public val isMock: Boolean = false,
+    public val verticalAccuracyMeters: Float? = null,
+    public val pressureKpa: Float? = null,
+    public val rawAltitudeMeters: Double? = null,
 )

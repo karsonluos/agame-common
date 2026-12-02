@@ -1,0 +1,4 @@
+com.robining.games.mapboxlocation
+string mapbox_location_permission_missing
+string mapbox_location_provider_name
+string mapbox_location_provider_unavailable

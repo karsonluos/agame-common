@@ -1,0 +1,2 @@
+-keep interface com.robining.games.map.MapAdapter
+-keep class com.robining.games.openfreemap.OpenFreeMapAdapter { public <init>(); }

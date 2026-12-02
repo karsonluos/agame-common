@@ -11,6 +11,9 @@ import com.robining.games.location.api.LocationProvider
 import com.robining.games.location.api.LocationRequestOptions
 import com.robining.games.location.api.LocationSample
 import com.robining.games.location.api.LocationTraceLog
+import com.robining.games.location.policy.AltitudeFusionFilter
+import com.robining.games.location.policy.HeadingFusionPolicy
+import com.robining.games.location.sensor.BarometerSource
 import java.util.ServiceLoader
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -114,8 +117,10 @@ public object LocationModule {
         )
     }
 
-    public fun createProvider(context: Context): LocationProvider =
-        adapter.createProvider(context.applicationContext)
+    public fun createProvider(context: Context): LocationProvider {
+        val appContext = context.applicationContext
+        return EnhancedLocationProvider(appContext, adapter.createProvider(appContext))
+    }
 
     public fun createDiagnostics(
         context: Context,
@@ -194,5 +199,108 @@ public object LocationModule {
         )
         override fun stop() = Unit
         override fun logPath(): String = "--"
+    }
+
+    /**
+     * Wraps any vendor [LocationProvider] to optionally apply barometer-calibrated altitude
+     * ([LocationRequestOptions.enableBarometerAltitude]) and speed-gated course/compass heading
+     * fusion ([LocationRequestOptions.preferCourseBearingMinSpeedMps]) without duplicating logic
+     * across vendor adapters.
+     */
+    private class EnhancedLocationProvider(
+        private val appContext: Context,
+        private val delegate: LocationProvider,
+    ) : LocationProvider {
+        private var started: Boolean = false
+        private var barometerSource: BarometerSource? = null
+        private var altitudeFilter: AltitudeFusionFilter? = null
+        private var headingPolicy: HeadingFusionPolicy? = null
+
+        override val id: String get() = delegate.id
+        override val displayName: String get() = delegate.displayName
+
+        override fun start(
+            listener: LocationProvider.Listener,
+            options: LocationRequestOptions,
+        ): Boolean {
+            if (started) return true
+            val useBaro = options.enableBarometerAltitude
+            val courseThreshold = options.preferCourseBearingMinSpeedMps
+            if (!useBaro && courseThreshold == null) {
+                started = delegate.start(listener, options)
+                return started
+            }
+
+            val altFilter = if (useBaro) AltitudeFusionFilter() else null
+            val hdgPolicy = courseThreshold?.let { HeadingFusionPolicy(minCourseSpeedMetersPerSecond = it) }
+            altitudeFilter = altFilter
+            headingPolicy = hdgPolicy
+
+            val baro = if (useBaro && altFilter != null) {
+                BarometerSource(appContext, BarometerSource.Listener { hpa, _, _ ->
+                    altFilter.onBarometerPressure(hpa)
+                })
+            } else {
+                null
+            }
+            barometerSource = baro
+
+            val wrappedListener = object : LocationProvider.Listener {
+                override fun onLocation(sample: LocationSample) {
+                    val enriched = if (altFilter != null) {
+                        val resolvedAlt = altFilter.resolveAltitude(sample.altitudeMeters, sample.recordedAtMillis)
+                        val resolvedPressure = sample.pressureKpa ?: altFilter.resolvePressureKpa(resolvedAlt ?: sample.altitudeMeters)
+                        sample.copy(
+                            altitudeMeters = resolvedAlt ?: sample.altitudeMeters,
+                            pressureKpa = resolvedPressure,
+                            rawAltitudeMeters = sample.rawAltitudeMeters ?: sample.altitudeMeters,
+                        )
+                    } else {
+                        sample
+                    }
+                    listener.onLocation(enriched)
+                    if (hdgPolicy != null && options.enableBearingUpdates) {
+                        hdgPolicy.onLocation(enriched.speedMetersPerSecond, enriched.bearingDegrees)?.let {
+                            listener.onBearing(it)
+                        }
+                    }
+                }
+
+                override fun onBearing(degrees: Double) {
+                    if (hdgPolicy != null) {
+                        hdgPolicy.onCompassBearing(degrees)?.let { listener.onBearing(it) }
+                    } else {
+                        listener.onBearing(degrees)
+                    }
+                }
+
+                override fun onError(code: LocationErrorCode, message: String, cause: Throwable?) {
+                    listener.onError(code, message, cause)
+                }
+            }
+
+            val ok = delegate.start(wrappedListener, options)
+            if (ok) {
+                started = true
+                baro?.start()
+            } else {
+                baro?.stop()
+                barometerSource = null
+                altitudeFilter = null
+                headingPolicy = null
+            }
+            return ok
+        }
+
+        override fun stop() {
+            started = false
+            barometerSource?.stop()
+            barometerSource = null
+            altitudeFilter?.reset()
+            altitudeFilter = null
+            headingPolicy?.reset()
+            headingPolicy = null
+            delegate.stop()
+        }
     }
 }

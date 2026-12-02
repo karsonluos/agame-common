@@ -1,0 +1,286 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.robining.games.mapboxlocation-release-38:/values-ar/values-ar.xml",
+            "map": [
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/b601f834f5cab9765cf31f6f83691579/transformed/appcompat-1.6.1/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "105,213,317,424,506,607,721,801,880,971,1064,1156,1250,1350,1443,1538,1631,1722,1816,1895,2000,2098,2196,2304,2404,2507,2662,2759",
+                        "endColumns": "107,103,106,81,100,113,79,78,90,92,91,93,99,92,94,92,90,93,78,104,97,97,107,99,102,154,96,81",
+                        "endOffsets": "208,312,419,501,602,716,796,875,966,1059,1151,1245,1345,1438,1533,1626,1717,1811,1890,1995,2093,2191,2299,2399,2502,2657,2754,2836"
+                    },
+                    "to": {
+                        "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,73",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "105,213,317,424,506,607,721,801,880,971,1064,1156,1250,1350,1443,1538,1631,1722,1816,1895,2000,2098,2196,2304,2404,2507,2662,7753",
+                        "endColumns": "107,103,106,81,100,113,79,78,90,92,91,93,99,92,94,92,90,93,78,104,97,97,107,99,102,154,96,81",
+                        "endOffsets": "208,312,419,501,602,716,796,875,966,1059,1151,1245,1345,1438,1533,1626,1717,1811,1890,1995,2093,2191,2299,2399,2502,2657,2754,7830"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/bbbf1e0e9dbbca024507404f3078c783/transformed/play-services-base-18.9.0/res/values-ar/values.xml",
+                    "from": {
+                        "startLines": "4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20",
+                        "startColumns": "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+                        "startOffsets": "216,316,456,574,675,809,933,1040,1138,1271,1371,1517,1635,1770,1912,1972,2034",
+                        "endColumns": "99,139,117,100,133,123,106,97,132,99,145,117,134,141,59,61,79",
+                        "endOffsets": "315,455,573,674,808,932,1039,1137,1270,1370,1516,1634,1769,1911,1971,2033,2113"
+                    },
+                    "to": {
+                        "startLines": "36,37,38,39,40,41,42,43,45,46,47,48,49,50,51,52,53",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "3471,3575,3719,3841,3946,4084,4212,4323,4555,4692,4796,4946,5068,5207,5353,5417,5483",
+                        "endColumns": "103,143,121,104,137,127,110,101,136,103,149,121,138,145,63,65,83",
+                        "endOffsets": "3570,3714,3836,3941,4079,4207,4318,4420,4687,4791,4941,5063,5202,5348,5412,5478,5562"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/1653ca1142dba2c31ed8426d851a3d76/transformed/maps-attribution-ndk27-11.28.0/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,176,272,371,643,743,845,947,1105,1188,1269,1339,1422,1503",
+                        "endColumns": "120,95,98,271,99,101,101,157,82,80,69,82,80,205",
+                        "endOffsets": "171,267,366,638,738,840,942,1100,1183,1264,1334,1417,1498,1704"
+                    },
+                    "to": {
+                        "startLines": "54,55,56,57,58,59,60,61,62,63,64,65,66,71",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "5567,5688,5784,5883,6155,6255,6357,6459,6617,6700,6781,6851,6934,7357",
+                        "endColumns": "120,95,98,271,99,101,101,157,82,80,69,82,80,205",
+                        "endOffsets": "5683,5779,5878,6150,6250,6352,6454,6612,6695,6776,6846,6929,7010,7558"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/af7c736d1a8a79fc73ff04968d416cf4/transformed/core-1.19.0/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,148,250,345,448,551,653,767",
+                        "endColumns": "92,101,94,102,102,101,113,100",
+                        "endOffsets": "143,245,340,443,546,648,762,863"
+                    },
+                    "to": {
+                        "startLines": "29,30,31,32,33,34,35,74",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "2759,2852,2954,3049,3152,3255,3357,7835",
+                        "endColumns": "92,101,94,102,102,101,113,100",
+                        "endOffsets": "2847,2949,3044,3147,3250,3352,3466,7931"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/52f3956976dd9cf3b121969018579534/transformed/maps-logo-ndk27-11.28.0/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "189",
+                        "endOffsets": "240"
+                    },
+                    "to": {
+                        "startLines": "72",
+                        "startColumns": "4",
+                        "startOffsets": "7563",
+                        "endColumns": "189",
+                        "endOffsets": "7748"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/05c71add3b62849c2a6e58e4dcdb461f/transformed/maps-compass-ndk27-11.28.0/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "124",
+                        "endOffsets": "175"
+                    },
+                    "to": {
+                        "startLines": "67",
+                        "startColumns": "4",
+                        "startOffsets": "7015",
+                        "endColumns": "124",
+                        "endOffsets": "7135"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/2890b1c0db944a113f0cbb04f8156c1c/transformed/play-services-basement-18.9.0/res/values-ar/values.xml",
+                    "from": {
+                        "startLines": "4",
+                        "startColumns": "0",
+                        "startOffsets": "218",
+                        "endColumns": "125",
+                        "endOffsets": "343"
+                    },
+                    "to": {
+                        "startLines": "44",
+                        "startColumns": "4",
+                        "startOffsets": "4425",
+                        "endColumns": "129",
+                        "endOffsets": "4550"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/34590eb672211ced6170b06f39930a93/transformed/android-ndk27-11.28.0/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2,3,4",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "55,125,198",
+                        "endColumns": "69,72,73",
+                        "endOffsets": "120,193,267"
+                    },
+                    "to": {
+                        "startLines": "68,69,70",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "7140,7210,7283",
+                        "endColumns": "69,72,73",
+                        "endOffsets": "7205,7278,7352"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "com.robining.games.mapboxlocation-mergeReleaseResources-36:/values-ar/values-ar.xml",
+            "map": [
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/b601f834f5cab9765cf31f6f83691579/transformed/appcompat-1.6.1/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "105,213,317,424,506,607,721,801,880,971,1064,1156,1250,1350,1443,1538,1631,1722,1816,1895,2000,2098,2196,2304,2404,2507,2662,2759",
+                        "endColumns": "107,103,106,81,100,113,79,78,90,92,91,93,99,92,94,92,90,93,78,104,97,97,107,99,102,154,96,81",
+                        "endOffsets": "208,312,419,501,602,716,796,875,966,1059,1151,1245,1345,1438,1533,1626,1717,1811,1890,1995,2093,2191,2299,2399,2502,2657,2754,2836"
+                    },
+                    "to": {
+                        "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,73",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "105,213,317,424,506,607,721,801,880,971,1064,1156,1250,1350,1443,1538,1631,1722,1816,1895,2000,2098,2196,2304,2404,2507,2662,7753",
+                        "endColumns": "107,103,106,81,100,113,79,78,90,92,91,93,99,92,94,92,90,93,78,104,97,97,107,99,102,154,96,81",
+                        "endOffsets": "208,312,419,501,602,716,796,875,966,1059,1151,1245,1345,1438,1533,1626,1717,1811,1890,1995,2093,2191,2299,2399,2502,2657,2754,7830"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/bbbf1e0e9dbbca024507404f3078c783/transformed/play-services-base-18.9.0/res/values-ar/values.xml",
+                    "from": {
+                        "startLines": "4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20",
+                        "startColumns": "0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+                        "startOffsets": "216,316,456,574,675,809,933,1040,1138,1271,1371,1517,1635,1770,1912,1972,2034",
+                        "endColumns": "99,139,117,100,133,123,106,97,132,99,145,117,134,141,59,61,79",
+                        "endOffsets": "315,455,573,674,808,932,1039,1137,1270,1370,1516,1634,1769,1911,1971,2033,2113"
+                    },
+                    "to": {
+                        "startLines": "36,37,38,39,40,41,42,43,45,46,47,48,49,50,51,52,53",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "3471,3575,3719,3841,3946,4084,4212,4323,4555,4692,4796,4946,5068,5207,5353,5417,5483",
+                        "endColumns": "103,143,121,104,137,127,110,101,136,103,149,121,138,145,63,65,83",
+                        "endOffsets": "3570,3714,3836,3941,4079,4207,4318,4420,4687,4791,4941,5063,5202,5348,5412,5478,5562"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/1653ca1142dba2c31ed8426d851a3d76/transformed/maps-attribution-ndk27-11.28.0/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9,10,11,12,13,14,15",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,176,272,371,643,743,845,947,1105,1188,1269,1339,1422,1503",
+                        "endColumns": "120,95,98,271,99,101,101,157,82,80,69,82,80,205",
+                        "endOffsets": "171,267,366,638,738,840,942,1100,1183,1264,1334,1417,1498,1704"
+                    },
+                    "to": {
+                        "startLines": "54,55,56,57,58,59,60,61,62,63,64,65,66,71",
+                        "startColumns": "4,4,4,4,4,4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "5567,5688,5784,5883,6155,6255,6357,6459,6617,6700,6781,6851,6934,7357",
+                        "endColumns": "120,95,98,271,99,101,101,157,82,80,69,82,80,205",
+                        "endOffsets": "5683,5779,5878,6150,6250,6352,6454,6612,6695,6776,6846,6929,7010,7558"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/af7c736d1a8a79fc73ff04968d416cf4/transformed/core-1.19.0/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,148,250,345,448,551,653,767",
+                        "endColumns": "92,101,94,102,102,101,113,100",
+                        "endOffsets": "143,245,340,443,546,648,762,863"
+                    },
+                    "to": {
+                        "startLines": "29,30,31,32,33,34,35,74",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "2759,2852,2954,3049,3152,3255,3357,7835",
+                        "endColumns": "92,101,94,102,102,101,113,100",
+                        "endOffsets": "2847,2949,3044,3147,3250,3352,3466,7931"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/52f3956976dd9cf3b121969018579534/transformed/maps-logo-ndk27-11.28.0/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "189",
+                        "endOffsets": "240"
+                    },
+                    "to": {
+                        "startLines": "72",
+                        "startColumns": "4",
+                        "startOffsets": "7563",
+                        "endColumns": "189",
+                        "endOffsets": "7748"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/05c71add3b62849c2a6e58e4dcdb461f/transformed/maps-compass-ndk27-11.28.0/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "124",
+                        "endOffsets": "175"
+                    },
+                    "to": {
+                        "startLines": "67",
+                        "startColumns": "4",
+                        "startOffsets": "7015",
+                        "endColumns": "124",
+                        "endOffsets": "7135"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/2890b1c0db944a113f0cbb04f8156c1c/transformed/play-services-basement-18.9.0/res/values-ar/values.xml",
+                    "from": {
+                        "startLines": "4",
+                        "startColumns": "0",
+                        "startOffsets": "218",
+                        "endColumns": "125",
+                        "endOffsets": "343"
+                    },
+                    "to": {
+                        "startLines": "44",
+                        "startColumns": "4",
+                        "startOffsets": "4425",
+                        "endColumns": "129",
+                        "endOffsets": "4550"
+                    }
+                },
+                {
+                    "source": "/Users/robin/.gradle/caches/9.7.1/transforms/34590eb672211ced6170b06f39930a93/transformed/android-ndk27-11.28.0/res/values-ar/values-ar.xml",
+                    "from": {
+                        "startLines": "2,3,4",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "55,125,198",
+                        "endColumns": "69,72,73",
+                        "endOffsets": "120,193,267"
+                    },
+                    "to": {
+                        "startLines": "68,69,70",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "7140,7210,7283",
+                        "endColumns": "69,72,73",
+                        "endOffsets": "7205,7278,7352"
+                    }
+                }
+            ]
+        }
+    ]
+}

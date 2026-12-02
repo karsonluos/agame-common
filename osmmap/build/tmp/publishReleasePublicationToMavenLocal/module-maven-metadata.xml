@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>com.github.karsonluos.agame-common</groupId>
+  <artifactId>osmmap</artifactId>
+  <versioning>
+    <latest>v2.1.0</latest>
+    <release>v2.1.0</release>
+    <versions>
+      <version>v2.1.0</version>
+    </versions>
+    <lastUpdated>20261201142807</lastUpdated>
+  </versioning>
+</metadata>

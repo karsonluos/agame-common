@@ -1,0 +1,398 @@
+[
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_cab_background_internal_bg.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_cab_background_internal_bg.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_attribution_selected.xml",
+        "source": "com.robining.games.mapboxlocation-maps-attribution-ndk27-11.28.0-4:/drawable/mapbox_attribution_selected.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_user_stroke_icon.xml",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_user_stroke_icon.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_btn_borderless_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_btn_borderless_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_logo_icon.png",
+        "source": "com.robining.games.mapboxlocation-android-ndk27-11.28.0-7:/drawable/mapbox_logo_icon.png"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_mylocation_icon_default.png",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_mylocation_icon_default.png"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/btn_radio_off_mtrl.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/btn_radio_off_mtrl.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_cab_background_top_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_cab_background_top_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_btn_default_mtrl_shape.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_btn_default_mtrl_shape.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_mylocation_icon_bearing.png",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_mylocation_icon_bearing.png"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_text_light_focused.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_text_light_focused.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_textfield_search_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_textfield_search_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/ic_call_decline.xml",
+        "source": "com.robining.games.mapboxlocation-core-1.19.0-20:/drawable/ic_call_decline.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_user_icon_stale.xml",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_user_icon_stale.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/tooltip_frame_dark.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/tooltip_frame_dark.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_arrow_drop_right_black_24dp.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_arrow_drop_right_black_24dp.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_text_dark.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_text_dark.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/btn_checkbox_unchecked_mtrl.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/btn_checkbox_unchecked_mtrl.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_tab_indicator_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_tab_indicator_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_menu_paste_mtrl_am_alpha.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_menu_paste_mtrl_am_alpha.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_star_black_48dp.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_star_black_48dp.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_icon_disabled.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_icon_disabled.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_text_disabled.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_text_disabled.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_btn_radio_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_btn_radio_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_menu_cut_mtrl_alpha.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_menu_cut_mtrl_alpha.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_seekbar_track_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_seekbar_track_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_icon_dark_focused.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_icon_dark_focused.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_indoor_selector_arrow_down.xml",
+        "source": "com.robining.games.mapboxlocation-maps-indoorselector-ndk27-11.28.0-32:/drawable/mapbox_indoor_selector_arrow_down.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_text_cursor_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_text_cursor_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_icon_dark_normal.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_icon_dark_normal.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_text_dark_focused.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_text_dark_focused.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_text_light_normal.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_text_light_normal.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_menu_selectall_mtrl_alpha.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_menu_selectall_mtrl_alpha.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_user_icon.xml",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_user_icon.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_search_api_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_search_api_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_menu_copy_mtrl_am_alpha.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_menu_copy_mtrl_am_alpha.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_item_background_holo_light.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_item_background_holo_light.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_seekbar_thumb_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_seekbar_thumb_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_info_icon_selected.xml",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_info_icon_selected.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_list_selector_holo_dark.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_list_selector_holo_dark.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_indoor_selector_arrow_up.xml",
+        "source": "com.robining.games.mapboxlocation-maps-indoorselector-ndk27-11.28.0-32:/drawable/mapbox_indoor_selector_arrow_up.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_go_search_api_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_go_search_api_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_icon_light_focused.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_icon_light_focused.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/ic_call_answer_video_low.xml",
+        "source": "com.robining.games.mapboxlocation-core-1.19.0-20:/drawable/ic_call_answer_video_low.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/btn_radio_off_to_on_mtrl_animation.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/btn_radio_off_to_on_mtrl_animation.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/notification_action_background.xml",
+        "source": "com.robining.games.mapboxlocation-core-1.19.0-20:/drawable/notification_action_background.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ratingbar_indicator_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ratingbar_indicator_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/ic_call_answer.xml",
+        "source": "com.robining.games.mapboxlocation-core-1.19.0-20:/drawable/ic_call_answer.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_popup_window_transparent.xml",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_popup_window_transparent.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_rounded_corner.xml",
+        "source": "com.robining.games.mapboxlocation-android-ndk27-11.28.0-7:/drawable/mapbox_rounded_corner.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/ic_call_answer_video.xml",
+        "source": "com.robining.games.mapboxlocation-core-1.19.0-20:/drawable/ic_call_answer_video.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_user_puck_icon.xml",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_user_puck_icon.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_seekbar_tick_mark_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_seekbar_tick_mark_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_btn_radio_material_anim.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_btn_radio_material_anim.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_switch_thumb_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_switch_thumb_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_spinner_textfield_background_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_spinner_textfield_background_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_icon_light.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_icon_light.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_item_background_holo_dark.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_item_background_holo_dark.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_info_icon_default.xml",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_info_icon_default.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_text_light.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_text_light.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_attribution_default.xml",
+        "source": "com.robining.games.mapboxlocation-maps-attribution-ndk27-11.28.0-4:/drawable/mapbox_attribution_default.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_btn_check_material_anim.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_btn_check_material_anim.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_logo_helmet.png",
+        "source": "com.robining.games.mapboxlocation-android-ndk27-11.28.0-7:/drawable/mapbox_logo_helmet.png"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ratingbar_small_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ratingbar_small_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_voice_search_api_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_voice_search_api_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_attribution_selector.xml",
+        "source": "com.robining.games.mapboxlocation-maps-attribution-ndk27-11.28.0-4:/drawable/mapbox_attribution_selector.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/ic_call_answer_low.xml",
+        "source": "com.robining.games.mapboxlocation-core-1.19.0-20:/drawable/ic_call_answer_low.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_text_dark_normal.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_text_dark_normal.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_icon_dark.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_icon_dark.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_star_half_black_48dp.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_star_half_black_48dp.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/btn_checkbox_checked_mtrl.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/btn_checkbox_checked_mtrl.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/common_google_signin_btn_icon_light_normal.xml",
+        "source": "com.robining.games.mapboxlocation-play-services-base-18.9.0-22:/drawable/common_google_signin_btn_icon_light_normal.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/test_level_drawable.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/test_level_drawable.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_info_bg_selector.xml",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_info_bg_selector.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/btn_checkbox_unchecked_to_checked_mtrl_animation.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/btn_checkbox_unchecked_to_checked_mtrl_animation.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/tooltip_frame_light.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/tooltip_frame_light.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/notification_icon_background.xml",
+        "source": "com.robining.games.mapboxlocation-core-1.19.0-20:/drawable/notification_icon_background.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_vector_test.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-resources-1.6.1-12:/drawable/abc_vector_test.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_user_icon_shadow.xml",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_user_icon_shadow.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ratingbar_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ratingbar_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_list_selector_holo_light.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_list_selector_holo_light.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_btn_check_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_btn_check_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_ab_back_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_ab_back_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_menu_share_mtrl_alpha.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_menu_share_mtrl_alpha.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/ic_call_decline_low.xml",
+        "source": "com.robining.games.mapboxlocation-core-1.19.0-20:/drawable/ic_call_decline_low.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_user_bearing_icon.xml",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_user_bearing_icon.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_indoor_selector_building.xml",
+        "source": "com.robining.games.mapboxlocation-maps-indoorselector-ndk27-11.28.0-32:/drawable/mapbox_indoor_selector_building.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_compass_icon.png",
+        "source": "com.robining.games.mapboxlocation-maps-compass-ndk27-11.28.0-1:/drawable/mapbox_compass_icon.png"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/notification_bg.xml",
+        "source": "com.robining.games.mapboxlocation-core-1.19.0-20:/drawable/notification_bg.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/btn_radio_on_to_off_mtrl_animation.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/btn_radio_on_to_off_mtrl_animation.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_clear_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_clear_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/notification_tile_bg.xml",
+        "source": "com.robining.games.mapboxlocation-core-1.19.0-20:/drawable/notification_tile_bg.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/notification_bg_low.xml",
+        "source": "com.robining.games.mapboxlocation-core-1.19.0-20:/drawable/notification_bg_low.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/mapbox_mylocation_bg_shape.xml",
+        "source": "com.robining.games.mapboxlocation-maps-locationcomponent-ndk27-11.28.0-11:/drawable/mapbox_mylocation_bg_shape.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/btn_radio_on_mtrl.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/btn_radio_on_mtrl.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/btn_checkbox_checked_to_unchecked_mtrl_animation.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/btn_checkbox_checked_to_unchecked_mtrl_animation.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_ic_menu_overflow_material.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_ic_menu_overflow_material.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_list_selector_background_transition_holo_dark.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_list_selector_background_transition_holo_dark.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/drawable/abc_list_selector_background_transition_holo_light.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/drawable/abc_list_selector_background_transition_holo_light.xml"
+    }
+]

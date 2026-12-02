@@ -1,0 +1,111 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "com.github.karsonluos.agame-common",
+    "module": "mapboxlocation",
+    "version": "v2.1.0",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.7.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "com.github.karsonluos.agame-common",
+          "module": "ilocation",
+          "version": {
+            "requires": "v2.1.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.10"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "mapboxlocation-v2.1.0.aar",
+          "url": "mapboxlocation-v2.1.0.aar",
+          "size": 25135,
+          "sha512": "4294180d735e24d7c2348d0e6bc0362089113009d3002bd5fc40ca65ee8602abaa6412439a69107c27e2b899d67b4e925e221fc6783e0a60f67574093afd85a0",
+          "sha256": "f2ee63fc2b546a524b82dcbec25cdec66b9d4660b7dc906489f617f97ec32e05",
+          "sha1": "b3ec8a27eb57154c6b3369e0244ef55e19184b9d",
+          "md5": "ce7d3b6b95c04fd6ef629ce3786bf0f2"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.core",
+          "module": "core-ktx",
+          "version": {
+            "requires": "1.19.0"
+          }
+        },
+        {
+          "group": "com.mapbox.maps",
+          "module": "android-ndk27",
+          "version": {
+            "requires": "11.28.0"
+          }
+        },
+        {
+          "group": "com.google.android.gms",
+          "module": "play-services-location",
+          "version": {
+            "requires": "21.4.0"
+          }
+        },
+        {
+          "group": "com.github.karsonluos.agame-common",
+          "module": "ilocation",
+          "version": {
+            "requires": "v2.1.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.10"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "mapboxlocation-v2.1.0.aar",
+          "url": "mapboxlocation-v2.1.0.aar",
+          "size": 25135,
+          "sha512": "4294180d735e24d7c2348d0e6bc0362089113009d3002bd5fc40ca65ee8602abaa6412439a69107c27e2b899d67b4e925e221fc6783e0a60f67574093afd85a0",
+          "sha256": "f2ee63fc2b546a524b82dcbec25cdec66b9d4660b7dc906489f617f97ec32e05",
+          "sha1": "b3ec8a27eb57154c6b3369e0244ef55e19184b9d",
+          "md5": "ce7d3b6b95c04fd6ef629ce3786bf0f2"
+        }
+      ]
+    }
+  ]
+}

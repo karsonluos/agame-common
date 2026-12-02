@@ -25,6 +25,22 @@ public interface AppMapController {
 
     public fun moveTo(camera: MapCamera, animate: Boolean = false)
 
+    /**
+     * Applies a partial camera update; any `null` field in [update] keeps the map's current value.
+     */
+    public fun updateCamera(update: MapCameraUpdate, animate: Boolean = false) {
+        val current = camera ?: MapCamera()
+        moveTo(
+            MapCamera(
+                center = update.center ?: current.center,
+                zoom = update.zoom ?: current.zoom,
+                pitch = update.pitch ?: current.pitch,
+                bearing = update.bearing ?: current.bearing,
+            ),
+            animate = animate,
+        )
+    }
+
     /** Fits [points] into the visible viewport accounting for overlaid UI [insets]. */
     public fun fitBounds(
         points: List<MapCoordinate>,

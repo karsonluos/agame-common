@@ -21,6 +21,7 @@ dependencies {
     api platform(libs.androidx.compose.bom)
     api libs.androidx.compose.ui
     api libs.androidx.compose.ui.graphics
+    api libs.kotlinx.coroutines.android
     testImplementation libs.junit
     androidTestImplementation libs.androidx.junit
     androidTestImplementation libs.androidx.espresso.core

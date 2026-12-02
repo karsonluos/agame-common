@@ -74,6 +74,7 @@ import com.robining.games.map.MapAppearance
 import com.robining.games.map.MapAttributionAlignment
 import com.robining.games.map.MapAttributionPlacement
 import com.robining.games.map.MapCamera
+import com.robining.games.map.MapCameraUpdate
 import com.robining.games.map.MapCoordinate
 import com.robining.games.map.MapCoordinateSystem
 import com.robining.games.map.MapEdgeInsets
@@ -161,6 +162,24 @@ internal class MapboxAppMapController(initialCamera: MapCamera) : AppMapControll
             zoom(camera.zoom)
             pitch(camera.pitch)
             bearing(camera.bearing)
+        }.build()
+        if (animate) view.mapboxMap.easeTo(options) else view.mapboxMap.setCamera(options)
+    }
+
+    override fun updateCamera(update: MapCameraUpdate, animate: Boolean) {
+        requestedCamera = requestedCamera.copy(
+            center = update.center ?: requestedCamera.center,
+            zoom = update.zoom ?: requestedCamera.zoom,
+            pitch = update.pitch ?: requestedCamera.pitch,
+            bearing = update.bearing ?: requestedCamera.bearing,
+        )
+        update.bearing?.let { bearingState = normalize(it) }
+        val view = mapView ?: return
+        val options = CameraOptions.Builder().apply {
+            update.center?.let { center(it.toMapboxPoint(datum)) }
+            update.zoom?.let { zoom(it) }
+            update.pitch?.let { pitch(it) }
+            update.bearing?.let { bearing(it) }
         }.build()
         if (animate) view.mapboxMap.easeTo(options) else view.mapboxMap.setCamera(options)
     }

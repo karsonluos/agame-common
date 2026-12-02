@@ -309,6 +309,12 @@ class GoogleHybridLocationProvider(context: Context) :
             }
             val mergedAltitude = merged.altitudeMeters
             if (!hasAltitude() && mergedAltitude != null) altitude = mergedAltitude
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !hasVerticalAccuracy()) {
+                val mergedVerticalAccuracy = merged.verticalAccuracyMeters
+                if (mergedVerticalAccuracy != null && mergedVerticalAccuracy.isFinite() && mergedVerticalAccuracy >= 0f) {
+                    verticalAccuracyMeters = mergedVerticalAccuracy
+                }
+            }
         }
     }
 

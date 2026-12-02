@@ -1,17 +1,17 @@
 package cn.karsonluos.agame.common
 
 import android.os.Bundle
-import android.widget.TextView
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.robining.games.ads.IAds
 import com.robining.games.ads.nextgen.NextGenAdManager
 import com.robining.games.frame.common.GameCenter
 import com.robining.games.ipay.IPayManager
 import com.robining.games.location.LocationModule
 import com.robining.games.map.MapModule
+import com.robining.games.map.MapRuntime
+import com.robining.games.map.offline.OfflineMapRuntime
 import com.robining.games.ranking.RankingModule
 import com.robining.games.trajectory.filter.TrajectoryProcessor
 
@@ -19,18 +19,14 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContentView(R.layout.activity_main)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
-        }
 
         IAds.setProvider(NextGenAdManager)
+        OfflineMapRuntime.install(applicationContext, userAgent = "agame-common-demo/1.0")
+        listOf("openfreemap", "osm").forEach { id ->
+            runCatching { MapRuntime.initialize(applicationContext, adapterId = id) }
+        }
 
-        val report = buildString {
-            appendLine("agame-common SDK Integration Check")
-            appendLine("==================================")
+        val integrationReport = buildString {
             appendLine("IAds.hasProvider        : ${IAds.hasProvider}")
             appendLine("IPayManager.isRegistered: ${IPayManager.isRegistered}")
             appendLine("Map adapters (SPI)      : ${MapModule.availableAdapterIds.sorted()}")
@@ -40,6 +36,12 @@ class MainActivity : AppCompatActivity() {
             appendLine("Miaozhi brand configured: ${!GameCenter.privacyPolicyUrl.isNullOrBlank()}")
             appendLine("Miaozhi catalog count   : ${GameCenter.recommendedApps.size}")
         }
-        findViewById<TextView>(R.id.tv_status).text = report
+
+        setContent {
+            SportUiDemoApp(
+                window = window,
+                integrationReport = integrationReport,
+            )
+        }
     }
 }

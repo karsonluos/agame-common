@@ -1,0 +1,5 @@
+<resources>
+    <string name="mapbox_location_provider_name">Mapbox Android + Fused Hybrid</string>
+    <string name="mapbox_location_permission_missing">Location permission is not granted.</string>
+    <string name="mapbox_location_provider_unavailable">Location provider is unavailable.</string>
+</resources>

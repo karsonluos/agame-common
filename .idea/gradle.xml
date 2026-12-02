@@ -17,6 +17,7 @@
             <option value="$PROJECT_DIR$/app" />
             <option value="$PROJECT_DIR$/frame" />
             <option value="$PROJECT_DIR$/googlelocation" />
+            <option value="$PROJECT_DIR$/googlemap" />
             <option value="$PROJECT_DIR$/gpay" />
             <option value="$PROJECT_DIR$/gpgsranking" />
             <option value="$PROJECT_DIR$/iads" />
@@ -24,7 +25,13 @@
             <option value="$PROJECT_DIR$/imap" />
             <option value="$PROJECT_DIR$/ipay" />
             <option value="$PROJECT_DIR$/iranking" />
+            <option value="$PROJECT_DIR$/mapboxlocation" />
             <option value="$PROJECT_DIR$/mapboxmap" />
+            <option value="$PROJECT_DIR$/miaozhi" />
+            <option value="$PROJECT_DIR$/openfreemap" />
+            <option value="$PROJECT_DIR$/osmmap" />
+            <option value="$PROJECT_DIR$/sportui" />
+            <option value="$PROJECT_DIR$/trajectory" />
           </set>
         </option>
         <option name="resolveExternalAnnotations" value="true" />

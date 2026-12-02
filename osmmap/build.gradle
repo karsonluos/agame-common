@@ -1,0 +1,21 @@
+plugins {
+    alias(libs.plugins.kotlin.compose)
+}
+
+apply from: rootProject.file("gradle/android-library-common.gradle")
+
+android {
+    namespace = 'com.robining.games.osmmap'
+
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    api project(":imap")
+    implementation project(":mapboxmap")
+    implementation platform(libs.androidx.compose.bom)
+    implementation libs.androidx.compose.ui
+    testImplementation libs.junit
+}

@@ -62,6 +62,17 @@ public data class MapCamera(
     public val bearing: Double = 0.0,
 )
 
+/**
+ * Partial camera update where `null` fields preserve the underlying map's current pose
+ * (for example, following location/bearing/pitch without overriding a user's pinch-zoom).
+ */
+public data class MapCameraUpdate(
+    public val center: MapCoordinate? = null,
+    public val zoom: Double? = null,
+    public val pitch: Double? = null,
+    public val bearing: Double? = null,
+)
+
 /** Pixel viewport insets reserved for overlaid chrome when fitting bounds. */
 public data class MapEdgeInsets(
     public val top: Double = 0.0,

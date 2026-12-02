@@ -1,0 +1,9 @@
+com.robining.games.mapboxlocation-pngs-0 /Users/robin/Workspace/Miaozhi/agame-common/mapboxlocation/build/generated/res/pngs/debug
+com.robining.games.mapboxlocation-updated_navigation_xml-1 /Users/robin/Workspace/Miaozhi/agame-common/mapboxlocation/build/generated/updated_navigation_xml/debug
+com.robining.games.mapboxlocation-mergeDebugResources-2 /Users/robin/Workspace/Miaozhi/agame-common/mapboxlocation/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
+com.robining.games.mapboxlocation-mergeDebugResources-3 /Users/robin/Workspace/Miaozhi/agame-common/mapboxlocation/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
+com.robining.games.mapboxlocation-debug-4 /Users/robin/Workspace/Miaozhi/agame-common/mapboxlocation/build/intermediates/merged_res/debug/mergeDebugResources
+com.robining.games.mapboxlocation-debug-5 /Users/robin/Workspace/Miaozhi/agame-common/mapboxlocation/build/intermediates/packaged_res/debug/packageDebugResources
+com.robining.games.mapboxlocation-debug-6 /Users/robin/Workspace/Miaozhi/agame-common/mapboxlocation/src/debug/res
+com.robining.games.mapboxlocation-main-7 /Users/robin/Workspace/Miaozhi/agame-common/mapboxlocation/src/main/res
+gradleHome-0 /Users/robin/.gradle

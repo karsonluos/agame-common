@@ -55,6 +55,19 @@ public data class TrajectoryPolicy(
         /** 68% Rayleigh circular radius to per-axis 1σ conversion factor (`1 / 1.51`). */
         public const val CIRCULAR_RADIUS_TO_AXIAL_SIGMA: Double = 0.66
 
+        /** Default profile tuned for walking, running, hiking and cycling. */
+        public val OUTDOOR_DEFAULT: TrajectoryPolicy = TrajectoryPolicy()
+
+        /** High-speed profile tuned for driving/rail speedometers (up to 150 m/s ≈ 540 km/h). */
+        public val VEHICLE: TrajectoryPolicy = TrajectoryPolicy(
+            maxAccuracyMeters = 35f,
+            maxSpeedMetersPerSecond = 150.0,
+            maxSpeedAccuracyMetersPerSecond = 3f,
+            minTrackPointDistanceMeters = 5.0,
+            maxAdaptiveTrackDistanceMeters = 20.0,
+            reacquireAfterNanos = 15_000_000_000L,
+        )
+
         public fun distance(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double =
             GeoMath.distanceMeters(aLat, aLon, bLat, bLon)
     }

@@ -1,0 +1,2 @@
+-keep interface com.robining.games.map.MapAdapter
+-keep class com.robining.games.osmmap.OsmMapAdapter { public <init>(); }

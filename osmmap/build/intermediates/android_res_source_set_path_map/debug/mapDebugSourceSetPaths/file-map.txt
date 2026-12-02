@@ -1,0 +1,9 @@
+com.robining.games.osmmap-pngs-0 /Users/robin/Workspace/Miaozhi/agame-common/osmmap/build/generated/res/pngs/debug
+com.robining.games.osmmap-updated_navigation_xml-1 /Users/robin/Workspace/Miaozhi/agame-common/osmmap/build/generated/updated_navigation_xml/debug
+com.robining.games.osmmap-mergeDebugResources-2 /Users/robin/Workspace/Miaozhi/agame-common/osmmap/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
+com.robining.games.osmmap-mergeDebugResources-3 /Users/robin/Workspace/Miaozhi/agame-common/osmmap/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
+com.robining.games.osmmap-debug-4 /Users/robin/Workspace/Miaozhi/agame-common/osmmap/build/intermediates/merged_res/debug/mergeDebugResources
+com.robining.games.osmmap-debug-5 /Users/robin/Workspace/Miaozhi/agame-common/osmmap/build/intermediates/packaged_res/debug/packageDebugResources
+com.robining.games.osmmap-debug-6 /Users/robin/Workspace/Miaozhi/agame-common/osmmap/src/debug/res
+com.robining.games.osmmap-main-7 /Users/robin/Workspace/Miaozhi/agame-common/osmmap/src/main/res
+gradleHome-0 /Users/robin/.gradle

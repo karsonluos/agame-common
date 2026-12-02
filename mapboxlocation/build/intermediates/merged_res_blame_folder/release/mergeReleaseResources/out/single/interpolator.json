@@ -1,0 +1,30 @@
+[
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/interpolator/fast_out_slow_in.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/interpolator/fast_out_slow_in.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/interpolator/btn_radio_to_off_mtrl_animation_interpolator_0.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/interpolator/btn_radio_to_off_mtrl_animation_interpolator_0.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/interpolator/btn_checkbox_unchecked_mtrl_animation_interpolator_0.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/interpolator/btn_checkbox_unchecked_mtrl_animation_interpolator_0.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/interpolator/btn_checkbox_checked_mtrl_animation_interpolator_0.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/interpolator/btn_checkbox_checked_mtrl_animation_interpolator_0.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/interpolator/btn_checkbox_checked_mtrl_animation_interpolator_1.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/interpolator/btn_checkbox_checked_mtrl_animation_interpolator_1.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/interpolator/btn_radio_to_on_mtrl_animation_interpolator_0.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/interpolator/btn_radio_to_on_mtrl_animation_interpolator_0.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/interpolator/btn_checkbox_unchecked_mtrl_animation_interpolator_1.xml",
+        "source": "com.robining.games.mapboxlocation-appcompat-1.6.1-21:/interpolator/btn_checkbox_unchecked_mtrl_animation_interpolator_1.xml"
+    }
+]

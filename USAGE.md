@@ -1,6 +1,6 @@
 # `agame-common` 使用说明文档
 
-> 当前版本：`v2.0.1` · 坐标分组：`com.github.karsonluos.agame-common`
+> 当前版本：`v2.1.0` · 坐标分组：`com.github.karsonluos.agame-common`
 
 `agame-common` 是一套按能力域拆分的 Android / Kotlin 公共 SDK 集合，采用 **「契约模块（`i*`）+ 厂商实现模块 + 纯 JVM 算法模块」** 的解耦架构：
 
@@ -35,7 +35,7 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven(url = "https://jitpack.io")
-        // 仅当集成 :mapboxmap 时需要配置 Mapbox 私有仓库
+        // 仅当集成 :mapboxmap / :openfreemap / :osmmap 时需要配置 Mapbox 私有仓库
         maven(url = "https://api.mapbox.com/downloads/v2/releases/maven") {
             authentication { create<BasicAuthentication>("basic") }
             credentials {
@@ -66,11 +66,15 @@ dependencyResolutionManagement {
 | 轨迹算法 | `:trajectory` | `trajectory` | JVM | — | — | 纯 Kotlin/JVM 轨迹滤波、速度融合、后处理、几何平滑与渐变配色 |
 | 定位 | `:ilocation` | `ilocation` | 23 | — | — | 定位统一契约（`LocationModule` / `LocationProvider` / `ImuMotionSource`） |
 | 定位实现 | `:googlelocation` | `googlelocation` | **24** | `:ilocation` | `google-fused-android-fallback` | 原生 GPS 主源 + GMS Fused 补字段/静默升主源（避开国产 ROM `LocationManager.fused`） |
+| 定位实现 | `:mapboxlocation` | `mapboxlocation` | **24** | `:ilocation` | `mapbox-android-fused-hybrid` | 可选：Mapbox Android 原生定位主源（失败回退 `LocationManager`）+ GMS Fused 补字段/静默升主源 |
 | 定位实现 | `:amaplocation` | `amaplocation` | 23 | `:ilocation` | `amap-location` | 高德定位实现（输出自动转 WGS-84；需宿主显式上报隐私同意） |
-| 地图 | `:imap` | `imap` | 23 | — | — | Compose 多引擎地图契约（`MapModule` / `AppMap` / `AppMapController`） |
+| 地图 | `:imap` | `imap` | 23 | — | — | Compose 多引擎地图契约 + 通用栅格离线地图层（`OfflineMapManager` / `OfflineMapDownloader` / `MapTileServer` / `OfflineMapRuntime`） |
 | 地图实现 | `:mapboxmap` | `mapboxmap` | 23 | `:imap` | `mapbox` | Mapbox GL NDK27 实现（支持内置样式与 `CustomUri` 外部/离线瓦片源） |
+| 地图实现 | `:openfreemap` | `openfreemap` | 23 | `:imap` | `openfreemap` | OpenFreeMap 免 Key 开源矢量底图（浅色 `liberty` / 深色 `fiord`，底层委托 `:mapboxmap` 渲染） |
+| 地图实现 | `:osmmap` | `osmmap` | 23 | `:imap` | `osm` | OpenStreetMap 栅格底图（内置离线优先本地代理，支持 OpenStreetMap / OpenSeaMap 及宿主注入 Thunderforest Key） |
 | 地图实现 | `:googlemap` | `googlemap` | **24** | `:imap` | `google` | Google Maps SDK 矢量实现（中国区自动做 GCJ-02 边界投影） |
 | 地图实现 | `:amapmap` | `amapmap` | 23 | `:imap` | `amap` | 高德 3D 地图实现（自动 GCJ-02 投影；需宿主显式上报隐私同意） |
+| 运动 UI | `:sportui` | `sportui` | 23 | `:imap` | — | 可组合深浅色运动 UI 库（液态玻璃、G-Force、方向卡尺、俯仰角、加速度、音乐、趋势图、地图/设置/引擎选择/离线地图/海拔查询/地点搜索/收藏点/方向引导、行程记录/列表/详情/三模式回放/循迹返航/多格式导出、语音播报、权限、关于、拍照打卡、UTM/MGRS 格式化） |
 | 排行榜 | `:iranking` | `iranking` | 23 | — | — | 排行榜统一契约（`RankingModule` / `LeaderboardAdapter`） |
 | 排行榜实现 | `:gpgsranking` | `gpgsranking` | **24** | `:iranking` | `google-play-games` | Google Play Games Services v2 排行榜实现 |
 
@@ -247,10 +251,13 @@ Key 配置与隐私细则详见 [MAP_KEYS.md](./MAP_KEYS.md)。
 
 ```kotlin
 // Google 混合定位（推荐海外/通用，minSdk >= 24，自动传递 :ilocation，不绑带 :trajectory）
-implementation("com.github.karsonluos.agame-common:googlelocation:v2.0.1")
+implementation("com.github.karsonluos.agame-common:googlelocation:v2.1.0")
+
+// 可选：Mapbox Android 原生 + Fused 混合定位（minSdk >= 24，自动传递 :ilocation，需配置 Mapbox 私有仓库）
+implementation("com.github.karsonluos.agame-common:mapboxlocation:v2.1.0")
 
 // 高德定位（国内场景可选，自动传递 :ilocation，不绑带 :trajectory）
-implementation("com.github.karsonluos.agame-common:amaplocation:v2.0.1")
+implementation("com.github.karsonluos.agame-common:amaplocation:v2.1.0")
 ```
 
 **核心用法**：
@@ -265,8 +272,8 @@ import com.robining.games.location.api.LocationSample
 import com.robining.games.location.sensor.ImuMotionSource
 import com.robining.games.location.sensor.MotionTracer
 
-// 1. 选择定位适配器
-LocationModule.select("google-fused-android-fallback") // 或 "amap-location"
+// 1. 选择定位适配器（支持在运行时按需切换对比）
+LocationModule.select("google-fused-android-fallback") // 或 "mapbox-android-fused-hybrid" / "amap-location"
 
 // 若使用高德定位，必须在获得用户明确同意后先上报隐私状态，否则 start() 返回 PRIVACY_NOT_AGREED
 // LocationModule.updatePrivacyConsent(context, privacyShown = true, privacyAgreed = true)
@@ -298,6 +305,8 @@ provider.start(
         intervalMillis = 1_000L,
         minUpdateIntervalMillis = 500L,
         enableBearingUpdates = false, // 仅需指南针朝向时打开，节省传感器功耗
+        enableBarometerAltitude = false, // 开启后自动启用气压计校准海拔/无气压计 EMA+速率钳制并填充 pressureKpa
+        preferCourseBearingMinSpeedMps = null, // 传 1.0f 可在移速 >= 1 m/s 时自动切 GPS 航迹向
     ),
 )
 
@@ -354,7 +363,8 @@ fun LocationSample.toTrajectorySample(): TrajectorySample = TrajectorySample(
 )
 
 val tracer = TrajectoryTracer { tag, msg -> /* 可对接宿主调试日志 */ }
-val processor = TrajectoryProcessor(policy = TrajectoryPolicy(), tracer = tracer)
+// 户外运动用 TrajectoryPolicy.OUTDOOR_DEFAULT；高速行车测速用 TrajectoryPolicy.VEHICLE
+val processor = TrajectoryProcessor(policy = TrajectoryPolicy.OUTDOOR_DEFAULT, tracer = tracer)
 val speedProcessor = LiveSpeedProcessor(tracer = tracer)
 
 // 1. 在线实时轨迹过滤 + 速度融合
@@ -385,27 +395,38 @@ val metrics = TrajectoryPostProcessor.recalculateMetrics(smoothed)
 
 ---
 
-### 3.6 多引擎 Compose 地图（`:imap` + `:mapboxmap` / `:googlemap` / `:amapmap`）
+### 3.6 多引擎 Compose 地图与离线瓦片（`:imap` + `:mapboxmap` / `:openfreemap` / `:osmmap` / `:googlemap` / `:amapmap`）
 
 Key 与隐私配置详见 [MAP_KEYS.md](./MAP_KEYS.md)。
 
 ```kotlin
 // 按需引入一个或多个地图引擎（均通过 api 传递 :imap），支持运行时无缝切换
-implementation("com.github.karsonluos.agame-common:mapboxmap:v2.0.1")
-implementation("com.github.karsonluos.agame-common:googlemap:v2.0.1") // minSdk >= 24
-implementation("com.github.karsonluos.agame-common:amapmap:v2.0.1")
+implementation("com.github.karsonluos.agame-common:mapboxmap:v2.1.0")
+implementation("com.github.karsonluos.agame-common:openfreemap:v2.1.0")
+implementation("com.github.karsonluos.agame-common:osmmap:v2.1.0")
+implementation("com.github.karsonluos.agame-common:googlemap:v2.1.0") // minSdk >= 24
+implementation("com.github.karsonluos.agame-common:amapmap:v2.1.0")
 ```
 
 **初始化与多引擎 Compose 渲染**：
 
 ```kotlin
 import com.robining.games.map.*
+import com.robining.games.map.offline.*
+import com.robining.games.osmmap.OsmMapStyles
+import com.robining.games.osmmap.OsmTileSources
 
 // Application.onCreate()：可按需初始化全部已集成引擎（高德需先 updatePrivacyConsent）
 MapRuntime.initialize(application, adapterId = "mapbox")
+MapRuntime.initialize(application, adapterId = "openfreemap")
+MapRuntime.initialize(application, adapterId = "osm")
 MapRuntime.initialize(application, adapterId = "google")
 
-// Composable 中按 activeEngineId（"mapbox" / "google" / "amap"）动态切换，所有坐标全程 WGS-84
+// 若使用 OSM + 离线下载，可配置自定义 User-Agent 与 Thunderforest Key（不硬编码在公共库中）
+OfflineMapRuntime.install(application, userAgent = "MyApp-Android/1.0")
+OsmTileSources.registerThunderforest(apiKey = BuildConfig.THUNDERFOREST_API_KEY)
+
+// Composable 中按 activeEngineId（"mapbox" / "openfreemap" / "osm" / "google" / "amap"）动态切换，所有坐标全程 WGS-84
 val controller = rememberAppMapController(
     initialCamera = MapCamera(center = MapCoordinate(31.2304, 121.4737), zoom = 15.0),
     adapterId = activeEngineId,
@@ -465,6 +486,9 @@ AppMap(
 // 拖动图钉或每帧更新回放游标
 controller.moveMarker(id = "playback-cursor", coordinate = cursorCoord, rotationDegrees = bearing)
 
+// 局部相机跟随（zoom 为 null 时保留用户双指缩放级别，不覆盖原生 zoom）
+controller.updateCamera(MapCameraUpdate(center = cursorCoord, pitch = 45.0, bearing = bearing))
+
 // 框选轨迹并避开顶部/底部浮层
 controller.fitBounds(points, insets = MapEdgeInsets(top = 120.0, bottom = 300.0), animate = true)
 
@@ -482,6 +506,17 @@ MapSnapshotRenderer.renderRoute(context, routeCoords, width = 600, height = 400,
 
 // 清理底层地图 SDK 瓦片/样式缓存（如设置页清缓存）
 MapRuntime.clearCache(context, adapterId = "mapbox") { success -> /* ... */ }
+
+// 离线地图下载与 OSM 子图层切换（:imap + :osmmap）
+val pkg = OfflineMapRuntime.manager.createPackage(
+    name = "City Area",
+    sourceKey = OsmTileSources.KEY_OSM_CYCLE,
+    bounds = MapBounds(south = 39.90, west = 116.38, north = 39.92, east = 116.41),
+    minZoom = 12,
+    maxZoom = 15,
+)
+OfflineMapRuntime.downloader.start(pkg)
+val osmStyle = OsmMapStyles.styleSpec(context, sourceKey = OsmTileSources.KEY_OSM_CYCLE, darkTheme = isDark)
 ```
 
 ---
@@ -514,12 +549,17 @@ RankingModule.showAllLeaderboards(activity)
 ./gradlew \
   :imap:compileReleaseSources :imap:processReleaseManifest \
   :mapboxmap:compileReleaseSources :mapboxmap:processReleaseManifest \
+  :openfreemap:compileReleaseSources :openfreemap:processReleaseManifest \
+  :osmmap:compileReleaseSources :osmmap:processReleaseManifest \
   :googlemap:compileReleaseSources :googlemap:processReleaseManifest \
   :amapmap:compileReleaseSources :amapmap:processReleaseManifest \
+  :sportui:compileReleaseSources :sportui:processReleaseManifest \
   :ilocation:compileReleaseSources :ilocation:processReleaseManifest \
   :googlelocation:compileReleaseSources :googlelocation:processReleaseManifest \
+  :mapboxlocation:compileReleaseSources :mapboxlocation:processReleaseManifest \
   :trajectory:test \
   :iads:testDebugUnitTest :ipay:testDebugUnitTest :imap:testDebugUnitTest \
+  :openfreemap:testDebugUnitTest :osmmap:testDebugUnitTest :sportui:testDebugUnitTest \
   :ilocation:testDebugUnitTest :iranking:testDebugUnitTest :miaozhi:testDebugUnitTest \
   :app:compileReleaseSources :app:checkReleaseDuplicateClasses \
   :app:processReleaseMainManifest :app:mergeReleaseJavaResource

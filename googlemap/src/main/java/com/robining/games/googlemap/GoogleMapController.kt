@@ -2,10 +2,11 @@ package com.robining.games.googlemap
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Point
 import androidx.compose.runtime.getValue
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -31,6 +32,7 @@ import com.google.android.gms.maps.model.RoundCap
 import com.google.android.gms.maps.model.StyleSpan
 import com.robining.games.map.AppMapController
 import com.robining.games.map.MapCamera
+import com.robining.games.map.MapCameraUpdate
 import com.robining.games.map.MapCoordinate
 import com.robining.games.map.MapCoordinateSystem
 import com.robining.games.map.MapEdgeInsets
@@ -232,6 +234,25 @@ internal class GoogleAppMapController(initialCamera: MapCamera) : AppMapControll
                 .build(),
         )
         if (animate) googleMap.animateCamera(update) else googleMap.moveCamera(update)
+    }
+
+    override fun updateCamera(update: MapCameraUpdate, animate: Boolean) {
+        requestedCamera = requestedCamera.copy(
+            center = update.center ?: requestedCamera.center,
+            zoom = update.zoom ?: requestedCamera.zoom,
+            pitch = update.pitch ?: requestedCamera.pitch,
+            bearing = update.bearing ?: requestedCamera.bearing,
+        )
+        update.bearing?.let { bearingState = normalize(it) }
+        val googleMap = map ?: return
+        val currentPos = runCatching { googleMap.cameraPosition }.getOrNull() ?: return
+        val builder = CameraPosition.Builder(currentPos)
+        update.center?.let { builder.target(toGoogleLatLng(it)) }
+        update.zoom?.let { builder.zoom(it.coerceIn(2.0, 21.5).toFloat()) }
+        update.bearing?.let { builder.bearing(normalize(it).toFloat()) }
+        update.pitch?.let { builder.tilt(it.coerceIn(0.0, 65.0).toFloat()) }
+        val cameraUpdate = CameraUpdateFactory.newCameraPosition(builder.build())
+        if (animate) googleMap.animateCamera(cameraUpdate) else googleMap.moveCamera(cameraUpdate)
     }
 
     override fun fitBounds(points: List<MapCoordinate>, insets: MapEdgeInsets, animate: Boolean): Boolean {
@@ -475,16 +496,20 @@ internal class GoogleAppMapController(initialCamera: MapCamera) : AppMapControll
             val key = icon.resId to scalePercent
             markerResCache[key]?.let { return it }
             val ctx = appContext
-            val descriptor = if (ctx == null || scalePercent == 100) {
+            val descriptor = if (ctx == null) {
                 BitmapDescriptorFactory.fromResource(icon.resId)
             } else {
                 runCatching {
-                    val original = BitmapFactory.decodeResource(ctx.resources, icon.resId) ?: return@runCatching null
-                    val w = (original.width * scalePercent / 100f).roundToInt().coerceAtLeast(1)
-                    val h = (original.height * scalePercent / 100f).roundToInt().coerceAtLeast(1)
-                    val scaled = Bitmap.createScaledBitmap(original, w, h, true)
-                    if (scaled !== original) original.recycle()
-                    BitmapDescriptorFactory.fromBitmap(scaled)
+                    val drawable = ContextCompat.getDrawable(ctx, icon.resId) ?: return@runCatching null
+                    val baseW = drawable.intrinsicWidth.takeIf { it > 0 } ?: (48 * density).roundToInt()
+                    val baseH = drawable.intrinsicHeight.takeIf { it > 0 } ?: (48 * density).roundToInt()
+                    val w = (baseW * scalePercent / 100f).roundToInt().coerceAtLeast(1)
+                    val h = (baseH * scalePercent / 100f).roundToInt().coerceAtLeast(1)
+                    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bmp)
+                    drawable.setBounds(0, 0, w, h)
+                    drawable.draw(canvas)
+                    BitmapDescriptorFactory.fromBitmap(bmp)
                 }.getOrNull() ?: BitmapDescriptorFactory.fromResource(icon.resId)
             }
             markerResCache[key] = descriptor

@@ -19,6 +19,7 @@ dependencies {
     implementation libs.androidx.compose.ui.graphics
     implementation platform(libs.androidx.compose.bom)
     implementation libs.mapbox.maps.ndk27
+    implementation libs.androidx.startup.runtime
     testImplementation libs.junit
     androidTestImplementation libs.androidx.junit
     androidTestImplementation libs.androidx.espresso.core

@@ -1,0 +1,26 @@
+[
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/animator/fragment_close_enter.xml",
+        "source": "com.robining.games.mapboxlocation-fragment-1.3.6-33:/animator/fragment_close_enter.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/animator/fragment_open_enter.xml",
+        "source": "com.robining.games.mapboxlocation-fragment-1.3.6-33:/animator/fragment_open_enter.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/animator/fragment_fade_exit.xml",
+        "source": "com.robining.games.mapboxlocation-fragment-1.3.6-33:/animator/fragment_fade_exit.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/animator/fragment_open_exit.xml",
+        "source": "com.robining.games.mapboxlocation-fragment-1.3.6-33:/animator/fragment_open_exit.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/animator/fragment_close_exit.xml",
+        "source": "com.robining.games.mapboxlocation-fragment-1.3.6-33:/animator/fragment_close_exit.xml"
+    },
+    {
+        "merged": "com.robining.games.mapboxlocation-release-38:/animator/fragment_fade_enter.xml",
+        "source": "com.robining.games.mapboxlocation-fragment-1.3.6-33:/animator/fragment_fade_enter.xml"
+    }
+]

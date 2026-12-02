@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -48,6 +49,7 @@ import com.robining.games.map.MapAppearance
 import com.robining.games.map.MapAttributionAlignment
 import com.robining.games.map.MapAttributionPlacement
 import com.robining.games.map.MapCamera
+import com.robining.games.map.MapCameraUpdate
 import com.robining.games.map.MapCoordinate
 import com.robining.games.map.MapEdgeInsets
 import com.robining.games.map.MapMarker
@@ -123,6 +125,31 @@ internal class AmapMapController(initialCamera: MapCamera) : AppMapController {
             ),
         )
         if (animate) aMap.animateCamera(update) else aMap.moveCamera(update)
+    }
+
+    override fun updateCamera(update: MapCameraUpdate, animate: Boolean) {
+        requestedCamera = requestedCamera.copy(
+            center = update.center ?: requestedCamera.center,
+            zoom = update.zoom ?: requestedCamera.zoom,
+            pitch = update.pitch ?: requestedCamera.pitch,
+            bearing = update.bearing ?: requestedCamera.bearing,
+        )
+        update.bearing?.let { bearingState = normalizeBearing(it) }
+        val aMap = map ?: return
+        val currentPos = aMap.cameraPosition ?: return
+        val target = update.center?.let {
+            val gcj = AmapCoordinateTransform.wgs84ToGcj02(it)
+            LatLng(gcj.latitude, gcj.longitude)
+        } ?: currentPos.target ?: return
+        val cameraUpdate = CameraUpdateFactory.newCameraPosition(
+            CameraPosition(
+                target,
+                (update.zoom ?: currentPos.zoom.toDouble()).toFloat(),
+                (update.pitch ?: currentPos.tilt.toDouble()).toFloat(),
+                (update.bearing ?: currentPos.bearing.toDouble()).toFloat(),
+            ),
+        )
+        if (animate) aMap.animateCamera(cameraUpdate) else aMap.moveCamera(cameraUpdate)
     }
 
     override fun fitBounds(points: List<MapCoordinate>, insets: MapEdgeInsets, animate: Boolean): Boolean {
@@ -657,18 +684,18 @@ private class AmapRenderState(private val controller: AmapMapController) {
             val key = icon.resId to scalePercent
             resIconCache[key]?.let { return it }
             val context = appContext ?: return BitmapDescriptorFactory.fromResource(icon.resId)
-            val descriptor = if (scalePercent == 100) {
-                BitmapDescriptorFactory.fromResource(icon.resId)
-            } else {
-                runCatching {
-                    val original = BitmapFactory.decodeResource(context.resources, icon.resId) ?: return@runCatching null
-                    val targetWidth = (original.width * scalePercent / 100f).roundToInt().coerceAtLeast(1)
-                    val targetHeight = (original.height * scalePercent / 100f).roundToInt().coerceAtLeast(1)
-                    val scaled = Bitmap.createScaledBitmap(original, targetWidth, targetHeight, true)
-                    if (scaled !== original) original.recycle()
-                    BitmapDescriptorFactory.fromBitmap(scaled)
-                }.getOrNull() ?: BitmapDescriptorFactory.fromResource(icon.resId)
-            }
+            val descriptor = runCatching {
+                val drawable = ContextCompat.getDrawable(context, icon.resId) ?: return@runCatching null
+                val baseW = drawable.intrinsicWidth.takeIf { it > 0 } ?: (48 * density).roundToInt()
+                val baseH = drawable.intrinsicHeight.takeIf { it > 0 } ?: (48 * density).roundToInt()
+                val targetWidth = (baseW * scalePercent / 100f).roundToInt().coerceAtLeast(1)
+                val targetHeight = (baseH * scalePercent / 100f).roundToInt().coerceAtLeast(1)
+                val bmp = Bitmap.createBitmap(targetWidth, targetHeight, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bmp)
+                drawable.setBounds(0, 0, targetWidth, targetHeight)
+                drawable.draw(canvas)
+                BitmapDescriptorFactory.fromBitmap(bmp)
+            }.getOrNull() ?: BitmapDescriptorFactory.fromResource(icon.resId)
             if (descriptor != null) resIconCache[key] = descriptor
             descriptor
         }
