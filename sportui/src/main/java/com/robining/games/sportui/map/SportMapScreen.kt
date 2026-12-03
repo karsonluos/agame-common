@@ -37,16 +37,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -91,10 +86,7 @@ import com.robining.games.sportui.tracks.SportRecordActionLabels
 import com.robining.games.sportui.tracks.SportTrackMarkers
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
-import kotlinx.coroutines.isActive
-import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.exp
 import kotlin.math.sin
 
 enum class SportMapFollowMode {
@@ -181,70 +173,21 @@ fun SportMapScreen(
     var showRecordSheet by remember { mutableStateOf(false) }
     var recordButtonBounds by remember { mutableStateOf<IntRect?>(null) }
     var layerButtonBounds by remember { mutableStateOf<IntRect?>(null) }
-    var internalIs3D by rememberSaveable { mutableStateOf(false) }
-    var internalFollowMode by rememberSaveable { mutableStateOf(SportMapFollowMode.FREE) }
-    val currentIs3D = is3D ?: internalIs3D
-    val currentFollowMode = followMode ?: internalFollowMode
-    val updateIs3D: (Boolean) -> Unit = { next ->
-        internalIs3D = next
-        onIs3DChange?.invoke(next)
-    }
-    val updateFollowMode: (SportMapFollowMode) -> Unit = { next ->
-        internalFollowMode = next
-        onFollowModeChange?.invoke(next)
-    }
-    var hasInitializedCamera by remember { mutableStateOf(!autoCenterInitialFix) }
-    val isFollowHeading = currentFollowMode == SportMapFollowMode.HEADING_UP
-
-    LaunchedEffect(state.currentCoordinate, currentFollowMode, currentIs3D, state.headingAvailable) {
-        val point = state.currentCoordinate ?: return@LaunchedEffect
-        if (currentFollowMode == SportMapFollowMode.FREE && hasInitializedCamera) return@LaunchedEffect
-        if (isFollowHeading && state.headingAvailable) return@LaunchedEffect
-        hasInitializedCamera = true
-        controller.updateCamera(
-            MapCameraUpdate(
-                center = point,
-                pitch = if (currentIs3D) 50.0 else 0.0,
-                bearing = controller.bearing,
-            ),
-        )
-    }
-
-    val latestCoord by rememberUpdatedState(state.currentCoordinate)
-    val latestHeading by rememberUpdatedState(state.headingDegrees.toDouble())
-    LaunchedEffect(currentFollowMode, state.headingAvailable, currentIs3D) {
-        if (!isFollowHeading || !state.headingAvailable) return@LaunchedEffect
-        var bearing = controller.bearing
-        var lastFrame = 0L
-        var lastPoint: MapCoordinate? = null
-        while (isActive) {
-            withFrameNanos { frame ->
-                val dt = if (lastFrame == 0L) 0.016 else {
-                    ((frame - lastFrame) / 1_000_000_000.0).coerceIn(0.001, 0.1)
-                }
-                lastFrame = frame
-                val point = latestCoord ?: return@withFrameNanos
-                val next = smoothHeadingBearing(bearing, latestHeading, dt)
-                if (next != bearing || point != lastPoint) {
-                    bearing = next
-                    lastPoint = point
-                    hasInitializedCamera = true
-                    controller.updateCamera(
-                        MapCameraUpdate(
-                            center = point,
-                            pitch = if (currentIs3D) 50.0 else 0.0,
-                            bearing = bearing,
-                        ),
-                    )
-                }
-            }
-        }
-    }
-
-    DisposableEffect(controller) {
-        controller.setOnUserCameraMoved { updateFollowMode(SportMapFollowMode.FREE) }
-        onDispose { controller.setOnUserCameraMoved(null) }
-    }
+    val followController = rememberSportMapFollowController(
+        mapController = controller,
+        currentCoordinate = state.currentCoordinate,
+        headingDegrees = state.headingDegrees.toDouble(),
+        headingAvailable = state.headingAvailable,
+        followMode = followMode,
+        onFollowModeChange = onFollowModeChange,
+        is3D = is3D,
+        onIs3DChange = onIs3DChange,
+        config = remember(autoCenterInitialFix) {
+            SportMapFollowConfig(autoCenterInitialFix = autoCenterInitialFix)
+        },
+    )
+    val currentIs3D = followController.is3D
+    val currentFollowMode = followController.followMode
 
     Box(
         modifier = modifier
@@ -499,14 +442,7 @@ fun SportMapScreen(
                 .padding(start = 16.dp, top = miniCompassTop)
                 .size(62.dp)
                 .mapGlassSurface(CircleShape, hazeState, isLight)
-                .clickable {
-                    updateFollowMode(SportMapFollowMode.CENTER)
-                    state.currentCoordinate?.let { pt ->
-                        controller.updateCamera(
-                            MapCameraUpdate(center = pt, pitch = if (currentIs3D) 50.0 else 0.0, bearing = 0.0),
-                        )
-                    }
-                },
+                .clickable { followController.centerNorth() },
             contentAlignment = Alignment.Center,
         ) {
             val tickNormalColor = if (isLight) Color(0xFF1C1C1E).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.7f)
@@ -542,33 +478,8 @@ fun SportMapScreen(
             onLayerClick = onLayerClick,
             layerPopup = null,
             onLayerButtonBounds = { layerButtonBounds = it },
-            onLocateClick = {
-                val next = when (currentFollowMode) {
-                    SportMapFollowMode.FREE -> SportMapFollowMode.CENTER
-                    SportMapFollowMode.CENTER -> SportMapFollowMode.HEADING_UP
-                    SportMapFollowMode.HEADING_UP -> SportMapFollowMode.FREE
-                }
-                updateFollowMode(next)
-                val targetBearing = if (next == SportMapFollowMode.HEADING_UP && state.headingAvailable) {
-                    state.headingDegrees.toDouble()
-                } else {
-                    0.0
-                }
-                controller.updateCamera(
-                    MapCameraUpdate(
-                        center = if (next != SportMapFollowMode.FREE) state.currentCoordinate else null,
-                        pitch = if (currentIs3D) 50.0 else 0.0,
-                        bearing = targetBearing,
-                    ),
-                )
-            },
-            onToggle3D = {
-                val next3D = !currentIs3D
-                updateIs3D(next3D)
-                controller.updateCamera(
-                    MapCameraUpdate(pitch = if (next3D) 50.0 else 0.0, bearing = controller.bearing),
-                )
-            },
+            onLocateClick = { followController.cycleFollowMode() },
+            onToggle3D = { followController.toggle3D() },
             extraButton = extraRightButton ?: if (onToggleTraffic != null) {
                 {
                     SportMapControlGlassButton(isLight, hazeState, onClick = onToggleTraffic) {
@@ -722,11 +633,4 @@ fun SportMapControlGlassButton(
     )
 }
 
-internal fun smoothHeadingBearing(current: Double, target: Double, dtSeconds: Double): Double {
-    val normCurrent = ((current % 360.0) + 360.0) % 360.0
-    val normTarget = ((target % 360.0) + 360.0) % 360.0
-    val delta = (((normTarget - normCurrent + 540.0) % 360.0) + 360.0) % 360.0 - 180.0
-    if (abs(delta) < 0.05) return normCurrent
-    val step = delta * (1.0 - exp(-dtSeconds / 0.25))
-    return ((normCurrent + step) % 360.0 + 360.0) % 360.0
-}
+

@@ -60,7 +60,7 @@ public data class RoutePlaybackCursor(
  */
 public object RouteGeometry {
     public const val MAX_SMOOTHED_POINTS: Int = 24_000
-    public const val DEFAULT_SIMPLIFY_TOLERANCE_METERS: Double = 1.2
+    public const val DEFAULT_SIMPLIFY_TOLERANCE_METERS: Double = 2.0
     public const val DEFAULT_SAMPLE_SPACING_METERS: Double = 2.5
     private const val MIN_SMOOTH_LENGTH_METERS = 6.0
     private const val MAX_PLAYBACK_PAUSE_SECONDS = 10.0
@@ -201,8 +201,9 @@ public object RouteGeometry {
         if (filtered.size < 2) return filtered.map { GeoPoint(it.latitude, it.longitude) }
         val simplified = simplify(filtered, simplifyToleranceMeters)
         val source = if (hasSmoothableLength(simplified)) {
-            val smooth = resampleMonotoneCubic(simplified, sampleSpacingMeters, maxPoints)
-            if (smooth.size < 2) simplified else smooth
+            val rounded = if (simplified.size >= 3) chaikinSmooth(simplified, iterations = 2) else simplified
+            val smooth = resampleMonotoneCubic(rounded, sampleSpacingMeters, maxPoints)
+            if (smooth.size < 2) rounded else smooth
         } else {
             simplified
         }
@@ -420,6 +421,57 @@ public object RouteGeometry {
             if (total >= MIN_SMOOTH_LENGTH_METERS) return true
         }
         return false
+    }
+
+    /**
+     * Endpoint-preserving Chaikin corner cutting in a local antimeridian-safe plane.
+     * Converges to a quadratic B-spline strictly inside the polyline's convex hull (zero overshoot),
+     * softening sharp GPS kinks and right-angle corners before cubic arc-length resampling.
+     */
+    private fun chaikinSmooth(
+        points: List<TrajectoryPoint>,
+        iterations: Int,
+    ): List<TrajectoryPoint> {
+        if (points.size < 3 || iterations <= 0) return points
+        var current = points
+        val originLon = points[points.size / 2].longitude
+        repeat(iterations) {
+            if (current.size < 3) return current
+            val next = ArrayList<TrajectoryPoint>(current.size * 2)
+            next += current.first()
+            for (i in 0 until current.lastIndex) {
+                val a = current[i]
+                val b = current[i + 1]
+                val aLon = ((a.longitude - originLon + 540.0) % 360.0) - 180.0
+                val bLon = ((b.longitude - originLon + 540.0) % 360.0) - 180.0
+                val dLon = ((bLon - aLon + 540.0) % 360.0) - 180.0
+                if (i > 0) {
+                    next += TrajectoryPoint(
+                        latitude = (a.latitude * 0.75 + b.latitude * 0.25).coerceIn(-90.0, 90.0),
+                        longitude = ((originLon + aLon + dLon * 0.25 + 540.0) % 360.0) - 180.0,
+                        altitudeMeters = lerpNullable(a.altitudeMeters, b.altitudeMeters, 0.25),
+                        speedMetersPerSecond = lerpNullable(a.speedMetersPerSecond, b.speedMetersPerSecond, 0.25),
+                        timestampMillis = a.timestampMillis + ((b.timestampMillis - a.timestampMillis) * 0.25).toLong(),
+                        accuracyMeters = lerpNullableFloat(a.accuracyMeters, b.accuracyMeters, 0.25),
+                        startsSegment = false,
+                    )
+                }
+                if (i < current.lastIndex - 1) {
+                    next += TrajectoryPoint(
+                        latitude = (a.latitude * 0.25 + b.latitude * 0.75).coerceIn(-90.0, 90.0),
+                        longitude = ((originLon + aLon + dLon * 0.75 + 540.0) % 360.0) - 180.0,
+                        altitudeMeters = lerpNullable(a.altitudeMeters, b.altitudeMeters, 0.75),
+                        speedMetersPerSecond = lerpNullable(a.speedMetersPerSecond, b.speedMetersPerSecond, 0.75),
+                        timestampMillis = a.timestampMillis + ((b.timestampMillis - a.timestampMillis) * 0.75).toLong(),
+                        accuracyMeters = lerpNullableFloat(a.accuracyMeters, b.accuracyMeters, 0.75),
+                        startsSegment = false,
+                    )
+                }
+            }
+            next += current.last().copy(startsSegment = false)
+            current = next
+        }
+        return current
     }
 
     private fun resampleMonotoneCubic(

@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -118,7 +119,7 @@ data class SportMapSettingsConfig(
     val showSunTimeStandard: Boolean = true,
     val showMapStyle: Boolean = true,
     val showMapSource: Boolean = true,
-    val showOsmStyle: Boolean = true,
+    val showOsmStyle: Boolean = false,
     val showTraffic: Boolean = true,
     val showTotalDistance: Boolean = true,
     val showDefaultTrackType: Boolean = true,
@@ -341,14 +342,11 @@ private fun buildDefaultMapSettingSections(
                 SportSettingEntry.SingleChoice(
                     id = "osm_style",
                     title = stringResource(R.string.sportui_settings_osm_style),
-                    selectedKey = state.osmStyle,
+                    selectedKey = "standard",
                     choices = listOf(
                         SportSettingChoice("standard", stringResource(R.string.sportui_osm_style_standard)),
-                        SportSettingChoice("light", stringResource(R.string.sportui_osm_style_light)),
-                        SportSettingChoice("dark", stringResource(R.string.sportui_osm_style_dark)),
-                        SportSettingChoice("voyager", stringResource(R.string.sportui_osm_style_voyager)),
                     ),
-                    onSelect = { onStateChange(state.copy(osmStyle = it)) },
+                    onSelect = { onStateChange(state.copy(osmStyle = "standard")) },
                 ),
             )
         }
@@ -506,11 +504,16 @@ fun SportMapSettingsScreen(
                         Column(
                             Modifier
                                 .fillMaxWidth()
-                                .background(palette.surface, RoundedCornerShape(28.dp))
-                                .padding(horizontal = 20.dp),
+                                .clip(RoundedCornerShape(28.dp))
+                                .background(palette.surface),
                         ) {
                             section.entries.forEachIndexed { idx, entry ->
-                                if (idx > 0) HorizontalDivider(color = palette.divider)
+                                if (idx > 0) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = 20.dp),
+                                        color = palette.divider,
+                                    )
+                                }
                                 when (entry) {
                                     is SportSettingEntry.SingleChoice -> {
                                         val selectedLabel = entry.choices
@@ -534,7 +537,8 @@ fun SportMapSettingsScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .height(58.dp),
+                                                .height(58.dp)
+                                                .padding(horizontal = 20.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
@@ -568,11 +572,16 @@ fun SportMapSettingsScreen(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .background(palette.surface, RoundedCornerShape(28.dp))
-                            .padding(horizontal = 20.dp),
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(palette.surface),
                     ) {
                         activeSubPage.choices.forEachIndexed { idx, choice ->
-                            if (idx > 0) HorizontalDivider(color = palette.divider)
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 20.dp),
+                                    color = palette.divider,
+                                )
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -583,7 +592,8 @@ fun SportMapSettingsScreen(
                                         } else {
                                             activeSubPage.onSelect(choice.key)
                                         }
-                                    },
+                                    }
+                                    .padding(horizontal = 20.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
@@ -630,7 +640,8 @@ private fun SettingNavRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(58.dp)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = palette.onSurface, fontSize = 17.sp, modifier = Modifier.weight(1f))

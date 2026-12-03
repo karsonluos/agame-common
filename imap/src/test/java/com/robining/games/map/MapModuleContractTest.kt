@@ -139,16 +139,16 @@ class MapModuleContractTest {
             MapRoutePoint(MapCoordinate(31.23, 121.47)),
             MapRoutePoint(MapCoordinate(31.24, 121.48)),
         )
-        val plain = MapRoute.singleSegment(id = "plain", points = points, color = Color.Red)
-        assertEquals(MapRouteArrowStyle.NONE, plain.effectiveArrowStyle)
+        val defaultRoute = MapRoute.singleSegment(id = "default", points = points, color = Color.Red)
+        assertEquals(MapRouteArrowStyle.SAMPLED, defaultRoute.effectiveArrowStyle)
 
-        val sampled = MapRoute.singleSegment(
-            id = "sampled",
+        val plain = MapRoute.singleSegment(
+            id = "plain",
             points = points,
             color = Color.Red,
-            showDirectionArrows = true,
+            showDirectionArrows = false,
         )
-        assertEquals(MapRouteArrowStyle.SAMPLED, sampled.effectiveArrowStyle)
+        assertEquals(MapRouteArrowStyle.NONE, plain.effectiveArrowStyle)
 
         val continuous = MapRoute.singleSegment(
             id = "guide",

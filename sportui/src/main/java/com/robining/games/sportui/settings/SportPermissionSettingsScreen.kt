@@ -269,8 +269,7 @@ fun SportPermissionSettingsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(cardColor)
-                        .padding(vertical = 4.dp),
+                        .background(cardColor),
                 ) {
                     group.items.forEachIndexed { index, item ->
                         if (index > 0) {

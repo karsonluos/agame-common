@@ -27,6 +27,7 @@ import com.mapbox.maps.extension.style.layers.generated.fillLayer
 import com.mapbox.maps.extension.style.layers.generated.lineLayer
 import com.mapbox.maps.extension.style.layers.generated.symbolLayer
 import com.mapbox.maps.extension.style.layers.getLayerAs
+import com.mapbox.maps.extension.style.layers.properties.generated.IconPitchAlignment
 import com.mapbox.maps.extension.style.layers.properties.generated.IconRotationAlignment
 import com.mapbox.maps.extension.style.layers.properties.generated.LineCap
 import com.mapbox.maps.extension.style.layers.properties.generated.LineJoin
@@ -125,6 +126,17 @@ internal class MapboxStyleOverlayPainter {
                 if (ok) {
                     keep += mainIds
                     stylesForRoute += SegmentStyle(mainIds.layer, baseExpression, fraction)
+                    val arrowStyle = route.effectiveArrowStyle
+                    if (arrowStyle != MapRouteArrowStyle.NONE) {
+                        ensureLineArrowImage(style)
+                        // 直接复用轨迹主线的 GeoJsonSource，保证线与箭头共享 100% 同一份瓦片几何，彻底消除缩放偏位
+                        val arrowIds = LayerIds("${AGAME_ROUTE_PREFIX}${route.id}-seg-$index-arrows-layer", mainIds.source)
+                        val spacing = if (arrowStyle == MapRouteArrowStyle.CONTINUOUS) 40.0 else 72.0
+                        val iconScale = if (arrowStyle == MapRouteArrowStyle.CONTINUOUS) 0.55 else 0.48
+                        if (upsertSharedSourceArrowLayer(style, arrowIds, spacing = spacing, iconScale = iconScale)) {
+                            keep += arrowIds
+                        }
+                    }
                 }
             }
 
@@ -145,30 +157,15 @@ internal class MapboxStyleOverlayPainter {
                 }
             }
 
-            if (route.effectiveArrowStyle == MapRouteArrowStyle.CONTINUOUS) {
-                val allLines = prepared.segments
-                    .filter { it.coordinates.size >= 2 }
-                    .map { seg -> seg.coordinates.map { it.toMapboxPoint(datum) } }
-                if (allLines.isNotEmpty()) {
-                    ensureLineArrowImage(style)
-                    val arrowIds = layerIds("${AGAME_ROUTE_PREFIX}${route.id}-line-arrows")
-                    val geometry = if (allLines.size == 1) {
-                        LineString.fromLngLats(allLines.first())
-                    } else {
-                        MultiLineString.fromLngLats(allLines)
-                    }
-                    if (upsertLineArrowLayer(style, arrowIds, geometry)) {
-                        keep += arrowIds
-                    }
-                }
-            }
-
             segmentStyles[route.id] = stylesForRoute
         }
 
+        val keepSources = keep.map { it.source }.toSet()
         (activeRouteLayers - keep).forEach { stale ->
             runCatching { style.removeStyleLayer(stale.layer) }
-            runCatching { style.removeStyleSource(stale.source) }
+            if (stale.source !in keepSources) {
+                runCatching { style.removeStyleSource(stale.source) }
+            }
         }
         activeRouteLayers.clear()
         activeRouteLayers += keep
@@ -193,65 +190,15 @@ internal class MapboxStyleOverlayPainter {
 
     fun syncDirectionArrows(
         style: Style,
-        preparedRoutes: List<PreparedMapRoute>,
-        zoom: Double?,
-        centerLatitude: Double?,
-        datum: MapCoordinateSystem,
+        @Suppress("UNUSED_PARAMETER") preparedRoutes: List<PreparedMapRoute>,
+        @Suppress("UNUSED_PARAMETER") zoom: Double?,
+        @Suppress("UNUSED_PARAMETER") centerLatitude: Double?,
+        @Suppress("UNUSED_PARAMETER") datum: MapCoordinateSystem,
     ) {
-        val features = preparedRoutes.flatMap { prepared ->
-            if (prepared.route.effectiveArrowStyle != MapRouteArrowStyle.SAMPLED) emptyList()
-            else {
-                val arrows = if (zoom != null && centerLatitude != null) {
-                    prepared.arrowsForZoom(zoom, centerLatitude)
-                } else {
-                    prepared.directionArrows
-                }
-                arrows.map { arrow ->
-                    Feature.fromGeometry(arrow.coordinate.toMapboxPoint(datum)).apply {
-                        addNumberProperty("bearing", arrow.bearingDegrees)
-                    }
-                }
-            }
-        }
-        if (features.isEmpty()) {
-            if (style.styleLayerExists(AGAME_ARROW_LAYER)) runCatching { style.removeStyleLayer(AGAME_ARROW_LAYER) }
-            if (style.styleSourceExists(AGAME_ARROW_SOURCE)) runCatching { style.removeStyleSource(AGAME_ARROW_SOURCE) }
-            return
-        }
-        if (!style.hasStyleImage(AGAME_ARROW_IMAGE)) {
-            val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            canvas.scale(16f / 12f, 16f / 12f)
-            val arrow = Path().apply {
-                moveTo(6f, 1.2f)
-                lineTo(10.6f, 10.8f)
-                lineTo(6f, 8.2f)
-                lineTo(1.4f, 10.8f)
-                close()
-            }
-            canvas.drawPath(arrow, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
-            runCatching { style.addImage(AGAME_ARROW_IMAGE, bitmap) }
-        }
-        val collection = FeatureCollection.fromFeatures(features)
-        val existingSource = runCatching { style.getSourceAs<GeoJsonSource>(AGAME_ARROW_SOURCE) }.getOrNull()
-        if (existingSource != null) {
-            existingSource.featureCollection(collection)
-        } else {
-            runCatching {
-                style.addSource(geoJsonSource(AGAME_ARROW_SOURCE) { featureCollection(collection) })
-                style.addLayer(
-                    symbolLayer(AGAME_ARROW_LAYER, AGAME_ARROW_SOURCE) {
-                        symbolPlacement(SymbolPlacement.POINT)
-                        iconImage(AGAME_ARROW_IMAGE)
-                        iconRotate(Expression.get("bearing"))
-                        iconRotationAlignment(IconRotationAlignment.MAP)
-                        iconAllowOverlap(true)
-                        iconIgnorePlacement(true)
-                    }.preserveAppColors(),
-                )
-            }
-        }
-        style.sendRouteLayersBehindAnnotations()
+        // SAMPLED 与 CONTINUOUS 均已统一改用基于折线本身的 SymbolPlacement.LINE 渲染，
+        // 避免独立 Point 图层在低缩放瓦片简化或 3D 俯仰下偏离轨迹线；此处仅清理历史 Point 图层。
+        if (style.styleLayerExists(AGAME_ARROW_LAYER)) runCatching { style.removeStyleLayer(AGAME_ARROW_LAYER) }
+        if (style.styleSourceExists(AGAME_ARROW_SOURCE)) runCatching { style.removeStyleSource(AGAME_ARROW_SOURCE) }
     }
 
     private data class PolygonBatchKey(
@@ -376,48 +323,50 @@ internal class MapboxStyleOverlayPainter {
 
     private fun ensureLineArrowImage(style: Style) {
         if (style.hasStyleImage(AGAME_LINE_ARROW_IMAGE)) return
-        val bitmap = Bitmap.createBitmap(24, 18, Bitmap.Config.ARGB_8888)
+        // 48x48 居中绘制紧凑粗实白色 Chevron（>），高分屏下 iconSize(0.48) 既清晰醒目又严格收在 5dp 线宽内不切弦溢出
+        val bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
         val path = Path().apply {
-            moveTo(23f, 9f)
-            lineTo(3f, 1f)
-            lineTo(6f, 9f)
-            lineTo(3f, 17f)
-            close()
+            moveTo(18f, 12f)
+            lineTo(32f, 24f)
+            lineTo(18f, 36f)
         }
         Canvas(bitmap).drawPath(
             path,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                this.style = Paint.Style.FILL
+                this.style = Paint.Style.STROKE
+                strokeWidth = 6.5f
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
             },
         )
         runCatching { style.addImage(AGAME_LINE_ARROW_IMAGE, bitmap) }
     }
 
-    private fun upsertLineArrowLayer(
+    private fun upsertSharedSourceArrowLayer(
         style: Style,
         ids: LayerIds,
-        geometry: Geometry,
+        spacing: Double,
+        iconScale: Double,
     ): Boolean = runCatching {
-        val source = style.getSourceAs<GeoJsonSource>(ids.source)
         val layer = style.getLayerAs<SymbolLayer>(ids.layer)
-        if (source == null) {
-            style.addSource(geoJsonSource(ids.source) { geometry(geometry) })
-        } else {
-            source.geometry(geometry)
-        }
         if (layer == null) {
             style.addLayer(
                 symbolLayer(ids.layer, ids.source) {
                     symbolPlacement(SymbolPlacement.LINE)
-                    symbolSpacing(48.0)
+                    symbolSpacing(spacing)
+                    symbolAvoidEdges(true)
                     iconImage(AGAME_LINE_ARROW_IMAGE)
-                    iconSize(1.0)
+                    iconSize(iconScale)
                     iconRotationAlignment(IconRotationAlignment.MAP)
-                    iconAllowOverlap(true)
+                    iconPitchAlignment(IconPitchAlignment.MAP)
+                    iconAllowOverlap(false)
                     iconIgnorePlacement(true)
                 }.preserveAppColors(),
             )
+        } else {
+            layer.symbolSpacing(spacing)
+            layer.iconSize(iconScale)
         }
     }.isSuccess
 
@@ -509,13 +458,23 @@ internal fun Style.sendScrimBelowOverlays() {
 internal fun Style.sendRouteLayersBehindAnnotations() {
     sendScrimBelowOverlays()
     val ids = styleLayers.map { it.id }
-    val firstMarker = ids.firstOrNull { !it.contains("draglayer") && it.contains("pointAnnotation-layer") } ?: return
-    ids.filter {
-        (it.startsWith(AGAME_POLY_PREFIX) && !it.startsWith("${AGAME_POLY_BELOW_PREFIX}slot-")) ||
-            it.startsWith(AGAME_ROUTE_PREFIX) ||
-            it == AGAME_ARROW_LAYER
-    }.forEach { id ->
-        runCatching { moveStyleLayer(id, LayerPosition(null, firstMarker, null)) }
+    val firstMarker = ids.firstOrNull { !it.contains("draglayer") && it.contains("pointAnnotation-layer") }
+    val polyLayers = ids.filter { it.startsWith(AGAME_POLY_PREFIX) && !it.startsWith("${AGAME_POLY_BELOW_PREFIX}slot-") }
+    val routeOutlineLayers = ids.filter { it.startsWith(AGAME_ROUTE_PREFIX) && it.contains("-outline-") }
+    val routeLineLayers = ids.filter {
+        it.startsWith(AGAME_ROUTE_PREFIX) && !it.contains("-outline-") && !it.contains("-arrows-")
+    }
+    val arrowLayers = ids.filter {
+        it == AGAME_ARROW_LAYER || (it.startsWith(AGAME_ROUTE_PREFIX) && it.contains("-arrows-"))
+    }
+    // 严格保证层级顺序：多边形 < 路线描边 < 路线主线 < 方向箭头 (< 标点 Marker)
+    val ordered = polyLayers + routeOutlineLayers + routeLineLayers + arrowLayers
+    ordered.forEach { id ->
+        if (firstMarker != null) {
+            runCatching { moveStyleLayer(id, LayerPosition(null, firstMarker, null)) }
+        } else {
+            runCatching { moveStyleLayer(id, LayerPosition(null, null, null)) }
+        }
     }
 }
 
