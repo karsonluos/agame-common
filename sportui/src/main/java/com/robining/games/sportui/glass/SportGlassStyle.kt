@@ -17,18 +17,25 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -373,6 +380,8 @@ fun GlassCircleButton(
     )
 }
 
+val LocalSportPopupAnchorBounds = staticCompositionLocalOf<androidx.compose.ui.unit.IntRect?> { null }
+
 /**
  * In-window liquid-glass overlay powered by Haze (`hazeSource` + `hazeEffect`),
  * delivering real GPU Gaussian backdrop blur on every Android device when the
@@ -385,35 +394,52 @@ fun SportGlassWindow(
     onDismissRequest: () -> Unit,
     menu: Boolean = false,
     topOffset: Dp = 56.dp,
+    menuWidth: Dp = Dp.Unspecified,
+    menuAlignment: Alignment = Alignment.TopEnd,
+    anchorBounds: androidx.compose.ui.unit.IntRect? = null,
+    alignEnd: Boolean = true,
+    placeLeftOfAnchor: Boolean = false,
+    surfaceColor: Color? = null,
     hazeState: HazeState? = LocalSportHazeState.current,
     content: @Composable () -> Unit,
 ) {
     BackHandler(onBack = onDismissRequest)
     val palette = LocalSportPalette.current
-    val isLight = palette.isLight
-    val surfaceColor = if (isLight) Color.White else Color(0xFF232730)
+    val resolvedSurface = surfaceColor ?: if (palette.isLight) Color(0xFFFFFCF5) else Color(0xFF23252A)
+    val isLight = resolvedSurface.luminance() > 0.5f
     val fillAlpha = if (hazeState != null) {
-        if (isLight) 0.58f else 0.48f
+        if (isLight) 0.38f else 0.32f
     } else {
         if (isLight) 0.94f else 0.92f
     }
     val shape = when {
         bottom -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        menu -> RoundedCornerShape(20.dp)
+        menu -> RoundedCornerShape(22.dp)
         else -> RoundedCornerShape(28.dp)
     }
     val scrimColor = when {
-        menu -> Color.Black.copy(alpha = if (isLight) 0.12f else 0.20f)
-        isLight -> Color.Black.copy(alpha = 0.24f)
-        else -> Color.Black.copy(alpha = 0.42f)
+        menu -> Color.Black.copy(alpha = if (isLight) 0.06f else 0.14f)
+        isLight -> Color.Black.copy(alpha = 0.20f)
+        else -> Color.Black.copy(alpha = 0.36f)
     }
     val dismissInteraction = remember { MutableInteractionSource() }
     val panelInteraction = remember { MutableInteractionSource() }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val marginPx = with(density) { 16.dp.roundToPx() }
+    val gapPx = with(density) { 8.dp.roundToPx() }
+    var overlaySize by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    var overlayRootOffset by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntOffset.Zero) }
+    var panelSize by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .zIndex(100f)
+            .onGloballyPositioned { coords ->
+                overlaySize = coords.size
+                val pos = coords.positionInWindow()
+                overlayRootOffset = androidx.compose.ui.unit.IntOffset(pos.x.toInt(), pos.y.toInt())
+            }
             .background(scrimColor)
             .clickable(
                 interactionSource = dismissInteraction,
@@ -421,15 +447,58 @@ fun SportGlassWindow(
                 onClick = onDismissRequest,
             ),
     ) {
+        val menuSizeModifier = if (menuWidth != Dp.Unspecified) {
+            Modifier.width(menuWidth)
+        } else {
+            Modifier
+                .width(androidx.compose.foundation.layout.IntrinsicSize.Max)
+                .widthIn(min = 136.dp, max = 220.dp)
+        }
         val panelModifier = when {
             bottom -> Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+            menu && anchorBounds != null -> {
+                Modifier
+                    .align(Alignment.TopStart)
+                    .offset {
+                        val relLeft = anchorBounds.left - overlayRootOffset.x
+                        val relTop = anchorBounds.top - overlayRootOffset.y
+                        val relRight = anchorBounds.right - overlayRootOffset.x
+                        val relBottom = anchorBounds.bottom - overlayRootOffset.y
+                        val containerW = overlaySize.width.coerceAtLeast(panelSize.width + marginPx * 2)
+                        val containerH = overlaySize.height.coerceAtLeast(panelSize.height + marginPx * 2)
+                        val maxX = (containerW - panelSize.width - marginPx).coerceAtLeast(marginPx)
+                        val maxY = (containerH - panelSize.height - marginPx).coerceAtLeast(marginPx)
+                        if (placeLeftOfAnchor) {
+                            val leftX = relLeft - panelSize.width - gapPx
+                            val x = leftX.coerceIn(marginPx, maxX)
+                            val y = relTop.coerceIn(marginPx, maxY)
+                            androidx.compose.ui.unit.IntOffset(x, y)
+                        } else {
+                            val preferredX = if (alignEnd) {
+                                relRight - panelSize.width
+                            } else {
+                                relLeft
+                            }
+                            val x = preferredX.coerceIn(marginPx, maxX)
+                            val belowY = relBottom + gapPx
+                            val aboveY = relTop - panelSize.height - gapPx
+                            val y = if (belowY + panelSize.height + marginPx <= containerH) {
+                                belowY
+                            } else {
+                                aboveY.coerceAtLeast(marginPx)
+                            }
+                            androidx.compose.ui.unit.IntOffset(x, y)
+                        }
+                    }
+                    .then(menuSizeModifier)
+            }
             menu -> Modifier
-                .align(Alignment.TopEnd)
+                .align(menuAlignment)
                 .statusBarsPadding()
-                .padding(top = topOffset, end = 16.dp)
-                .width(244.dp)
+                .padding(top = topOffset, start = 16.dp, end = 16.dp)
+                .then(menuSizeModifier)
             else -> Modifier
                 .align(Alignment.Center)
                 .fillMaxWidth()
@@ -437,12 +506,13 @@ fun SportGlassWindow(
         }
         Box(
             modifier = panelModifier
+                .onSizeChanged { panelSize = it }
                 .glassSurface(
                     shape = shape,
                     hazeState = hazeState,
-                    hazeRadius = 28.dp,
+                    hazeRadius = 24.dp,
                     fillAlpha = fillAlpha,
-                    surfaceColor = surfaceColor,
+                    surfaceColor = resolvedSurface,
                     panel = true,
                 )
                 .clickable(
@@ -470,6 +540,11 @@ fun GlassDropdownMenu(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     topOffset: Dp = 56.dp,
+    width: Dp = Dp.Unspecified,
+    menuAlignment: Alignment = Alignment.TopEnd,
+    anchorBounds: androidx.compose.ui.unit.IntRect? = null,
+    alignEnd: Boolean = true,
+    placeLeftOfAnchor: Boolean = false,
     surfaceColor: Color? = null,
     hazeState: HazeState? = LocalSportHazeState.current,
     inWindowOverlay: Boolean = false,
@@ -477,14 +552,20 @@ fun GlassDropdownMenu(
 ) {
     if (!expanded) return
     val palette = LocalSportPalette.current
-    val resolvedSurface = surfaceColor ?: if (palette.isLight) Color.White else Color(0xFF232730)
+    val resolvedSurface = surfaceColor ?: if (palette.isLight) Color(0xFFFFFCF5) else Color(0xFF23252A)
     val isLight = resolvedSurface.luminance() > 0.5f
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(22.dp)
     if (inWindowOverlay) {
         SportGlassWindow(
             bottom = false,
             menu = true,
             topOffset = topOffset,
+            menuWidth = width,
+            menuAlignment = menuAlignment,
+            anchorBounds = anchorBounds,
+            alignEnd = alignEnd,
+            placeLeftOfAnchor = placeLeftOfAnchor,
+            surfaceColor = resolvedSurface,
             hazeState = hazeState,
             onDismissRequest = onDismissRequest,
         ) {

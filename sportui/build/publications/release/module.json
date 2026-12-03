@@ -79,11 +79,11 @@
         {
           "name": "sportui-v2.1.0.aar",
           "url": "sportui-v2.1.0.aar",
-          "size": 3471736,
-          "sha512": "010887251a4b174245f0cbac853276bd9e7bf8594b4ba3a72f2b7fe73c040a73969deac5391d175fea025d43e55e18d344e8b01de813e7029c0b4393971cc96b",
-          "sha256": "7d01018e42aa529be5c14c1f0ce871ef443b6fae85a0055f08be84f71d547ddb",
-          "sha1": "25c0e603d7f14bc52975831d99e4f6cbfa72e992",
-          "md5": "5e96f0f6a8d2d46089367fac195e8b75"
+          "size": 3486584,
+          "sha512": "fba04cb143f6dbbbdf72a62c0854f2a1871afa10d98ef37602147039430088e36f3fb0369471e49d90e1862eae5623c76cc76efd7c76252642696f5f81bed11a",
+          "sha256": "f35bd8ff27019fdc2c4736fd5a429f53f6d91d767534f5d33c04131ffde6a4fc",
+          "sha1": "e950ecddf7097d04996e49312d9bae3c1892c2f9",
+          "md5": "2a195c88ecc0f435d3ca1db7d24a071a"
         }
       ]
     },
@@ -194,11 +194,11 @@
         {
           "name": "sportui-v2.1.0.aar",
           "url": "sportui-v2.1.0.aar",
-          "size": 3471736,
-          "sha512": "010887251a4b174245f0cbac853276bd9e7bf8594b4ba3a72f2b7fe73c040a73969deac5391d175fea025d43e55e18d344e8b01de813e7029c0b4393971cc96b",
-          "sha256": "7d01018e42aa529be5c14c1f0ce871ef443b6fae85a0055f08be84f71d547ddb",
-          "sha1": "25c0e603d7f14bc52975831d99e4f6cbfa72e992",
-          "md5": "5e96f0f6a8d2d46089367fac195e8b75"
+          "size": 3486584,
+          "sha512": "fba04cb143f6dbbbdf72a62c0854f2a1871afa10d98ef37602147039430088e36f3fb0369471e49d90e1862eae5623c76cc76efd7c76252642696f5f81bed11a",
+          "sha256": "f35bd8ff27019fdc2c4736fd5a429f53f6d91d767534f5d33c04131ffde6a4fc",
+          "sha1": "e950ecddf7097d04996e49312d9bae3c1892c2f9",
+          "md5": "2a195c88ecc0f435d3ca1db7d24a071a"
         }
       ]
     }

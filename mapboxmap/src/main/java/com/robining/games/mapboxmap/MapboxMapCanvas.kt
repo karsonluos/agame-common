@@ -258,7 +258,13 @@ private data class ResolvedMapboxStyle(
 
 private fun resolveMapboxStyle(style: MapStyleSpec): ResolvedMapboxStyle = when (style) {
     is MapStyleSpec.Standard -> when (style.appearance) {
-        MapAppearance.SATELLITE, MapAppearance.HYBRID -> ResolvedMapboxStyle(
+        MapAppearance.SATELLITE -> ResolvedMapboxStyle(
+            styleUri = Style.SATELLITE,
+            datum = MapCoordinateSystem.WGS84,
+            darkScrimAlpha = 0f,
+            importProperties = emptyMap(),
+        )
+        MapAppearance.HYBRID -> ResolvedMapboxStyle(
             styleUri = Style.STANDARD_SATELLITE,
             datum = MapCoordinateSystem.WGS84,
             darkScrimAlpha = 0f,
@@ -316,6 +322,7 @@ internal fun MapboxMapCanvas(
 
     var mapView by remember(controller) { mutableStateOf<MapView?>(null) }
     var loadedStyleUri by remember(controller) { mutableStateOf<String?>(null) }
+    var pendingStyleUri by remember(controller) { mutableStateOf<String?>(null) }
     var activeStyle by remember(controller) { mutableStateOf<Style?>(null) }
     var styleVersion by remember(controller) { mutableIntStateOf(0) }
     var zoomBucket by remember(controller) { mutableIntStateOf(33) }
@@ -453,14 +460,16 @@ internal fun MapboxMapCanvas(
     // Handle style URI changes, import properties & dark scrim
     LaunchedEffect(mapView, resolvedStyle.styleUri, resolvedStyle.importProperties, resolvedStyle.darkScrimAlpha) {
         val view = mapView ?: return@LaunchedEffect
-        if (loadedStyleUri == resolvedStyle.styleUri) {
+        if (loadedStyleUri == resolvedStyle.styleUri && pendingStyleUri == null) {
             view.mapboxMap.getStyle { styleObj ->
                 if (mapView !== view || loadedStyleUri != resolvedStyle.styleUri) return@getStyle
-                applyMapboxTheme(styleObj, resolvedStyle)
+                applyMapboxTheme(styleObj, latestResolvedStyle)
                 activeStyle = styleObj
+                if (pointManager == null) styleVersion += 1
             }
-        } else {
-            loadedStyleUri = resolvedStyle.styleUri
+        } else if (pendingStyleUri != resolvedStyle.styleUri) {
+            val targetUri = resolvedStyle.styleUri
+            pendingStyleUri = targetUri
             overlayPainter.clearTrackedState()
             pointManager?.let { mgr -> runCatching { view.annotations.removeAnnotationManager(mgr) } }
             annotationsById.clear()
@@ -468,9 +477,11 @@ internal fun MapboxMapCanvas(
             appliedMarkerDatums.clear()
             iconKeyById.clear()
             pointManager = null
-            view.mapboxMap.loadStyle(resolvedStyle.styleUri) { styleObj ->
-                if (loadedStyleUri != resolvedStyle.styleUri || mapView !== view) return@loadStyle
-                applyMapboxTheme(styleObj, resolvedStyle)
+            view.mapboxMap.loadStyle(targetUri) { styleObj ->
+                if (pendingStyleUri != targetUri || mapView !== view) return@loadStyle
+                loadedStyleUri = targetUri
+                pendingStyleUri = null
+                applyMapboxTheme(styleObj, latestResolvedStyle)
                 activeStyle = styleObj
                 styleVersion += 1
             }
@@ -478,9 +489,9 @@ internal fun MapboxMapCanvas(
     }
 
     // Create PointAnnotationManager once per loaded style (not on lightPreset / scrim tweaks)
-    LaunchedEffect(mapView, styleVersion) {
+    LaunchedEffect(mapView, styleVersion, activeStyle) {
         val view = mapView ?: return@LaunchedEffect
-        if (activeStyle == null) return@LaunchedEffect
+        if (activeStyle == null || pendingStyleUri != null) return@LaunchedEffect
         pointManager?.let { mgr -> runCatching { view.annotations.removeAnnotationManager(mgr) } }
         annotationsById.clear()
         appliedMarkers.clear()
@@ -734,16 +745,18 @@ private fun applyMapboxTrafficLayer(style: Style, enabled: Boolean) {
     if (!enabled) return
     runCatching {
         style.addSource(vectorSource(AGAME_TRAFFIC_SOURCE) { url("mapbox://mapbox.mapbox-traffic-v1") })
-        val labelLayer = listOf("road-label", "road-label-simple", "settlement-label")
+        val hasMiddleSlot = runCatching { style.styleSlots.contains("middle") }.getOrDefault(false)
+        val labelLayer = if (hasMiddleSlot) null else listOf("road-label", "road-label-simple", "settlement-label")
             .firstOrNull(style::styleLayerExists)
         TRAFFIC_LEVEL_COLORS.forEach { (level, colorArgb) ->
             val layer = lineLayer("$AGAME_TRAFFIC_SOURCE-$level", AGAME_TRAFFIC_SOURCE) {
                 sourceLayer("traffic")
-                minZoom(10.0)
+                if (hasMiddleSlot) slot("middle")
+                minZoom(7.0)
                 lineColor(colorArgb)
-                lineWidth(3.0)
+                lineWidth(3.5)
                 lineOffset(1.5)
-                lineOpacity(0.9)
+                lineOpacity(0.92)
                 filter(eq { get { literal("congestion") }; literal(level) })
             }.preserveAppColors()
             if (labelLayer != null) style.addLayerBelow(layer, labelLayer) else style.addLayer(layer)

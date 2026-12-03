@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -76,6 +80,7 @@ import com.robining.games.map.MapRoute
 import com.robining.games.map.MapStyleSpec
 import com.robining.games.map.rememberAppMapController
 import com.robining.games.sportui.R
+import com.robining.games.sportui.glass.LocalSportPopupAnchorBounds
 import com.robining.games.sportui.glass.mapGlassSurface
 import com.robining.games.sportui.glass.mapHeaderActionGlass
 import com.robining.games.sportui.glass.mapStatusBarGlass
@@ -154,7 +159,14 @@ fun SportMapScreen(
     onOpenTracks: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
     onLayerClick: (() -> Unit)? = null,
+    layerPopup: (@Composable BoxScope.() -> Unit)? = null,
     onToggleTraffic: (() -> Unit)? = null,
+    extraRightButton: (@Composable () -> Unit)? = null,
+    showTelemetryHeader: Boolean = true,
+    showMiniCompass: Boolean = true,
+    showBottomStatus: Boolean = true,
+    autoCenterInitialFix: Boolean = true,
+    rightControlsAlignment: Alignment = Alignment.CenterEnd,
     onMapClick: ((MapCoordinate) -> Boolean)? = null,
     onMapLongClick: ((MapCoordinate) -> Unit)? = null,
     onMarkerClick: ((String) -> Unit)? = null,
@@ -167,6 +179,8 @@ fun SportMapScreen(
     val labelColor = if (isLight) Color(0xFF626267) else Color(0xFFC2CDDB)
 
     var showRecordSheet by remember { mutableStateOf(false) }
+    var recordButtonBounds by remember { mutableStateOf<IntRect?>(null) }
+    var layerButtonBounds by remember { mutableStateOf<IntRect?>(null) }
     var internalIs3D by rememberSaveable { mutableStateOf(false) }
     var internalFollowMode by rememberSaveable { mutableStateOf(SportMapFollowMode.FREE) }
     val currentIs3D = is3D ?: internalIs3D
@@ -179,7 +193,7 @@ fun SportMapScreen(
         internalFollowMode = next
         onFollowModeChange?.invoke(next)
     }
-    var hasInitializedCamera by remember { mutableStateOf(false) }
+    var hasInitializedCamera by remember { mutableStateOf(!autoCenterInitialFix) }
     val isFollowHeading = currentFollowMode == SportMapFollowMode.HEADING_UP
 
     LaunchedEffect(state.currentCoordinate, currentFollowMode, currentIs3D, state.headingAvailable) {
@@ -324,7 +338,7 @@ fun SportMapScreen(
         val headerHeightDp = with(LocalDensity.current) { headerHeight.toDp() }
         val panelTop = topInset + 4.dp
 
-        if (topInset > 0.dp) {
+        if (showTelemetryHeader && topInset > 0.dp) {
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -334,7 +348,7 @@ fun SportMapScreen(
             )
         }
 
-        Column(
+        if (showTelemetryHeader) Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
@@ -360,47 +374,33 @@ fun SportMapScreen(
                     state.isRecording -> stopLabel
                     else -> startLabel
                 }
-                Box {
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .mapGlassSurface(CircleShape, null, isLight)
-                            .clickable {
-                                if (state.isRecording) showRecordSheet = true else onStartRecording()
-                            }
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (state.isRecording && !state.isPaused) Icons.Default.Stop else Icons.Default.PlayArrow,
-                            contentDescription = pillLabel,
-                            tint = recordColor,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(pillLabel, color = recordColor, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    }
-                    SportGlassPopupMenu(
-                        expanded = showRecordSheet && state.isRecording,
-                        onDismissRequest = { showRecordSheet = false },
-                        hazeState = hazeState,
-                        surfaceColor = if (isLight) Color(0xFFFFFCF5) else Color(0xFF23252A),
-                        items = listOf(
-                            SportPopupAction(
-                                id = if (state.isPaused) "resume" else "pause",
-                                title = if (state.isPaused) recordSheetLabels.resume else recordSheetLabels.pause,
-                                icon = if (state.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                                onClick = if (state.isPaused) onResumeRecording else onPauseRecording,
-                            ),
-                            SportPopupAction(
-                                id = "stop",
-                                title = recordSheetLabels.stop,
-                                icon = Icons.Default.Stop,
-                                destructive = true,
-                                onClick = onStopRecording,
-                            ),
-                        ),
+                Row(
+                    modifier = Modifier
+                        .onGloballyPositioned { coords ->
+                            val pos = coords.positionInWindow()
+                            recordButtonBounds = IntRect(
+                                left = pos.x.toInt(),
+                                top = pos.y.toInt(),
+                                right = pos.x.toInt() + coords.size.width,
+                                bottom = pos.y.toInt() + coords.size.height,
+                            )
+                        }
+                        .heightIn(min = 48.dp)
+                        .mapGlassSurface(CircleShape, null, isLight)
+                        .clickable {
+                            if (state.isRecording) showRecordSheet = true else onStartRecording()
+                        }
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = if (state.isRecording && !state.isPaused) Icons.Default.Stop else Icons.Default.PlayArrow,
+                        contentDescription = pillLabel,
+                        tint = recordColor,
+                        modifier = Modifier.size(20.dp),
                     )
+                    Text(pillLabel, color = recordColor, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
 
                 if (onOpenTracks != null || onOpenSettings != null) {
@@ -474,7 +474,7 @@ fun SportMapScreen(
         }
 
         // Bottom coordinates & sunrise/sunset bar
-        Column(
+        if (showBottomStatus) Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(
@@ -493,7 +493,7 @@ fun SportMapScreen(
 
         // Top-left floating mini compass
         val miniCompassTop = panelTop + headerHeightDp + 14.dp
-        Box(
+        if (showMiniCompass) Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(start = 16.dp, top = miniCompassTop)
@@ -534,19 +534,15 @@ fun SportMapScreen(
         }
 
         // Right-side floating glass controls
-        Column(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
-                .padding(end = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (onLayerClick != null) {
-                MapControlGlassButton(isLight, hazeState, onLayerClick) {
-                    Icon(Icons.Default.Layers, contentDescription = "Layers", tint = contentColor, modifier = Modifier.size(23.dp))
-                }
-            }
-            MapControlGlassButton(isLight, hazeState, onClick = {
+        SportMapRightControls(
+            lightMap = isLight,
+            hazeState = hazeState,
+            is3D = currentIs3D,
+            followMode = currentFollowMode,
+            onLayerClick = onLayerClick,
+            layerPopup = null,
+            onLayerButtonBounds = { layerButtonBounds = it },
+            onLocateClick = {
                 val next = when (currentFollowMode) {
                     SportMapFollowMode.FREE -> SportMapFollowMode.CENTER
                     SportMapFollowMode.CENTER -> SportMapFollowMode.HEADING_UP
@@ -565,41 +561,134 @@ fun SportMapScreen(
                         bearing = targetBearing,
                     ),
                 )
-            }) {
-                val (locateIconRes, locateTint) = when (currentFollowMode) {
-                    SportMapFollowMode.FREE -> R.drawable.sportui_ic_location to contentColor
-                    SportMapFollowMode.CENTER -> R.drawable.sportui_ic_location_fill to palette.accent
-                    SportMapFollowMode.HEADING_UP -> R.drawable.sportui_ic_location_north_line_fill to palette.accent
-                }
-                Icon(
-                    painter = painterResource(locateIconRes),
-                    contentDescription = "Locate",
-                    tint = locateTint,
-                    modifier = Modifier.size(23.dp),
-                )
-            }
-            MapControlGlassButton(isLight, hazeState, onClick = {
+            },
+            onToggle3D = {
                 val next3D = !currentIs3D
                 updateIs3D(next3D)
                 controller.updateCamera(
-                    MapCameraUpdate(center = state.currentCoordinate, pitch = if (next3D) 50.0 else 0.0, bearing = controller.bearing),
+                    MapCameraUpdate(pitch = if (next3D) 50.0 else 0.0, bearing = controller.bearing),
                 )
-            }) {
-                Text(if (currentIs3D) "2D" else "3D", color = contentColor, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
-            if (onToggleTraffic != null) {
-                MapControlGlassButton(isLight, hazeState, onClick = onToggleTraffic) {
-                    Icon(
-                        imageVector = Icons.Default.DirectionsCar,
-                        contentDescription = "Traffic",
-                        tint = if (trafficEnabled) palette.danger else contentColor,
-                        modifier = Modifier.size(23.dp),
-                    )
+            },
+            extraButton = extraRightButton ?: if (onToggleTraffic != null) {
+                {
+                    SportMapControlGlassButton(isLight, hazeState, onClick = onToggleTraffic) {
+                        Icon(
+                            imageVector = Icons.Default.DirectionsCar,
+                            contentDescription = "Traffic",
+                            tint = if (trafficEnabled) palette.danger else contentColor,
+                            modifier = Modifier.size(23.dp),
+                        )
+                    }
                 }
+            } else {
+                null
+            },
+            modifier = Modifier
+                .align(rightControlsAlignment)
+                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                .padding(end = 16.dp),
+        )
+
+        overlayContent?.invoke(this)
+
+        if (layerPopup != null) {
+            CompositionLocalProvider(LocalSportPopupAnchorBounds provides layerButtonBounds) {
+                layerPopup.invoke(this)
             }
         }
 
-        overlayContent?.invoke(this)
+        SportGlassPopupMenu(
+            expanded = showRecordSheet && state.isRecording,
+            onDismissRequest = { showRecordSheet = false },
+            hazeState = hazeState,
+            inWindowOverlay = true,
+            anchorBounds = recordButtonBounds,
+            alignEnd = false,
+            surfaceColor = if (isLight) Color(0xFFFFFCF5) else Color(0xFF23252A),
+            items = listOf(
+                SportPopupAction(
+                    id = if (state.isPaused) "resume" else "pause",
+                    title = if (state.isPaused) recordSheetLabels.resume else recordSheetLabels.pause,
+                    icon = if (state.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                    onClick = if (state.isPaused) onResumeRecording else onPauseRecording,
+                ),
+                SportPopupAction(
+                    id = "stop",
+                    title = recordSheetLabels.stop,
+                    icon = Icons.Default.Stop,
+                    destructive = true,
+                    onClick = onStopRecording,
+                ),
+            ),
+        )
+    }
+}
+
+/**
+ * Reusable right-side floating glass map control stack (Layer / Locate / 2D-3D + optional 4th button).
+ * Shared between live map and fullscreen track replay screens.
+ */
+@Composable
+fun SportMapRightControls(
+    lightMap: Boolean,
+    hazeState: HazeState?,
+    is3D: Boolean,
+    followMode: SportMapFollowMode = SportMapFollowMode.FREE,
+    onLayerClick: (() -> Unit)? = null,
+    layerPopup: (@Composable BoxScope.() -> Unit)? = null,
+    onLocateClick: () -> Unit,
+    onToggle3D: () -> Unit,
+    extraButton: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    onLayerButtonBounds: ((IntRect) -> Unit)? = null,
+) {
+    val palette = LocalSportPalette.current
+    val contentColor = if (lightMap) Color(0xFF151519) else Color.White
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (onLayerClick != null) {
+            Box(
+                modifier = if (onLayerButtonBounds != null) {
+                    Modifier.onGloballyPositioned { coords ->
+                        val pos = coords.positionInWindow()
+                        onLayerButtonBounds(
+                            IntRect(
+                                left = pos.x.toInt(),
+                                top = pos.y.toInt(),
+                                right = pos.x.toInt() + coords.size.width,
+                                bottom = pos.y.toInt() + coords.size.height,
+                            ),
+                        )
+                    }
+                } else {
+                    Modifier
+                },
+            ) {
+                SportMapControlGlassButton(lightMap, hazeState, onLayerClick) {
+                    Icon(Icons.Default.Layers, contentDescription = "Layers", tint = contentColor, modifier = Modifier.size(23.dp))
+                }
+                layerPopup?.invoke(this)
+            }
+        }
+        SportMapControlGlassButton(lightMap, hazeState, onClick = onLocateClick) {
+            val (locateIconRes, locateTint) = when (followMode) {
+                SportMapFollowMode.FREE -> R.drawable.sportui_ic_location to contentColor
+                SportMapFollowMode.CENTER -> R.drawable.sportui_ic_location_fill to palette.accent
+                SportMapFollowMode.HEADING_UP -> R.drawable.sportui_ic_location_north_line_fill to palette.accent
+            }
+            Icon(
+                painter = painterResource(locateIconRes),
+                contentDescription = "Locate",
+                tint = locateTint,
+                modifier = Modifier.size(23.dp),
+            )
+        }
+        SportMapControlGlassButton(lightMap, hazeState, onClick = onToggle3D) {
+            Text(if (is3D) "2D" else "3D", color = contentColor, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+        extraButton?.invoke()
     }
 }
 
@@ -617,7 +706,7 @@ private fun MapHeaderButton(light: Boolean, onClick: () -> Unit, content: @Compo
 }
 
 @Composable
-private fun MapControlGlassButton(
+fun SportMapControlGlassButton(
     light: Boolean,
     hazeState: HazeState?,
     onClick: () -> Unit,

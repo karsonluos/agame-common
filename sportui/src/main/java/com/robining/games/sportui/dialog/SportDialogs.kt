@@ -218,6 +218,10 @@ fun SportGlassPopupMenu(
     width: Dp = Dp.Unspecified,
     surfaceColor: Color? = null,
     inWindowOverlay: Boolean = false,
+    topOffset: Dp = 56.dp,
+    menuAlignment: Alignment = Alignment.TopEnd,
+    anchorBounds: IntRect? = null,
+    placeLeftOfAnchor: Boolean = false,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     if (!expanded) return
@@ -274,6 +278,12 @@ fun SportGlassPopupMenu(
             expanded = true,
             onDismissRequest = onDismissRequest,
             modifier = modifier,
+            topOffset = topOffset,
+            width = width,
+            menuAlignment = menuAlignment,
+            anchorBounds = anchorBounds,
+            alignEnd = alignEnd,
+            placeLeftOfAnchor = placeLeftOfAnchor,
             surfaceColor = resolvedSurface,
             hazeState = hazeState,
             inWindowOverlay = true,
@@ -322,7 +332,8 @@ fun SportGlassPopupMenu(
             modifier = sizeModifier
                 .glassSurface(
                     shape = RoundedCornerShape(22.dp),
-                    hazeState = hazeState,
+                    hazeState = null,
+                    fillAlpha = if (isLight) 0.92f else 0.88f,
                     surfaceColor = resolvedSurface,
                     panel = true,
                 )
