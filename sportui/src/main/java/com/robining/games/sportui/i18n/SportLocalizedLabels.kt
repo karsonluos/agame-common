@@ -3,6 +3,7 @@ package com.robining.games.sportui.i18n
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.robining.games.sportui.R
+import com.robining.games.sportui.camera.SportWatermarkCameraLabels
 import com.robining.games.sportui.checkin.SportCheckInLabels
 import com.robining.games.sportui.map.SportAltitudeQueryLabels
 import com.robining.games.sportui.map.SportMapSearchLabels
@@ -177,4 +178,29 @@ fun sportPermissionStatusLabels(): Map<SportPermissionUiStatus, String> = mapOf(
     SportPermissionUiStatus.ON to stringResource(R.string.sportui_on),
     SportPermissionUiStatus.OFF to stringResource(R.string.sportui_off),
     SportPermissionUiStatus.NEEDS_SETTINGS to stringResource(R.string.sportui_settings),
+)
+
+@Composable
+fun sportWatermarkCameraLabels(): SportWatermarkCameraLabels = SportWatermarkCameraLabels(
+    styleNone = stringResource(R.string.sportui_wm_style_none),
+    styleTimeLocation = stringResource(R.string.sportui_wm_style_time),
+    styleAttendance = stringResource(R.string.sportui_wm_style_attend),
+    styleProject = stringResource(R.string.sportui_wm_style_project),
+    styleFeature = stringResource(R.string.sportui_wm_style_feature),
+    attendanceTitle = stringResource(R.string.sportui_wm_attend_title),
+    projectTitle = stringResource(R.string.sportui_wm_project_title),
+    rowTime = stringResource(R.string.sportui_wm_row_time),
+    rowPlace = stringResource(R.string.sportui_wm_row_place),
+    rowAltitude = stringResource(R.string.sportui_wm_row_altitude),
+    rowSpeed = stringResource(R.string.sportui_wm_row_speed),
+    rowCoord = stringResource(R.string.sportui_wm_row_coord),
+    selectScene = stringResource(R.string.sportui_wm_select_scene),
+    cameraUnavailable = stringResource(R.string.sportui_wm_camera_unavailable),
+    cameraPermissionMessage = stringResource(R.string.sportui_wm_camera_permission),
+    openSettings = stringResource(R.string.sportui_settings),
+    savedToast = stringResource(R.string.sportui_wm_saved),
+    saveFailedToast = stringResource(R.string.sportui_wm_save_failed),
+    locatingText = stringResource(R.string.sportui_wm_locating),
+    closeContentDescription = stringResource(R.string.sportui_close),
+    flipCameraContentDescription = stringResource(R.string.sportui_wm_flip_camera),
 )

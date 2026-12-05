@@ -177,4 +177,23 @@
     <string name="sportui_voice_reset">重置进度</string>
     <string name="sportui_voice_reset_confirm">确认重置语音播报累计距离？</string>
     <string name="sportui_voice_title">语音播报</string>
+    <string name="sportui_wm_attend_title">考勤打卡</string>
+    <string name="sportui_wm_camera_permission">需要相机权限才能使用水印相机</string>
+    <string name="sportui_wm_camera_unavailable">当前设备相机不可用</string>
+    <string name="sportui_wm_flip_camera">翻转镜头</string>
+    <string name="sportui_wm_locating">定位中…</string>
+    <string name="sportui_wm_project_title">工程记录</string>
+    <string name="sportui_wm_row_altitude">海拔</string>
+    <string name="sportui_wm_row_coord">经纬度</string>
+    <string name="sportui_wm_row_place">地点</string>
+    <string name="sportui_wm_row_speed">速度</string>
+    <string name="sportui_wm_row_time">时间</string>
+    <string name="sportui_wm_save_failed">保存失败</string>
+    <string name="sportui_wm_saved">已保存到相册</string>
+    <string name="sportui_wm_select_scene">选择水印</string>
+    <string name="sportui_wm_style_attend">考勤打卡</string>
+    <string name="sportui_wm_style_feature">特色水印</string>
+    <string name="sportui_wm_style_none">无水印</string>
+    <string name="sportui_wm_style_project">工程记录</string>
+    <string name="sportui_wm_style_time">时间地点</string>
 </resources>

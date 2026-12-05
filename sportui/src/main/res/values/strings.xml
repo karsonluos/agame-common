@@ -191,4 +191,25 @@
     <string name="sportui_track_type_car">Driving</string>
     <string name="sportui_track_type_boat">Boating</string>
     <string name="sportui_track_type_airplane">Flying</string>
+
+    <!-- Watermark Camera -->
+    <string name="sportui_wm_style_none">No Watermark</string>
+    <string name="sportui_wm_style_time">Time &amp; Location</string>
+    <string name="sportui_wm_style_attend">Attendance</string>
+    <string name="sportui_wm_style_project">Project</string>
+    <string name="sportui_wm_style_feature">Featured</string>
+    <string name="sportui_wm_attend_title">Attendance Check-In</string>
+    <string name="sportui_wm_project_title">Project Record</string>
+    <string name="sportui_wm_row_time">Time</string>
+    <string name="sportui_wm_row_place">Place</string>
+    <string name="sportui_wm_row_altitude">Altitude</string>
+    <string name="sportui_wm_row_speed">Speed</string>
+    <string name="sportui_wm_row_coord">Coords</string>
+    <string name="sportui_wm_select_scene">Select Watermark</string>
+    <string name="sportui_wm_camera_unavailable">Camera unavailable</string>
+    <string name="sportui_wm_camera_permission">Camera permission is required</string>
+    <string name="sportui_wm_saved">Saved to Photos</string>
+    <string name="sportui_wm_save_failed">Failed to save photo</string>
+    <string name="sportui_wm_locating">Locating…</string>
+    <string name="sportui_wm_flip_camera">Flip Camera</string>
 </resources>

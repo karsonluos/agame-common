@@ -123,6 +123,7 @@ data class SportMapSettingsConfig(
     val showTraffic: Boolean = true,
     val showTotalDistance: Boolean = true,
     val showDefaultTrackType: Boolean = true,
+    val defaultTrackTypeChoices: List<SportSettingChoice>? = null,
     val showMaxSpeedRange: Boolean = true,
     val showMaxAltitudeRange: Boolean = true,
     val availableMapSources: List<String> = listOf("mapbox", "openfreemap", "osm", "google"),
@@ -379,7 +380,7 @@ private fun buildDefaultMapSettingSections(
                     id = "default_track_type",
                     title = stringResource(R.string.sportui_settings_default_track_type),
                     selectedKey = state.defaultTrackType,
-                    choices = listOf(
+                    choices = config.defaultTrackTypeChoices ?: listOf(
                         SportSettingChoice("6", stringResource(R.string.sportui_track_type_motorcycle)),
                         SportSettingChoice("7", stringResource(R.string.sportui_track_type_car)),
                         SportSettingChoice("5", stringResource(R.string.sportui_track_type_bike)),

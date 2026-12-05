@@ -1,12 +1,15 @@
 package com.robining.games.sportui.settings
 
 import android.Manifest
+import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -28,11 +31,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -44,12 +49,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -64,12 +69,15 @@ enum class SportPermissionUiStatus {
 }
 
 /**
- * Built-in permission module types that hosts can mix and match in [SportPermissionSettingsScreen].
+ * Built-in permission and background-keep-alive module types that hosts can mix and match
+ * in [SportPermissionSettingsScreen].
  */
 enum class SportPermissionKind {
     LOCATION,
     BACKGROUND_LOCATION,
     NOTIFICATION,
+    BATTERY_OPTIMIZATION,
+    AUTO_START,
     CAMERA,
     ACTIVITY_RECOGNITION,
     CUSTOM,
@@ -80,9 +88,11 @@ data class SportPermissionItem(
     val title: String,
     val description: String,
     val icon: ImageVector = defaultPermissionIcon(kind),
+    /** When false, hides the right-side status text (useful for OEM-only settings like auto-start). */
+    val showStatus: Boolean = kind != SportPermissionKind.AUTO_START,
     /** Optional custom status evaluator for [SportPermissionKind.CUSTOM] or host overrides. */
     val statusEvaluator: ((Context) -> SportPermissionUiStatus)? = null,
-    /** Optional custom click handler; defaults to opening app or location settings. */
+    /** Optional custom click handler; defaults to opening the matching system or OEM settings page. */
     val onClick: ((Context) -> Unit)? = null,
 )
 
@@ -116,14 +126,16 @@ object SportPermissionHelper {
             }
         }
         SportPermissionKind.NOTIFICATION -> {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                SportPermissionUiStatus.ON
-            } else if (isGranted(context, Manifest.permission.POST_NOTIFICATIONS)) {
-                SportPermissionUiStatus.ON
-            } else {
-                SportPermissionUiStatus.OFF
-            }
+            val runtimeGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                isGranted(context, Manifest.permission.POST_NOTIFICATIONS)
+            val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+            if (runtimeGranted && enabled) SportPermissionUiStatus.ON else SportPermissionUiStatus.OFF
         }
+        SportPermissionKind.BATTERY_OPTIMIZATION -> {
+            if (isIgnoringBatteryOptimizations(context)) SportPermissionUiStatus.ON
+            else SportPermissionUiStatus.OFF
+        }
+        SportPermissionKind.AUTO_START -> SportPermissionUiStatus.NEEDS_SETTINGS
         SportPermissionKind.CAMERA -> {
             if (isGranted(context, Manifest.permission.CAMERA)) SportPermissionUiStatus.ON
             else SportPermissionUiStatus.OFF
@@ -140,6 +152,12 @@ object SportPermissionHelper {
         SportPermissionKind.CUSTOM -> SportPermissionUiStatus.OFF
     }
 
+    fun isIgnoringBatteryOptimizations(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+        return runCatching { powerManager.isIgnoringBatteryOptimizations(context.packageName) }.getOrDefault(false)
+    }
+
     fun isLocationServiceEnabled(context: Context): Boolean {
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return false
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -152,18 +170,115 @@ object SportPermissionHelper {
         }
     }
 
+    fun appDetailsIntent(context: Context): Intent = Intent(
+        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        Uri.fromParts("package", context.packageName, null),
+    )
+
     fun openAppSettings(context: Context) {
-        val intent = Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", context.packageName, null),
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }
+        launchFirst(context, listOf(appDetailsIntent(context)))
     }
 
     fun openLocationSettings(context: Context) {
-        val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }
+        launchFirst(context, listOf(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), appDetailsIntent(context)))
+    }
+
+    fun openNotificationSettings(context: Context) {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                putExtra("app_package", context.packageName)
+                putExtra("app_uid", context.applicationInfo.uid)
+            }
+        } else {
+            appDetailsIntent(context)
+        }
+        launchFirst(context, listOf(intent, appDetailsIntent(context)))
+    }
+
+    fun openBatterySettings(context: Context) {
+        val manufacturer = Build.MANUFACTURER.lowercase()
+        val vendorIntents = when {
+            manufacturer.contains("xiaomi") -> listOf(
+                Intent("miui.intent.action.POWER_HIDE_MODE_APP_LIST").putExtra("package_name", context.packageName),
+                componentIntent("com.miui.securitycenter", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")
+                    .putExtra("package_name", context.packageName)
+                    .putExtra("package_label", context.applicationInfo.loadLabel(context.packageManager).toString()),
+            )
+            manufacturer.contains("huawei") || manufacturer.contains("honor") -> listOf(
+                componentIntent("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
+                componentIntent("com.hihonor.systemmanager", "com.hihonor.systemmanager.optimize.process.ProtectActivity"),
+            )
+            manufacturer.contains("oppo") || manufacturer.contains("realme") || manufacturer.contains("oneplus") -> listOf(
+                componentIntent("com.coloros.oppoguardelf", "com.coloros.powermanager.fuelgaue.PowerUsageModelActivity"),
+                componentIntent("com.coloros.powermanager", "com.coloros.powermanager.fuelgaue.PowerUsageModelActivity"),
+                componentIntent("com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity"),
+            )
+            manufacturer.contains("vivo") || manufacturer.contains("iqoo") -> listOf(
+                componentIntent("com.vivo.abe", "com.vivo.applicationbehaviorengine.ui.ExcessivePowerManagerActivity"),
+            )
+            manufacturer.contains("samsung") -> listOf(
+                componentIntent("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"),
+                componentIntent("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"),
+            )
+            else -> emptyList()
+        }
+        val requestIgnore = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+            .setData(Uri.fromParts("package", context.packageName, null))
+        launchFirst(
+            context,
+            vendorIntents + requestIgnore + Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) + appDetailsIntent(context),
+        )
+    }
+
+    fun openAutoStartSettings(context: Context) {
+        val manufacturer = Build.MANUFACTURER.lowercase()
+        val vendorIntents = when {
+            manufacturer.contains("xiaomi") -> listOf(
+                componentIntent("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            )
+            manufacturer.contains("huawei") -> listOf(
+                componentIntent("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+                componentIntent("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
+            )
+            manufacturer.contains("honor") -> listOf(
+                componentIntent("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+            )
+            manufacturer.contains("oppo") || manufacturer.contains("realme") -> listOf(
+                componentIntent("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"),
+                componentIntent("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity"),
+            )
+            manufacturer.contains("oneplus") -> listOf(
+                componentIntent("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"),
+                componentIntent("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity"),
+            )
+            manufacturer.contains("vivo") || manufacturer.contains("iqoo") -> listOf(
+                componentIntent("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+            )
+            manufacturer.contains("asus") -> listOf(
+                componentIntent("com.asus.mobilemanager", "com.asus.mobilemanager.powersaver.PowerSaverSettings"),
+            )
+            manufacturer.contains("meizu") -> listOf(
+                componentIntent("com.meizu.safe", "com.meizu.safe.permission.SmartBGActivity"),
+            )
+            manufacturer.contains("samsung") -> listOf(
+                componentIntent("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"),
+            )
+            else -> emptyList()
+        }
+        launchFirst(context, vendorIntents + appDetailsIntent(context))
+    }
+
+    private fun componentIntent(packageName: String, className: String): Intent =
+        Intent().setComponent(ComponentName(packageName, className))
+
+    private fun launchFirst(context: Context, intents: List<Intent>) {
+        intents.firstOrNull { intent ->
+            runCatching {
+                if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+            }.isSuccess
+        }
     }
 
     private fun isGranted(context: Context, permission: String): Boolean =
@@ -174,14 +289,16 @@ private fun defaultPermissionIcon(kind: SportPermissionKind): ImageVector = when
     SportPermissionKind.LOCATION -> Icons.Default.LocationOn
     SportPermissionKind.BACKGROUND_LOCATION -> Icons.Default.MyLocation
     SportPermissionKind.NOTIFICATION -> Icons.Default.Notifications
+    SportPermissionKind.BATTERY_OPTIMIZATION -> Icons.Default.BatteryChargingFull
+    SportPermissionKind.AUTO_START -> Icons.Default.PowerSettingsNew
     SportPermissionKind.CAMERA -> Icons.Default.CameraAlt
     SportPermissionKind.ACTIVITY_RECOGNITION -> Icons.Default.DirectionsRun
     SportPermissionKind.CUSTOM -> Icons.Default.LocationOn
 }
 
 /**
- * Configurable permission management screen that automatically refreshes statuses on `ON_RESUME`
- * and adapts to both dark and light [LocalSportPalette].
+ * Configurable permission & background keep-alive management screen that automatically refreshes
+ * statuses on `ON_RESUME` and adapts to both dark and light [LocalSportPalette].
  */
 @Composable
 fun SportPermissionSettingsScreen(
@@ -296,14 +413,18 @@ fun SportPermissionSettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    if (item.onClick != null) {
-                                        item.onClick.invoke(context)
-                                    } else if (item.kind == SportPermissionKind.LOCATION &&
-                                        status == SportPermissionUiStatus.NEEDS_SETTINGS
-                                    ) {
-                                        SportPermissionHelper.openLocationSettings(context)
-                                    } else {
-                                        SportPermissionHelper.openAppSettings(context)
+                                    when {
+                                        item.onClick != null -> item.onClick.invoke(context)
+                                        item.kind == SportPermissionKind.BATTERY_OPTIMIZATION ->
+                                            SportPermissionHelper.openBatterySettings(context)
+                                        item.kind == SportPermissionKind.AUTO_START ->
+                                            SportPermissionHelper.openAutoStartSettings(context)
+                                        item.kind == SportPermissionKind.NOTIFICATION ->
+                                            SportPermissionHelper.openNotificationSettings(context)
+                                        item.kind == SportPermissionKind.LOCATION &&
+                                            status == SportPermissionUiStatus.NEEDS_SETTINGS ->
+                                            SportPermissionHelper.openLocationSettings(context)
+                                        else -> SportPermissionHelper.openAppSettings(context)
                                     }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -336,12 +457,14 @@ fun SportPermissionSettingsScreen(
                                     )
                                 }
                             }
-                            Text(
-                                text = statusText,
-                                color = statusColor,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
+                            if (item.showStatus) {
+                                Text(
+                                    text = statusText,
+                                    color = statusColor,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
+                            }
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                 contentDescription = null,
