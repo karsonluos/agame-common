@@ -508,9 +508,11 @@ private fun takeSportWatermarkPhoto(
                         true,
                     )
                 }
+                val cropped = cropBitmapToPreview(upright, viewWidth, viewHeight)
+                if (cropped !== upright && !upright.isRecycled) upright.recycle()
                 val burned = burnWatermark(
                     context = context,
-                    source = upright,
+                    source = cropped,
                     style = style,
                     watermarkContext = watermarkContext,
                     labels = labels,
@@ -549,6 +551,23 @@ private fun takeSportWatermarkPhoto(
     )
 }
 
+/**
+ * 按预览视口比例对拍照原图做居中裁剪（对应 `PreviewView.ScaleType.FILL_CENTER`），
+ * 确保保存/分享出的照片构图与全屏预览完全一致。
+ */
+private fun cropBitmapToPreview(source: Bitmap, viewWidth: Int, viewHeight: Int): Bitmap {
+    if (viewWidth <= 0 || viewHeight <= 0 || source.width <= 0 || source.height <= 0) return source
+    val imageAspect = source.width.toFloat() / source.height.toFloat()
+    val viewAspect = viewWidth.toFloat() / viewHeight.toFloat()
+    if (kotlin.math.abs(imageAspect - viewAspect) < 0.01f) return source
+    val visible = visiblePhotoRect(imageAspect, viewAspect)
+    val left = (visible.left * source.width).roundToInt().coerceIn(0, source.width - 1)
+    val top = (visible.top * source.height).roundToInt().coerceIn(0, source.height - 1)
+    val cropW = (visible.width() * source.width).roundToInt().coerceIn(1, source.width - left)
+    val cropH = (visible.height() * source.height).roundToInt().coerceIn(1, source.height - top)
+    return Bitmap.createBitmap(source, left, top, cropW, cropH)
+}
+
 private fun burnWatermark(
     context: Context,
     source: Bitmap,
@@ -575,10 +594,6 @@ private fun burnWatermark(
 
     val output = source.copy(Bitmap.Config.ARGB_8888, true)
     val margin = source.width * 0.05f
-    val visible = visiblePhotoRect(
-        source.width.toFloat() / source.height.coerceAtLeast(1),
-        viewWidth.toFloat() / viewHeight.coerceAtLeast(1),
-    )
     val originX = if (viewWidth > 0) watermarkOffset?.x?.div(viewWidth.toFloat()) ?: -1f else -1f
     val originY = if (viewHeight > 0) watermarkOffset?.y?.div(viewHeight.toFloat()) ?: -1f else -1f
     val x: Float
@@ -587,8 +602,9 @@ private fun burnWatermark(
         x = margin
         y = source.height - oh - margin
     } else {
-        x = (visible.left + originX * visible.width()) * source.width
-        y = (visible.top + originY * visible.height()) * source.height
+        // source 已按预览视口居中裁剪，直接按归一化比例映射即可与预览位置像素级对齐
+        x = originX * source.width
+        y = originY * source.height
     }
     val px = x.coerceIn(margin, (source.width - ow - margin).coerceAtLeast(margin))
     val py = y.coerceIn(margin, (source.height - oh - margin).coerceAtLeast(margin))

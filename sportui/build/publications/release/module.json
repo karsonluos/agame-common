@@ -3,7 +3,7 @@
   "component": {
     "group": "com.github.karsonluos.agame-common",
     "module": "sportui",
-    "version": "v2.1.0",
+    "version": "v2.1.1",
     "attributes": {
       "org.gradle.status": "release"
     }
@@ -27,7 +27,7 @@
           "group": "com.github.karsonluos.agame-common",
           "module": "imap",
           "version": {
-            "requires": "v2.1.0"
+            "requires": "v2.1.1"
           }
         },
         {
@@ -77,13 +77,13 @@
       ],
       "files": [
         {
-          "name": "sportui-v2.1.0.aar",
-          "url": "sportui-v2.1.0.aar",
-          "size": 6573283,
-          "sha512": "5a81393fa3d96efb3854653d6613162f135936e4581d7a9ec53c9d1e6501a032c8c00bd2d87c72b7e0da32c82e8e9303b4d030efc29c0058e8eaf8d876e35afb",
-          "sha256": "5f9572fe9667666550185b36adecfcdce468015315336bda8f3453f5d3af94af",
-          "sha1": "ccf49e370f4211ebab53d32eb70c3390cfbe9008",
-          "md5": "6177c2c8bbaa600911bef1342a770a3b"
+          "name": "sportui-v2.1.1.aar",
+          "url": "sportui-v2.1.1.aar",
+          "size": 6576499,
+          "sha512": "12d81436f2a420b15d7994fc3e1ee16486156f9a940d7878d9a3e04c9a33dfc56b7115347de3594660bf9822231970d04e611b462cf107e47ecfc131e94bb0dc",
+          "sha256": "5d3ba5c839331c7b7331ea024a288bbc4beca9ad825387e90181e03c761d41de",
+          "sha1": "a10337642f39988ceb96a945d2d3de876eec3c85",
+          "md5": "1613f02a946812199e13ca2116000274"
         }
       ]
     },
@@ -142,7 +142,7 @@
           "group": "com.github.karsonluos.agame-common",
           "module": "imap",
           "version": {
-            "requires": "v2.1.0"
+            "requires": "v2.1.1"
           }
         },
         {
@@ -192,13 +192,13 @@
       ],
       "files": [
         {
-          "name": "sportui-v2.1.0.aar",
-          "url": "sportui-v2.1.0.aar",
-          "size": 6573283,
-          "sha512": "5a81393fa3d96efb3854653d6613162f135936e4581d7a9ec53c9d1e6501a032c8c00bd2d87c72b7e0da32c82e8e9303b4d030efc29c0058e8eaf8d876e35afb",
-          "sha256": "5f9572fe9667666550185b36adecfcdce468015315336bda8f3453f5d3af94af",
-          "sha1": "ccf49e370f4211ebab53d32eb70c3390cfbe9008",
-          "md5": "6177c2c8bbaa600911bef1342a770a3b"
+          "name": "sportui-v2.1.1.aar",
+          "url": "sportui-v2.1.1.aar",
+          "size": 6576499,
+          "sha512": "12d81436f2a420b15d7994fc3e1ee16486156f9a940d7878d9a3e04c9a33dfc56b7115347de3594660bf9822231970d04e611b462cf107e47ecfc131e94bb0dc",
+          "sha256": "5d3ba5c839331c7b7331ea024a288bbc4beca9ad825387e90181e03c761d41de",
+          "sha1": "a10337642f39988ceb96a945d2d3de876eec3c85",
+          "md5": "1613f02a946812199e13ca2116000274"
         }
       ]
     }

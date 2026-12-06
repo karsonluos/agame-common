@@ -3,7 +3,7 @@
   "component": {
     "group": "com.github.karsonluos.agame-common",
     "module": "mapboxlocation",
-    "version": "v2.1.0",
+    "version": "v2.1.1",
     "attributes": {
       "org.gradle.status": "release"
     }
@@ -27,7 +27,7 @@
           "group": "com.github.karsonluos.agame-common",
           "module": "ilocation",
           "version": {
-            "requires": "v2.1.0"
+            "requires": "v2.1.1"
           }
         },
         {
@@ -40,8 +40,8 @@
       ],
       "files": [
         {
-          "name": "mapboxlocation-v2.1.0.aar",
-          "url": "mapboxlocation-v2.1.0.aar",
+          "name": "mapboxlocation-v2.1.1.aar",
+          "url": "mapboxlocation-v2.1.1.aar",
           "size": 25135,
           "sha512": "4294180d735e24d7c2348d0e6bc0362089113009d3002bd5fc40ca65ee8602abaa6412439a69107c27e2b899d67b4e925e221fc6783e0a60f67574093afd85a0",
           "sha256": "f2ee63fc2b546a524b82dcbec25cdec66b9d4660b7dc906489f617f97ec32e05",
@@ -84,7 +84,7 @@
           "group": "com.github.karsonluos.agame-common",
           "module": "ilocation",
           "version": {
-            "requires": "v2.1.0"
+            "requires": "v2.1.1"
           }
         },
         {
@@ -97,8 +97,8 @@
       ],
       "files": [
         {
-          "name": "mapboxlocation-v2.1.0.aar",
-          "url": "mapboxlocation-v2.1.0.aar",
+          "name": "mapboxlocation-v2.1.1.aar",
+          "url": "mapboxlocation-v2.1.1.aar",
           "size": 25135,
           "sha512": "4294180d735e24d7c2348d0e6bc0362089113009d3002bd5fc40ca65ee8602abaa6412439a69107c27e2b899d67b4e925e221fc6783e0a60f67574093afd85a0",
           "sha256": "f2ee63fc2b546a524b82dcbec25cdec66b9d4660b7dc906489f617f97ec32e05",

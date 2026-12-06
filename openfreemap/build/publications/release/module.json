@@ -3,7 +3,7 @@
   "component": {
     "group": "com.github.karsonluos.agame-common",
     "module": "openfreemap",
-    "version": "v2.1.0",
+    "version": "v2.1.1",
     "attributes": {
       "org.gradle.status": "release"
     }
@@ -27,7 +27,7 @@
           "group": "com.github.karsonluos.agame-common",
           "module": "imap",
           "version": {
-            "requires": "v2.1.0"
+            "requires": "v2.1.1"
           }
         },
         {
@@ -40,8 +40,8 @@
       ],
       "files": [
         {
-          "name": "openfreemap-v2.1.0.aar",
-          "url": "openfreemap-v2.1.0.aar",
+          "name": "openfreemap-v2.1.1.aar",
+          "url": "openfreemap-v2.1.1.aar",
           "size": 7182,
           "sha512": "ec9c0bd576340a3b96fafc3efa1cfaf90a44516f486a127fe0da0ecf647a157e9a9209562976946f31d6a7ac1ed88318a58a4552de302efdb55c5ea67acb6082",
           "sha256": "9bf4f91d5ac6f32ae624e0a5fa73bc561313c18f5e88f078dd18dda4eb3829f2",
@@ -63,7 +63,7 @@
           "group": "com.github.karsonluos.agame-common",
           "module": "mapboxmap",
           "version": {
-            "requires": "v2.1.0"
+            "requires": "v2.1.1"
           }
         },
         {
@@ -84,7 +84,7 @@
           "group": "com.github.karsonluos.agame-common",
           "module": "imap",
           "version": {
-            "requires": "v2.1.0"
+            "requires": "v2.1.1"
           }
         },
         {
@@ -97,8 +97,8 @@
       ],
       "files": [
         {
-          "name": "openfreemap-v2.1.0.aar",
-          "url": "openfreemap-v2.1.0.aar",
+          "name": "openfreemap-v2.1.1.aar",
+          "url": "openfreemap-v2.1.1.aar",
           "size": 7182,
           "sha512": "ec9c0bd576340a3b96fafc3efa1cfaf90a44516f486a127fe0da0ecf647a157e9a9209562976946f31d6a7ac1ed88318a58a4552de302efdb55c5ea67acb6082",
           "sha256": "9bf4f91d5ac6f32ae624e0a5fa73bc561313c18f5e88f078dd18dda4eb3829f2",

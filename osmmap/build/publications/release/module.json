@@ -3,7 +3,7 @@
   "component": {
     "group": "com.github.karsonluos.agame-common",
     "module": "osmmap",
-    "version": "v2.1.0",
+    "version": "v2.1.1",
     "attributes": {
       "org.gradle.status": "release"
     }
@@ -27,7 +27,7 @@
           "group": "com.github.karsonluos.agame-common",
           "module": "imap",
           "version": {
-            "requires": "v2.1.0"
+            "requires": "v2.1.1"
           }
         },
         {
@@ -40,8 +40,8 @@
       ],
       "files": [
         {
-          "name": "osmmap-v2.1.0.aar",
-          "url": "osmmap-v2.1.0.aar",
+          "name": "osmmap-v2.1.1.aar",
+          "url": "osmmap-v2.1.1.aar",
           "size": 12583,
           "sha512": "9021b756942bc12f67ba742f9b0401a8ef0561fb4f7af47435fb4da280be47232458cf127c12b77f795c9ee3748de798faffaa242391df1725ae2f5afd649c37",
           "sha256": "d3ded451a2f6bc841291c848089ce4084f3c72bedfa0a25c301d7d08adfc7036",
@@ -63,7 +63,7 @@
           "group": "com.github.karsonluos.agame-common",
           "module": "mapboxmap",
           "version": {
-            "requires": "v2.1.0"
+            "requires": "v2.1.1"
           }
         },
         {
@@ -84,7 +84,7 @@
           "group": "com.github.karsonluos.agame-common",
           "module": "imap",
           "version": {
-            "requires": "v2.1.0"
+            "requires": "v2.1.1"
           }
         },
         {
@@ -97,8 +97,8 @@
       ],
       "files": [
         {
-          "name": "osmmap-v2.1.0.aar",
-          "url": "osmmap-v2.1.0.aar",
+          "name": "osmmap-v2.1.1.aar",
+          "url": "osmmap-v2.1.1.aar",
           "size": 12583,
           "sha512": "9021b756942bc12f67ba742f9b0401a8ef0561fb4f7af47435fb4da280be47232458cf127c12b77f795c9ee3748de798faffaa242391df1725ae2f5afd649c37",
           "sha256": "d3ded451a2f6bc841291c848089ce4084f3c72bedfa0a25c301d7d08adfc7036",
