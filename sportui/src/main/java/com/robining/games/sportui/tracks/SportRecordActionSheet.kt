@@ -148,20 +148,29 @@ fun SportRecordActionPopover(
         onDismissRequest = onDismiss,
         hazeState = hazeState,
         surfaceColor = surfaceColor,
-        items = listOf(
-            SportPopupAction(
-                id = if (isPaused) "resume" else "pause",
-                title = if (isPaused) labels.resume else labels.pause,
-                icon = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                onClick = if (isPaused) onResumeRecording else onPauseRecording,
-            ),
-            SportPopupAction(
-                id = "stop",
-                title = labels.stop,
-                icon = Icons.Default.Stop,
-                destructive = true,
-                onClick = onStopRecording,
-            ),
-        ),
+        items = sportRecordingActions(isPaused, labels, onPauseRecording, onResumeRecording, onStopRecording),
     )
 }
+
+/** Shared by anchored, HUD and full-screen map recording menus. */
+fun sportRecordingActions(
+    isPaused: Boolean,
+    labels: SportRecordActionLabels,
+    onPauseRecording: () -> Unit,
+    onResumeRecording: () -> Unit,
+    onStopRecording: () -> Unit,
+): List<SportPopupAction> = listOf(
+    SportPopupAction(
+        id = if (isPaused) "resume" else "pause",
+        title = if (isPaused) labels.resume else labels.pause,
+        icon = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+        onClick = if (isPaused) onResumeRecording else onPauseRecording,
+    ),
+    SportPopupAction(
+        id = "stop",
+        title = labels.stop,
+        icon = Icons.Default.Stop,
+        destructive = true,
+        onClick = onStopRecording,
+    ),
+)

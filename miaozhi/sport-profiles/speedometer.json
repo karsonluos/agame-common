@@ -1,5 +1,5 @@
 {
-  "schema": 4,
+  "schema": 5,
   "tabs": [
     "speed",
     "altitude",
@@ -24,5 +24,23 @@
       "labelSize": 10,
       "gap": 2
     }
+  },
+  "menus": {
+    "tracksMore": [
+      [
+        "filter",
+        "edit",
+        "export"
+      ]
+    ],
+    "trackDetailMore": [
+      [
+        "map"
+      ],
+      [
+        "export",
+        "delete"
+      ]
+    ]
   }
 }

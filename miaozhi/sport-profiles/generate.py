@@ -44,9 +44,42 @@ def tab_metrics(product, config, platform):
     return icon, label, gap
 
 
+# Only registered native actions may appear in generated source. Never generate a
+# callback, paywall bypass or recording state transition from a product string.
+MENU_ACTIONS = {
+    'mytracks': {'mapMore': {'search', 'import', 'plan', 'altitude'}},
+    'speedometer': {'tracksMore': {'filter', 'edit', 'export'},
+                    'trackDetailMore': {'map', 'export', 'delete'}},
+    'steptoday': {'workoutMore': {'history', 'altitude', 'settings'}},
+}
+
+
+def menu_bindings(product, menus):
+    registry = MENU_ACTIONS[product]
+    if not isinstance(menus, dict) or set(menus) != set(registry):
+        raise ValueError(f'Expected registered menus for {product}')
+    kt, ark = [], []
+    for name, allowed in registry.items():
+        groups = menus[name]
+        if not isinstance(groups, list) or not groups:
+            raise ValueError(f'Empty menu: {name}')
+        seen = set()
+        for group in groups:
+            if not isinstance(group, list) or not group:
+                raise ValueError(f'Empty section: {name}')
+            for action in group:
+                if not isinstance(action, str) or action not in allowed or action in seen:
+                    raise ValueError(f'Invalid or duplicate action in {name}: {action}')
+                seen.add(action)
+        lists = ', '.join('listOf(' + json.dumps(group)[1:-1] + ')' for group in groups)
+        kt.append(f'internal val {name}Menu = SportMenu(listOf({lists}))')
+        ark.append(f'export const {name}Menu: SportMenu = new SportMenu({json.dumps(groups)});')
+    return '\n'.join(kt), '\n'.join(ark)
+
+
 def render(product, config):
     native = HOSTS[product][2]
-    fields = {'schema', 'tabs', 'start', 'tabBar', 'freeTrackLimit', 'altitudeAccess', 'distanceReport'}
+    fields = {'schema', 'menus', 'tabs', 'start', 'tabBar', 'freeTrackLimit', 'altitudeAccess', 'distanceReport'}
     if product == 'steptoday':
         fields.add('quotas')
     if product == 'mytracks':
@@ -57,7 +90,7 @@ def render(product, config):
         raise ValueError('Unknown or missing profile fields')
     tabs, start = config['tabs'], config['start']
     limit, access = config['freeTrackLimit'], config['altitudeAccess']
-    if type(config['schema']) is not int or config['schema'] != 4:
+    if type(config['schema']) is not int or config['schema'] != 5:
         raise ValueError('Unsupported schema')
     if (not isinstance(tabs, list) or not all(isinstance(tab, str) for tab in tabs)
             or sorted(tabs) != sorted(native) or start not in tabs):
@@ -77,6 +110,7 @@ def render(product, config):
         raise ValueError('Expected tabBar definitions for both platforms')
     android = tab_metrics(product, bar, 'android')
     harmony = tab_metrics(product, bar, 'harmony')
+    kt_menus, ark_menus = menu_bindings(product, config['menus'])
     map_route = MAP_ROUTES[product]
     title = HEADER + product + '.json. Do not edit.\n'
     kotlin = title + f'''package miaozhi.app.{product}
@@ -84,6 +118,7 @@ def render(product, config):
 import com.robining.games.sportcore.AltitudeAccess
 import com.robining.games.sportcore.DistanceReportMode
 import com.robining.games.sportcore.DistanceReportPolicy
+import com.robining.games.sportcore.SportMenu
 import com.robining.games.sportcore.SportNavigation
 import com.robining.games.sportcore.SportProfile
 
@@ -100,8 +135,9 @@ internal val sportStartTab = sportNavigation.startTab
 internal const val sportTabIconSize = {android[0]}
 internal const val sportTabLabelSize = {android[1]}
 internal const val sportTabGap = {android[2]}
+{kt_menus}
 '''
-    ark = title + f"""import {{ AltitudeAccess, DistanceReportMode, DistanceReportPolicy, SportNavigation, SportProfile }} from '@miaozhi/sportcore';
+    ark = title + f"""import {{ AltitudeAccess, DistanceReportMode, DistanceReportPolicy, SportMenu, SportNavigation, SportProfile }} from '@miaozhi/sportcore';
 
 export const distanceReportPolicy: DistanceReportPolicy = new DistanceReportPolicy(DistanceReportMode.{mode});
 export const sportProfile: SportProfile = new SportProfile(
@@ -113,6 +149,7 @@ export const sportStartTab: number = sportNavigation.startTab;
 export const sportTabIconSize: number = {harmony[0]};
 export const sportTabLabelSize: number = {harmony[1]};
 export const sportTabGap: number = {harmony[2]};
+{ark_menus}
 """
     if product == 'steptoday':
         names = ['heartRateUses', 'activityResets', 'freeThemes']

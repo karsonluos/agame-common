@@ -1,5 +1,7 @@
 package com.robining.games.sportui.map
 
+import com.robining.games.sportui.glass.GlassScene
+import com.robining.games.sportui.glass.glassAppearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
@@ -80,7 +81,7 @@ import com.robining.games.sportui.glass.mapGlassSurface
 import com.robining.games.sportui.glass.mapHeaderActionGlass
 import com.robining.games.sportui.glass.mapStatusBarGlass
 import com.robining.games.sportui.dialog.SportGlassPopupMenu
-import com.robining.games.sportui.dialog.SportPopupAction
+import com.robining.games.sportui.tracks.sportRecordingActions
 import com.robining.games.sportui.theme.LocalSportPalette
 import com.robining.games.sportui.tracks.SportRecordActionLabels
 import com.robining.games.sportui.tracks.SportTrackMarkers
@@ -515,21 +516,9 @@ fun SportMapScreen(
             inWindowOverlay = true,
             anchorBounds = recordButtonBounds,
             alignEnd = false,
-            surfaceColor = if (isLight) Color(0xFFFFFCF5) else Color(0xFF23252A),
-            items = listOf(
-                SportPopupAction(
-                    id = if (state.isPaused) "resume" else "pause",
-                    title = if (state.isPaused) recordSheetLabels.resume else recordSheetLabels.pause,
-                    icon = if (state.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                    onClick = if (state.isPaused) onResumeRecording else onPauseRecording,
-                ),
-                SportPopupAction(
-                    id = "stop",
-                    title = recordSheetLabels.stop,
-                    icon = Icons.Default.Stop,
-                    destructive = true,
-                    onClick = onStopRecording,
-                ),
+            surfaceColor = glassAppearance(GlassScene.FULLSCREEN_MAP, isLight).surfaceColor,
+            items = sportRecordingActions(
+                state.isPaused, recordSheetLabels, onPauseRecording, onResumeRecording, onStopRecording,
             ),
         )
     }
@@ -632,5 +621,3 @@ fun SportMapControlGlassButton(
         content = content,
     )
 }
-
-

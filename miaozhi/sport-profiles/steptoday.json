@@ -1,5 +1,5 @@
 {
-  "schema": 4,
+  "schema": 5,
   "tabs": [
     "home",
     "goals",
@@ -26,5 +26,18 @@
       "labelSize": 9,
       "gap": 3
     }
+  },
+  "menus": {
+    "workoutMore": [
+      [
+        "history"
+      ],
+      [
+        "altitude"
+      ],
+      [
+        "settings"
+      ]
+    ]
   }
 }

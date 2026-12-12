@@ -64,6 +64,32 @@ class ProfileTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             render('mytracks', dict(cfg, countPlannedRoutes='true'))
 
+    def test_menus_are_typed_and_keep_group_order(self):
+        for product in HOSTS:
+            cfg = json.loads((ROOT / (product + '.json')).read_text())
+            for name, groups in cfg['menus'].items():
+                reversed_ids = [action for group in groups for action in group][::-1]
+                for candidate in [[reversed_ids], [[reversed_ids[0]]], [[x] for x in reversed_ids]]:
+                    menus = dict(cfg['menus'], **{name: candidate})
+                    kt, ark = render(product, dict(cfg, menus=menus))
+                    self.assertIn(f'{name}Menu: SportMenu = new SportMenu({json.dumps(candidate)});', ark)
+                    args = ', '.join('listOf(' + json.dumps(g)[1:-1] + ')' for g in candidate)
+                    self.assertIn(f'{name}Menu = SportMenu(listOf({args}))', kt)
+
+    def test_unknown_duplicate_and_malformed_menu_actions(self):
+        for product in HOSTS:
+            cfg = json.loads((ROOT / (product + '.json')).read_text())
+            menus = cfg['menus']
+            for name, groups in menus.items():
+                action = groups[0][0]
+                for bad in [None, [], [action], [[]], [[action], []], [[action], [action]],
+                            [[action, action]], [[1]], [[{}]], [['unknown']], [['stop']], [['']]]:
+                    with self.subTest(menu=name, bad=bad), self.assertRaises(ValueError):
+                        render(product, dict(cfg, menus=dict(menus, **{name: bad})))
+            for invalid in [dict(menus={}), dict(menus=dict(menus, unknown=[['a']])), dict(schema=4)]:
+                with self.assertRaises(ValueError):
+                    render(product, dict(cfg, **invalid))
+
     def test_invalid_inputs(self):
         cfg = json.loads((ROOT / 'steptoday.json').read_text())
         for override in [

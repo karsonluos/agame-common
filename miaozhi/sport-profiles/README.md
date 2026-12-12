@@ -1,6 +1,6 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.9.0、hgame-common v1.9.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.10.0、hgame-common v1.10.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
@@ -14,6 +14,19 @@
 - MyTracks 的 `countPlannedRoutes` 默认启用，录制与规划行合计 3 条还能新建，达到 4 条拦截。续记直接进入录制，保留分段边界，避免跨中断累加直线距离。
 - Speedometer 的 `overspeedCooldownMs` 默认 3000，保留防抖。`extendedGpx` 打开 UTC 与 Garmin 导出选项。普通 GPX 默认本地时间。
 - StepToday 保留心率 3 次、活动重置 2 次及前 2 个主题。鸿蒙无显式授权时按免费版处理，真实购买与恢复仍需对接。
+
+## schema 5 菜单
+
+保留底栏等原有字段。每份预设必须声明该产品登记的全部菜单。`menus` 的键是菜单名，值是分组数组。组内使用稳定动作 ID，可重排、重分组和裁减。空菜单、空组、重复、未登记或跨菜单的 ID 会被生成器拒绝。新动作需要先实现两个宿主的适配并更新生成器白名单。
+
+| 产品 | 菜单 | 默认分组 | 参考入口 |
+|---|---|---|---|
+| MyTracks | mapMore | `[["search","import","plan","altitude"]]` | iOS 8.2 MyTracksUIViewController.buildMoreMenu |
+| Speedometer | tracksMore | `[["filter","edit","export"]]` | iOS 5.9 TracksViewController |
+| Speedometer | trackDetailMore | `[["map"],["export","delete"]]` | iOS 5.9 TrackDetailViewController |
+| StepToday | workoutMore | `[["history"],["altitude"],["settings"]]` | Android WorkoutMapScreen |
+
+生成绑定名为菜单名加 `Menu`。宿主传入当前可用动作，按 ID 绑定图标、语言、风险色和回调。过滤空组后只在相邻可见组之间加分隔线。保留禁用项的场景仍占据原分组。StepToday 使用同一分组规则渲染带副标题的底部面板。隐藏入口不会改变权限或会员规则。录制中的暂停、继续、结束由运行状态决定，不能从配置里删掉结束入口。
 
 ## 弹窗和权限
 
@@ -48,7 +61,7 @@ python3 miaozhi/sport-profiles/generate.py --product steptoday --platform androi
 
 ## 距离播报基准及差异
 
-schema 4 保留必填字段 `distanceReport`。每个绑定生成一个无状态 `distanceReportPolicy`。宿主选择实际档位、显示比例、会员门禁和发声时机。开启播报的用户偏好不会写入预设。
+schema 5 保留必填字段 `distanceReport`。每个绑定生成一个无状态 `distanceReportPolicy`。宿主选择实际档位、显示比例、会员门禁和发声时机。开启播报的用户偏好不会写入预设。
 
 | 产品 | 基准 | 配置与验收 |
 |---|---|---|
@@ -64,7 +77,7 @@ schema 4 保留必填字段 `distanceReport`。每个绑定生成一个无状态
 - Speedometer 在已有定位流运行且未暂停时允许独立播报，不会为播报单独开启后台定位。定位过滤和持久化留在宿主。
 - StepToday 鸿蒙按需请求系统离线发声，沿用 Android 当前隐藏的设置入口。锁屏定位、离线语音包、音频焦点、复录与切换单位需真机验收。
 
-## schema 4 底栏
+## 底栏（自 schema 4 引入，以下为历史增量示例）
 
 保留 schema 3 的产品字段，`schema` 改为 4，并增加 `tabBar`。以 Speedometer 的字段为例。
 
@@ -111,4 +124,4 @@ Android 用窗口上的 SportSystemBars 跟踪叠层。鸿蒙每主窗口持有 
 
 Android 使用 MyTracks premiumRelease、Speedometer prodRelease、StepToday productRelease 的编译与合并检查，单测分别使用 freeDebug、devDebug、devDebug。鸿蒙对前两款用 prod、StepToday 用 default 验证 release，并运行各自的 default 单测。核对 Hypium 测试结果文件中的失败数。真机另测地图选点、快速改选、离开后迟到回调、会员/非会员和定位生命周期。
 
-回退本轮时将各适配提交与配置一起切回 v2.8.0 / v1.8.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。
+回退本轮时将各适配提交与配置一起切回 v2.9.0 / v1.9.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。

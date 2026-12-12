@@ -4,6 +4,38 @@
 
 ---
 
+## 从 `v2.9.0` 升级到 `v2.10.0`
+
+涉及 `:sportcore`、`:sportui` 及 `miaozhi/sport-profiles`。构建配置和行为变更，生成器对旧 schema 有破坏性变更。新增菜单分组与录制动作 API，保留既有弹窗接口。公共全屏地图录制弹窗跟随地图亮暗。未新增权限、依赖或 minSdk 要求。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.9.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.9.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.10.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.10.0")
+```
+
+使用产品预设的宿主从 schema 4 升级到 5，保留其他字段并按[登记表](miaozhi/sport-profiles/README.md)补充 `menus`。本库三份默认预设已更新。核对自定义预设后在库根执行以下命令，`--write` 会重写六个宿主的生成文件。
+
+```sh
+python3 -B miaozhi/sport-profiles/test_generate.py
+python3 -B miaozhi/sport-profiles/generate.py --write
+python3 -B miaozhi/sport-profiles/generate.py
+```
+
+**宿主自查**
+
+- [ ] 同步本地版本，直接使用核心类型时显式依赖 sportcore。旧版生成器与旧预设须一起回退。
+- [ ] 按 ID 绑定操作。验证重排、隐藏空组、空结果、权限和会员拦截、危险动作确认。
+- [ ] 分别切换主题和地图样式，检查弹窗、暂停、继续和结束，确认弹窗关闭后不重复执行。
+
 ## 从 `v2.8.0` 升级到 `v2.9.0`
 
 影响 `:sportcore`、`:sportui`，属于行为变更与构建配置变更。新增无 UI 权限决策、单权限请求、分组菜单、消息框与权限聚合面板。水印相机默认申请和声明了相机权限的拍照打卡改为先告知用途。用户取消时留在当前页，已授权直接继续，再申请时结合本地申请历史与系统状态决定是否显示设置引导。新增资源 `sportui_camera_purpose`。没有新增 Manifest 权限，也没有调整 minSdk。现有水印相机回调保留，宿主接管后自行负责用途说明。

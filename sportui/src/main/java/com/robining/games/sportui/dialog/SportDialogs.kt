@@ -1,5 +1,11 @@
 package com.robining.games.sportui.dialog
 
+import com.robining.games.sportcore.SportMenu
+import com.robining.games.sportui.glass.GlassScene
+import com.robining.games.sportui.glass.glassAppearance
+import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -229,46 +235,10 @@ fun SportGlassPopupMenu(
     val resolvedSurface = surfaceColor ?: if (palette.isLight) Color(0xFFFFFCF5) else Color(0xFF23252A)
     val isLight = resolvedSurface.red * 0.299f + resolvedSurface.green * 0.587f + resolvedSurface.blue * 0.114f > 0.5f
     val itemTextColor = if (isLight) Color(0xFF151519) else Color.White
-    val dividerColor = if (isLight) Color.Black.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.12f)
 
     val menuBody: @Composable ColumnScope.() -> Unit = {
         items.forEachIndexed { index, item ->
-            if (index > 0) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    thickness = 0.5.dp,
-                    color = dividerColor,
-                )
-            }
-            val tint = if (item.destructive) palette.danger else itemTextColor
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 46.dp)
-                    .clickable(role = Role.Button) {
-                        onDismissRequest()
-                        item.onClick()
-                    }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (item.icon != null) {
-                    Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
-                    Spacer(Modifier.width(10.dp))
-                }
-                Text(
-                    text = item.title,
-                    color = tint,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (item.locked) {
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Default.Lock, contentDescription = "Locked", tint = palette.onSurfaceSecondary, modifier = Modifier.size(16.dp))
-                }
-            }
+            PopupRow(item, index > 0, isLight, itemTextColor, null, onDismissRequest)
         }
         content?.invoke(this)
     }
@@ -553,6 +523,104 @@ fun SportPermissionDialog(
                 textDecoration = TextDecoration.Underline,
                 modifier = Modifier.clickable(onClick = onPrivacyClick),
             )
+        }
+    }
+}
+
+
+private data class BoundAction(val item: SportPopupAction, val divider: Boolean)
+
+private fun boundActions(menu: SportMenu, items: List<SportPopupAction>): List<BoundAction> {
+    val actions = items.associateBy { it.id }
+    require(actions.size == items.size) { "Duplicate menu binding" }
+    return menu.resolve(actions.keys).map { BoundAction(actions.getValue(it.id), it.dividerBefore) }
+}
+
+/** Bind local labels and guarded callbacks to a product menu without relying on row indices. */
+@Composable
+fun SportConfiguredPopup(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    menu: SportMenu,
+    items: List<SportPopupAction>,
+    light: Boolean,
+    scene: GlassScene = GlassScene.PAGE,
+    hazeState: HazeState? = LocalSportHazeState.current,
+    drawables: Map<String, Int> = emptyMap(),
+    inWindowOverlay: Boolean = true,
+    alignEnd: Boolean = false,
+) {
+    if (!expanded) return
+    val rows = boundActions(menu, items)
+    if (rows.isEmpty()) {
+        LaunchedEffect(Unit) { onDismissRequest() }
+        return
+    }
+    val appearance = glassAppearance(scene, light)
+    SportGlassPopupMenu(
+        expanded = true,
+        onDismissRequest = onDismissRequest,
+        hazeState = hazeState,
+        alignEnd = alignEnd,
+        surfaceColor = appearance.surfaceColor,
+        inWindowOverlay = inWindowOverlay,
+    ) {
+        rows.forEach { row ->
+            key(row.item.id) {
+                PopupRow(row.item, row.divider, light, appearance.contentColor, drawables[row.item.id], onDismissRequest)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PopupRow(
+    item: SportPopupAction,
+    divider: Boolean,
+    isLight: Boolean,
+    itemTextColor: Color,
+    drawable: Int?,
+    onDismissRequest: () -> Unit,
+) {
+    val palette = LocalSportPalette.current
+    val dividerColor = if (isLight) Color.Black.copy(alpha = 0.09f) else Color.White.copy(alpha = 0.12f)
+    if (divider) {
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            thickness = 0.5.dp,
+            color = dividerColor,
+        )
+    }
+    val tint = if (item.destructive) palette.danger else itemTextColor
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 46.dp)
+            .clickable(role = Role.Button) {
+                onDismissRequest()
+                item.onClick()
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (drawable != null) {
+            Icon(painterResource(drawable), contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(10.dp))
+        } else if (item.icon != null) {
+            Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(
+            text = item.title,
+            color = tint,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (item.locked) {
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Default.Lock, contentDescription = "Locked", tint = palette.onSurfaceSecondary, modifier = Modifier.size(16.dp))
         }
     }
 }

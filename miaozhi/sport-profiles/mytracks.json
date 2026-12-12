@@ -1,5 +1,5 @@
 {
-  "schema": 4,
+  "schema": 5,
   "tabs": [
     "map",
     "dashboard",
@@ -23,5 +23,15 @@
       "labelSize": 11,
       "gap": 2
     }
+  },
+  "menus": {
+    "mapMore": [
+      [
+        "search",
+        "import",
+        "plan",
+        "altitude"
+      ]
+    ]
   }
 }
