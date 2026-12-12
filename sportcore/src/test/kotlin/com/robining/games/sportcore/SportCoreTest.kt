@@ -1,0 +1,59 @@
+package com.robining.games.sportcore
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class SportCoreTest {
+    @Test fun routesAreStableAndValidated() {
+        val routes = mutableListOf("history", "map")
+        val profile = SportProfile(routes, "map", 3, AltitudeAccess.BALANCE_OR_PREMIUM)
+        routes.clear()
+        assertEquals(1, profile.startIndex)
+        assertEquals(listOf(2, 0), profile.tabOrder(listOf("map", "other", "history")))
+        assertTrue(runCatching { profile.tabOrder(listOf("map")) }.isFailure)
+        assertTrue(runCatching { profile.tabOrder(listOf("history", "map", "map")) }.isFailure)
+        for (tabs in listOf(emptyList(), listOf("a", "a"), listOf("a", ""), listOf("b"))) {
+            assertTrue(runCatching { SportProfile(tabs, "a", 1, AltitudeAccess.HOST) }.isFailure)
+        }
+    }
+
+    @Test fun accessIsSeparateFromCounterStorage() {
+        for (access in AltitudeAccess.entries) {
+            val profile = SportProfile(listOf("map"), "map", 2, access)
+            assertTrue(profile.canRecord(false, 1))
+            assertFalse(profile.canRecord(false, 2))
+            assertTrue(profile.canRecord(true, 10))
+            assertTrue(profile.canQueryAltitude(true))
+            assertEquals(access != AltitudeAccess.PREMIUM, profile.canQueryAltitude(false, 1))
+            assertEquals(access == AltitudeAccess.HOST, profile.canQueryAltitude(false))
+        }
+        assertFalse(withinFreeLimit(false, 0, 0))
+        assertFalse(withinFreeLimit(false, -1, 2))
+    }
+
+    @Test fun onlyNewestResultCommitsOnce() {
+        val queries = AltitudeQueryController()
+        val old = queries.begin()
+        val latest = queries.begin()
+        val accepted = mutableListOf<Double?>()
+        assertFalse(queries.complete(old, 12.0) { fail() })
+        assertTrue(queries.complete(latest, 0.0) { accepted.add(it) })
+        assertFalse(queries.complete(latest, 3.0) { fail() })
+        for (value in listOf(-12.0, null, Double.NaN, Double.POSITIVE_INFINITY)) {
+            queries.complete(queries.begin(), value) { accepted.add(it) }
+        }
+        assertEquals(listOf(0.0, -12.0, null, null, null), accepted)
+        val pending = queries.begin()
+        queries.invalidate()
+        assertFalse(queries.complete(pending, 2.0) { fail() })
+        assertTrue(AltitudeQueryController.validPoint(-90.0, 180.0))
+        assertFalse(AltitudeQueryController.validPoint(Double.NaN, 0.0))
+    }
+
+    @Test fun ownershipTracksVisibilityAndRecorder() {
+        assertEquals(WorkoutUiLocationSource.NONE, workoutUiLocationSource(false, true, true, true))
+        assertEquals(WorkoutUiLocationSource.NONE, workoutUiLocationSource(true, true, false, false))
+        assertEquals(WorkoutUiLocationSource.PREVIEW, workoutUiLocationSource(true, true, true, false))
+        assertEquals(WorkoutUiLocationSource.TRACKING_SERVICE, workoutUiLocationSource(true, true, false, true))
+    }
+}

@@ -1,5 +1,9 @@
 # Map provider keys
 
+As of `v2.3.0`, `sportcore` validates coordinate ranges and coordinates altitude requests without a map SDK.
+The host still supplies the map adapter, credentials and coordinate conversion. Move quota and marker writes
+to `onAltitudeResolved` as described in [the upgrade guide](MIGRATION.md).
+
 The `amapmap`, `amaplocation`, `mapboxmap`, `openfreemap`, `osmmap`, and `googlemap` AARs do not contain provider keys.
 Because `:openfreemap` and `:osmmap` currently render through `:mapboxmap`, hosts integrating either module must also configure `MAPBOX_DOWNLOADS_TOKEN` and `mapbox_access_token`.
 The consuming Android application must supply keys for the providers it integrates:

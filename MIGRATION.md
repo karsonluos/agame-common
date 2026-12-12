@@ -4,6 +4,41 @@
 
 ---
 
+## 从 `v2.2.0` 升级到 `v2.3.0`
+
+涉及 `:sportcore`（新增 JVM 模块）、`:sportui`（依赖与行为变更）。整套制品统一升版。原海拔页签名保留，手动选点优先于迟到的自动定位。过期请求、重复回调及非有限海拔不再触发成功回填。业务副作用需要移到最新结果的成功回调。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.2.0")
+```
+
+```kotlin
+SportAltitudeQueryScreen(currentLocation = location, onBack = onBack,
+    onQueryAltitude = { point -> fetch(point)?.also { consumeQuota() } })
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.3.0")
+implementation("com.github.karsonluos.agame-common:sportcore:v2.3.0")
+```
+
+```kotlin
+SportAltitudeQueryScreen(currentLocation = location, onBack = onBack,
+    onQueryAltitude = { point -> fetch(point) },
+    onAltitudeResolved = { _, _ -> consumeQuota() })
+```
+
+宿主自查
+
+- [ ] 同一版本目录锁定全套模块，确认 Maven 仓库包含 sportcore 和 sportui。手工集成 AAR 时补上 sportcore JAR。
+- [ ] 检查海拔页的扣次和标记回写只发生一次，覆盖快速切点、退出、零值、负值和失败重试。
+- [ ] 使用预设的宿主保留原导航索引、记录计数范围及已验证会员来源。此版本不增加权限或修改数据库。
+- [ ] 回退时同时回退宿主绑定与库版本，避免旧页面仍引用新类。
+
 ## 从 `v2.1.1` 升级到 `v2.2.0`（通用轨迹导出、非消耗内购管理、计步源与多语言资源）
 
 本版本为**向后兼容的次版本升级**（不破坏 `v2.1.1` 现有调用），新增并沉淀了以下跨 App 公共能力：

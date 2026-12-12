@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "tabs": [
+    "home",
+    "goals",
+    "workout",
+    "profile"
+  ],
+  "start": "home",
+  "freeTrackLimit": 2,
+  "altitudeAccess": "PREMIUM",
+  "quotas": {
+    "heartRateUses": 3,
+    "activityResets": 2,
+    "freeThemes": 2
+  }
+}

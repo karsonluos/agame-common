@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "tabs": [
+    "map",
+    "dashboard",
+    "history",
+    "markers",
+    "profile"
+  ],
+  "start": "map",
+  "freeTrackLimit": 3,
+  "altitudeAccess": "BALANCE_OR_PREMIUM"
+}

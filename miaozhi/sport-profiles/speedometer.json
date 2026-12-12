@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "tabs": [
+    "speed",
+    "altitude",
+    "map",
+    "compass",
+    "settings"
+  ],
+  "start": "speed",
+  "freeTrackLimit": 2,
+  "altitudeAccess": "PREMIUM"
+}

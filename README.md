@@ -2,6 +2,9 @@
 
 ## 文档索引
 
+- [运动配置与接入验证](miaozhi/sport-profiles/README.md) — v2.3.0 无 UI 核心与六端绑定
+- [运动公共库设计与后续工作](docs/sport-suite/README.md)
+
 - [使用说明文档（USAGE.md）](./USAGE.md) — 模块坐标总览、各能力域接入指南、构建发布与常见问题
 - [升级指南（MIGRATION.md）](./MIGRATION.md) — 版本破坏性变更与老版本迁移步骤
 - [广告 Next-Gen 接入说明（ADS_NEXT_GEN.md）](./ADS_NEXT_GEN.md)

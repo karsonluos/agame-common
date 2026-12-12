@@ -1,5 +1,8 @@
 # Payment offers and discounts
 
+`sportcore` (v2.3.0) accepts the host's entitlement and counter for access decisions.
+Continue to use `ipay` for purchases and restoration. `SportProfile` neither verifies orders nor stores grants.
+
 `IPay.IProductDetail.offers` is the cross-channel source of selectable purchase
 options. Every payment implementation should return at least one
 `IPay.PayOffer` when a product can be purchased, including channels that do not

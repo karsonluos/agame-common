@@ -1,0 +1,5 @@
+apply from: rootProject.file("gradle/kotlin-jvm-common.gradle")
+
+dependencies {
+    testImplementation libs.junit
+}

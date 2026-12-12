@@ -64,6 +64,9 @@ import com.robining.games.sportui.glass.mapGlassSurface
 import com.robining.games.sportui.theme.LocalSportPalette
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import com.robining.games.sportcore.AltitudeQueryController
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 data class SportAltitudeQueryConfig(
@@ -129,6 +132,7 @@ fun SportAltitudeQueryScreen(
     val palette = LocalSportPalette.current
     val haze = remember { HazeState() }
     val scope = rememberCoroutineScope()
+    val queries = remember { AltitudeQueryController() }
 
     var selectedPoint by remember { mutableStateOf(initialPoint) }
     var selectedSource by remember { mutableStateOf<String?>(null) }
@@ -162,7 +166,16 @@ fun SportAltitudeQueryScreen(
         triggerQuotaCallback: Boolean,
     ) {
         pickMode = false
+        autoLoaded = true
+        if (!AltitudeQueryController.validPoint(target.latitude, target.longitude)) {
+            queries.invalidate()
+            loading = false
+            statusMessage = labels.invalidCoordinates
+            return
+        }
         if (!canQuery()) {
+            queries.invalidate()
+            loading = false
             statusMessage = labels.quotaExceededMessage
             if (triggerQuotaCallback) onQuotaExceeded?.invoke()
             return
@@ -175,17 +188,25 @@ fun SportAltitudeQueryScreen(
         if (centerMap) {
             controller.updateCamera(MapCameraUpdate(center = target, zoom = zoom), animate = true)
         }
+        val request = queries.begin()
         scope.launch {
-            val result = runCatching { onQueryAltitude(target) }.getOrNull()
-            loading = false
-            altitudeMeters = result
-            if (result != null) {
-                onAltitudeResolved?.invoke(target, result)
+            val meters = try {
+                onQueryAltitude(target)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
             }
-            statusMessage = when {
-                result == null -> labels.failedText
-                result < 0.0 -> "$sourceName · ${labels.belowSeaLevel}"
-                else -> "$sourceName · ${labels.aboveSeaLevel}"
+            ensureActive()
+            queries.complete(request, meters) { result ->
+                loading = false
+                altitudeMeters = result
+                statusMessage = when {
+                    result == null -> labels.failedText
+                    result < 0.0 -> "$sourceName · ${labels.belowSeaLevel}"
+                    else -> "$sourceName · ${labels.aboveSeaLevel}"
+                }
+                if (result != null) onAltitudeResolved?.invoke(target, result)
             }
         }
     }
@@ -483,7 +504,7 @@ private fun SportCoordinateInputDialog(
                 onClick = {
                     val lat = latText.trim().toDoubleOrNull()
                     val lng = lngText.trim().toDoubleOrNull()
-                    if (lat == null || lng == null || lat !in -90.0..90.0 || lng !in -180.0..180.0) {
+                    if (lat == null || lng == null || !AltitudeQueryController.validPoint(lat, lng)) {
                         invalid = true
                     } else {
                         onConfirm(lat, lng)
