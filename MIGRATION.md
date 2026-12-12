@@ -4,6 +4,40 @@
 
 ---
 
+## 从 `v2.14.0` 升级到 `v2.15.0`
+
+影响 `:sportcore` 与 `:sportui`，属于兼容扩展、构建配置和按需启用的行为变更。旧通知入口仍打开应用通知设置。传入实际渠道 ID 后，单独被关闭的渠道可以直达对应设置。新增 `SportPermissionChecklist` 承担逐项授权、前台复查和设置二次确认。已有 `SportPermissionSwitch` 在已授权只读状态保留主题强调色，仍不能反向撤销。未新增 Manifest 权限、依赖、SDK 门槛或初始化步骤。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.14.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.14.0")
+```
+
+```kotlin
+fun openNotifications(context: android.content.Context) =
+    com.robining.games.sportui.settings.SportPermissionHelper.openNotificationSettings(context)
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.15.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.15.0")
+```
+
+```kotlin
+fun openNotifications(context: android.content.Context, channelId: String) =
+    com.robining.games.sportui.settings.SportPermissionHelper.openNotificationSettings(context, channelId)
+```
+
+**宿主自查**
+
+- [ ] 同步模块版本。使用服务实际创建的渠道 ID，分别验证未创建、单渠道关闭、应用总开关关闭和运行时拒绝。应用内跳转之前解释用途。
+- [ ] 接入[逐项授权清单](USAGE.md#逐项授权清单)时移除原面板的 launcher，保留申请历史、渠道 ID 与产品必选策略。后台定位必须配置前台定位行。
+- [ ] 验证用户取消、快速连续点击、设置返回及系统版本不需要申请的项目。仅点击完成且复查通过才能继续。回退时恢复原面板和无渠道参数入口，再降级坐标。
+
 ## 从 `v2.13.0` 升级到 `v2.14.0`
 
 影响 `:sportui`，属于接口扩展、构建配置和行为变更。`GlassRole` 新增 `DIALOG`，宿主对该枚举的穷尽式 `when` 应补充分支。保留原 `SportPermissionSheet` 签名，新增 `glass` 重载。标题和说明随列表滚动，底部按钮固定，最大宽度 560dp，点击遮罩边缘不再穿透。未增加权限、依赖和初始化步骤。

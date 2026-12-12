@@ -2,6 +2,7 @@ package com.robining.games.sportui.settings
 
 import android.Manifest
 import android.app.Activity
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -58,6 +59,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.robining.games.sportcore.NotificationDestination
+import com.robining.games.sportcore.notificationDestination
 import com.robining.games.sportui.glass.GlassCircleButton
 import com.robining.games.sportui.theme.LocalSportPalette
 
@@ -101,6 +104,21 @@ data class SportPermissionGroup(
     val items: List<SportPermissionItem>,
 )
 
+data class SportNotificationState(
+    val runtimeGranted: Boolean,
+    val appEnabled: Boolean,
+    val channelEnabled: Boolean,
+) {
+    val ready: Boolean get() = runtimeGranted && appEnabled && channelEnabled
+    internal val channelBlockedOnly: Boolean get() =
+        notificationDestination(runtimeGranted, appEnabled, channelEnabled) == NotificationDestination.CHANNEL
+    val status: SportPermissionUiStatus get() = when {
+        ready -> SportPermissionUiStatus.ON
+        runtimeGranted -> SportPermissionUiStatus.NEEDS_SETTINGS
+        else -> SportPermissionUiStatus.OFF
+    }
+}
+
 object SportPermissionHelper {
     fun evaluateStatus(context: Context, kind: SportPermissionKind): SportPermissionUiStatus = when (kind) {
         SportPermissionKind.LOCATION -> {
@@ -125,12 +143,8 @@ object SportPermissionHelper {
                 SportPermissionUiStatus.OFF
             }
         }
-        SportPermissionKind.NOTIFICATION -> {
-            val runtimeGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                isGranted(context, Manifest.permission.POST_NOTIFICATIONS)
-            val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
-            if (runtimeGranted && enabled) SportPermissionUiStatus.ON else SportPermissionUiStatus.OFF
-        }
+        SportPermissionKind.NOTIFICATION ->
+            if (notificationState(context).ready) SportPermissionUiStatus.ON else SportPermissionUiStatus.OFF
         SportPermissionKind.BATTERY_OPTIMIZATION -> {
             if (isIgnoringBatteryOptimizations(context)) SportPermissionUiStatus.ON
             else SportPermissionUiStatus.OFF
@@ -183,17 +197,39 @@ object SportPermissionHelper {
         launchFirst(context, listOf(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS), appDetailsIntent(context)))
     }
 
-    fun openNotificationSettings(context: Context) {
-        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+    fun notificationState(context: Context, channelId: String? = null): SportNotificationState {
+        val runtime = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            isGranted(context, Manifest.permission.POST_NOTIFICATIONS)
+        val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val channel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !channelId.isNullOrBlank()) {
+            context.getSystemService(NotificationManager::class.java)
+                ?.getNotificationChannel(channelId)?.importance != NotificationManager.IMPORTANCE_NONE
+        } else true
+        return SportNotificationState(runtime, enabled, channel)
+    }
+
+    /** Ordered targets for a result launcher. A missing channel is not a blocked channel. */
+    fun notificationSettingsIntents(context: Context, channelId: String? = null): List<Intent> = buildList {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (!channelId.isNullOrBlank() && notificationState(context, channelId).channelBlockedOnly) {
+                add(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, channelId))
+            }
+            add(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                 putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                // Older vendor settings screens still read these keys.
                 putExtra("app_package", context.packageName)
                 putExtra("app_uid", context.applicationInfo.uid)
-            }
-        } else {
-            appDetailsIntent(context)
+            })
         }
-        launchFirst(context, listOf(intent, appDetailsIntent(context)))
+        add(appDetailsIntent(context))
+    }
+
+    fun openNotificationSettings(context: Context) = openNotificationSettings(context, null)
+
+    fun openNotificationSettings(context: Context, channelId: String?) {
+        launchFirst(context, notificationSettingsIntents(context, channelId))
     }
 
     fun openBatterySettings(context: Context) {

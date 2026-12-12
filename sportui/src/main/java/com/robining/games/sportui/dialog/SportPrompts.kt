@@ -12,6 +12,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -105,6 +106,17 @@ fun SportPermissionSwitch(
     enabled: Boolean,
     secondary: Color,
     onEnable: () -> Unit,
+) = PermissionSwitchRow(title, summary, granted, enabled, secondary, MaterialTheme.colorScheme.primary, onEnable)
+
+@Composable
+internal fun PermissionSwitchRow(
+    title: String,
+    summary: String,
+    granted: Boolean,
+    enabled: Boolean,
+    secondary: Color,
+    accent: Color,
+    onEnable: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -114,6 +126,12 @@ fun SportPermissionSwitch(
         }
         Switch(
             checked = granted, enabled = enabled && !granted,
+            // A grant is read-only here. Keep its affirmative color even when input is disabled.
+            colors = SwitchDefaults.colors(
+                disabledCheckedTrackColor = accent,
+                disabledCheckedThumbColor = if (accent.luminance() > 0.18f) Color.Black else Color.White,
+                disabledCheckedBorderColor = Color.Transparent,
+            ),
             onCheckedChange = { if (it) onEnable() },
             modifier = Modifier.semantics { contentDescription = title },
         )
