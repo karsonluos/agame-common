@@ -1,6 +1,6 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.8.0、hgame-common v1.8.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.9.0、hgame-common v1.9.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
@@ -14,6 +14,18 @@
 - MyTracks 的 `countPlannedRoutes` 默认启用，录制与规划行合计 3 条还能新建，达到 4 条拦截。续记直接进入录制，保留分段边界，避免跨中断累加直线距离。
 - Speedometer 的 `overspeedCooldownMs` 默认 3000，保留防抖。`extendedGpx` 打开 UTC 与 Garmin 导出选项。普通 GPX 默认本地时间。
 - StepToday 保留心率 3 次、活动重置 2 次及前 2 个主题。鸿蒙无显式授权时按免费版处理，真实购买与恢复仍需对接。
+
+## 弹窗和权限
+
+规则在 sportcore，系统能力由 Android 宿主或鸿蒙 frame 提供，sportui 负责交互。权限状态、拒绝历史、系统设置入口和文案随系统和语言动态变化，不写入产品 JSON。
+
+| 场景 | 宿主提供 | 公共行为 |
+|---|---|---|
+| 单项申请 | 当前权限、用途、文案与授权后动作 | 已满足直接继续，否则用户确认后申请。取消不启动。需要设置时先提示 |
+| 录制面板 | 行顺序、必选标志、主题色、开关动作 | 必选项未齐或忙碌时禁止继续，可选项不拦截 |
+| 消息和菜单 | 标题、图标、分组、动作与危险色 | 区分取消和确认，禁用项不触发动作 |
+
+MyTracks 和 Speedometer 鸿蒙录制面板仅前台定位必选，开始前另查系统定位开关。Speedometer Android 另有电池、自启动入口。StepToday Android 计步组按系统版本检查运动与通知，后台定位组先检查前台。StepToday 鸿蒙分享、天气和海拔各有用途说明，只请求模糊位置。锻炼仍按现有鸿蒙要求检查精确定位。设备上分别检查部分授权、应用重建、从设置返回和关闭总开关。
 
 ## 使用
 
@@ -99,4 +111,4 @@ Android 用窗口上的 SportSystemBars 跟踪叠层。鸿蒙每主窗口持有 
 
 Android 使用 MyTracks premiumRelease、Speedometer prodRelease、StepToday productRelease 的编译与合并检查，单测分别使用 freeDebug、devDebug、devDebug。鸿蒙对前两款用 prod、StepToday 用 default 验证 release，并运行各自的 default 单测。核对 Hypium 测试结果文件中的失败数。真机另测地图选点、快速改选、离开后迟到回调、会员/非会员和定位生命周期。
 
-回退本轮时将各适配提交与配置一起切回 v2.7.0 / v1.7.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。
+回退本轮时将各适配提交与配置一起切回 v2.8.0 / v1.8.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。

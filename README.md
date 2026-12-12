@@ -2,7 +2,7 @@
 
 ## 文档索引
 
-- [运动配置与接入验证](miaozhi/sport-profiles/README.md) — v2.8.0 无 UI 核心、可配置底栏、系统栏层级、地图与普通玻璃、海拔、播报与六端绑定
+- [运动配置与接入验证](miaozhi/sport-profiles/README.md) — v2.9.0 无 UI 核心、可配置底栏、系统栏层级、地图与普通玻璃、权限申请、弹窗、海拔、播报与六端绑定
 - [运动公共库设计与后续工作](docs/sport-suite/README.md)
 
 - [使用说明文档（USAGE.md）](./USAGE.md) — 模块坐标总览、各能力域接入指南、构建发布与常见问题

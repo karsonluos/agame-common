@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SportCoreTest {
+    @Test fun permissionRoutingRequiresEvidenceBeforeUsingSettings() {
+        assertFalse(needsPermissionSettings(false, false))
+        assertFalse(needsPermissionSettings(true, true))
+        assertTrue(needsPermissionSettings(true, false))
+        assertEquals(PermissionRequestAction.COMPLETE, decidePermissionRequestAction(true, 0, true))
+        assertEquals(PermissionRequestAction.REQUEST_SYSTEM, decidePermissionRequestAction(false, 1, false))
+        assertEquals(PermissionRequestAction.OPEN_SETTINGS, decidePermissionRequestAction(false, 0, false))
+        assertEquals(PermissionRequestAction.OPEN_SETTINGS, decidePermissionRequestAction(false, 1, true))
+    }
+
     @Test fun navigationUsesNativeIdsAfterReordering() {
         val profile = SportProfile(listOf("b", "c", "a"), "c", 1L, AltitudeAccess.HOST)
         val nav = SportNavigation(profile, listOf("a", "b", "c", "hidden"), "b")

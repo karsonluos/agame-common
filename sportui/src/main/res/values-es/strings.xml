@@ -196,4 +196,5 @@
     <string name="sportui_wm_save_failed">No se pudo guardar la foto</string>
     <string name="sportui_wm_locating">Localizando…</string>
     <string name="sportui_wm_flip_camera">Cambiar cámara</string>
+    <string name="sportui_camera_purpose">Permite el acceso a la cámara para hacer una foto. Si cancelas, podrás seguir usando las demás funciones.</string>
 </resources>

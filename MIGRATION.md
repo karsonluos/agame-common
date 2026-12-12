@@ -4,6 +4,31 @@
 
 ---
 
+## 从 `v2.8.0` 升级到 `v2.9.0`
+
+影响 `:sportcore`、`:sportui`，属于行为变更与构建配置变更。新增无 UI 权限决策、单权限请求、分组菜单、消息框与权限聚合面板。水印相机默认申请和声明了相机权限的拍照打卡改为先告知用途。用户取消时留在当前页，已授权直接继续，再申请时结合本地申请历史与系统状态决定是否显示设置引导。新增资源 `sportui_camera_purpose`。没有新增 Manifest 权限，也没有调整 minSdk。现有水印相机回调保留，宿主接管后自行负责用途说明。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.8.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.8.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.9.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.9.0")
+```
+
+**宿主自查**
+
+- [ ] 同步各模块版本。沿用默认相机申请时移除重复的系统申请，保留自定义回调时按 [USAGE](USAGE.md) 的示例显式说明用途。
+- [ ] 检查首次申请、取消、普通拒绝、无法再次弹窗、设置返回未授权、授权后撤销。测试相机无硬件及拍照打卡仅调用外部相机的路径。
+- [ ] 聚合页分别检查必选与可选项，开始前复查权限和定位开关，确认返回设置不会自动开始录制。
+- [ ] 若回退，同时还原宿主对新增 API 的调用及依赖版本。旧版不会读取新偏好。
+
 ## 从 `v2.7.0` 升级到 `v2.8.0`
 
 `:sportui` 行为与构建配置变更。`SportSystemBars` 签名保持，改为每窗口按挂载顺序管理状态栏与导航栏，关闭弹层后采用下层最新颜色。新增内部视图标签资源 `sportui_system_bar_layers`。无权限、minSdk 或预设变更。

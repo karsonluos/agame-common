@@ -1,5 +1,6 @@
 package com.robining.games.sportui.checkin
 
+import com.robining.games.sportui.settings.rememberCameraAccess
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -278,7 +279,7 @@ fun SportCheckInScreen(
             info.requestedPermissions?.contains(Manifest.permission.CAMERA) == true
         }.getOrDefault(false)
     }
-    val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    val cameraAccess = rememberCameraAccess { granted ->
         if (granted) launchSystemCamera(pendingFrontCamera) else onPermissionDenied?.invoke()
     }
     val openSystemCamera: (Boolean) -> Unit = { frontCamera ->
@@ -288,7 +289,7 @@ fun SportCheckInScreen(
         ) {
             launchSystemCamera(frontCamera)
         } else {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            cameraAccess.request()
         }
     }
 

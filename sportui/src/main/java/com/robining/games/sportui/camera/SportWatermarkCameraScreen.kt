@@ -3,7 +3,6 @@ package com.robining.games.sportui.camera
 import android.Manifest
 import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -11,13 +10,9 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
 import android.location.Geocoder
-import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
-import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -59,6 +54,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -76,14 +73,11 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.robining.games.sportui.R
 import com.robining.games.sportui.glass.glassSurface
 import com.robining.games.sportui.i18n.sportWatermarkCameraLabels
+import com.robining.games.sportui.settings.rememberCameraAccess
 import dev.chrisbanes.haze.HazeState
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Date
 import java.util.Locale
@@ -91,6 +85,11 @@ import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class SportWatermarkCaptureResult(
     val appFile: File?,
@@ -135,29 +134,9 @@ fun SportWatermarkCameraScreen(
                 PackageManager.PERMISSION_GRANTED,
         )
     }
-    var requestedOnce by remember { mutableStateOf(false) }
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { isGranted ->
-        granted = isGranted
-    }
-
+    val access = rememberCameraAccess { granted = it }
     fun requestCameraAccess() {
-        if (onRequestCameraPermission != null) {
-            onRequestCameraPermission()
-        } else if (!requestedOnce) {
-            requestedOnce = true
-            permissionLauncher.launch(Manifest.permission.CAMERA)
-        } else {
-            runCatching {
-                context.startActivity(
-                    Intent(
-                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", context.packageName, null),
-                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }
-        }
+        (onRequestCameraPermission ?: access.request).invoke()
     }
 
     LifecycleResumeEffect(context) {
@@ -185,15 +164,10 @@ fun SportWatermarkCameraScreen(
         }
     }
 
+    var checked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!granted) {
-            requestedOnce = true
-            if (onRequestCameraPermission != null) {
-                onRequestCameraPermission()
-            } else {
-                permissionLauncher.launch(Manifest.permission.CAMERA)
-            }
-        }
+        if (!checked && !granted) requestCameraAccess()
+        checked = true
     }
 
     LaunchedEffect(latitude, longitude, address) {
@@ -283,7 +257,7 @@ fun SportWatermarkCameraScreen(
                 if (!granted) {
                     Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 260.dp)) {
                         Text(
-                            labels.openSettings,
+                            if (onRequestCameraPermission != null) labels.openSettings else stringResource(R.string.sportui_permissions_title),
                             color = Color.White,
                             fontSize = 14.sp,
                             modifier = Modifier
