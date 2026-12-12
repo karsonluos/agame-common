@@ -4,6 +4,30 @@
 
 ---
 
+## 从 `v2.18.0` 升级到 `v2.19.0`
+
+`:sportcore` 新增可选的 `RecordingInterval<T>`。这是兼容性 API 扩展。接入的宿主可在没有新定位时按间隔写入最近合格位置。默认行为、权限、依赖、最低 SDK 和数据库结构不变。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.18.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.19.0")
+```
+
+宿主升级自查
+
+- [ ] 统一依赖版本。未接入定时记录的产品无需调整录制逻辑。
+- [ ] 按 [定时记录示例](USAGE.md#定时记录无-ui) 处理首点、暂停、恢复与撤权。定位和定时器使用同一实例，回调延迟时只写一次。
+- [ ] 检查零间隔仍使用原策略，旧轨迹能读取和续记。本版本无需升级表。以后修改持久化结构时同步提升库版本号、注册迁移，并验证旧数据保留。
+
+---
+
 ## 从 `v2.17.0` 升级到 `v2.18.0`
 
 `:sportui` 新增可选单选底部面板。行为变更仅影响接入的页面，其余接口、权限、依赖和最低 SDK 不变。

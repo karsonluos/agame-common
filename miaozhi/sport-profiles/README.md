@@ -1,6 +1,6 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.18.0、hgame-common v1.18.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.19.0、hgame-common v1.19.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
@@ -11,6 +11,7 @@
 **基准**　MyTracks 对照 iOS 8.2，Speedometer 对照 iOS 5.9，StepToday 缺少 iOS 工程，暂用 Android。只有海拔查询统一按 MyTracks Android 的逻辑与交互。
 
 - 所有宿主先进入地图。初次定位缺额度不弹窗，点选地图不平移，输入坐标或主动定位会聚焦。MyTracks 保留标记点回填，初始不送次数，只在最新查询成功后扣非会员余额。其余两款没有余额账本。
+- MyTracks 的定时模式参考 iOS 8.2 的 `recordIntervalTimerTick`。无新定位时可用已确认位置和当前时间写一个点，暂停、关闭定位或撤权后不复用。延迟不追补，零间隔沿用原有距离策略。间隔是用户设置，不写入产品 JSON。Android Room 保持 11，鸿蒙保持 1。
 - MyTracks 的 `countPlannedRoutes` 默认启用，录制与规划行合计 3 条还能新建，达到 4 条拦截。续记直接进入录制，保留分段边界，避免跨中断累加直线距离。
 - Speedometer 的 `overspeedCooldownMs` 默认 3000，保留防抖。`extendedGpx` 打开 UTC 与 Garmin 导出选项。普通 GPX 默认本地时间。
 - StepToday 保留心率 3 次、活动重置 2 次及前 2 个主题。鸿蒙无显式授权时按免费版处理，真实购买与恢复仍需对接。
@@ -36,7 +37,7 @@
 
 ## 弹窗和权限
 
-鸿蒙 v1.18.0 的 MyTracks 和 Speedometer 使用 `SportPermissionCenter`，仅前者配置运动识别，仅后者在权限设置提供可选的广告跟踪授权。鸿蒙保留按功能动态申请，不复刻 iOS 的启动权限引导。两者的 `SportLocationSession` 在启动与回前台时仅检查授权和系统定位状态，用户点击相应横幅时才说明用途或引导设置。广告加载不申请跟踪权限。StepToday 在原权限健康页使用 `PermissionPanelSession`，首次设置仅保留身体指标与每日目标。计步由首页授权按钮触发，通知由启用提醒等入口触发。天气、海拔和分享可接受大概位置，锻炼保留精确位置要求。三者均由宿主提供用途说明，回前台只刷新权限状态，定位服务恢复与开始记录由业务层决定。
+鸿蒙 v1.19.0 的 MyTracks 和 Speedometer 使用 `SportPermissionCenter`，仅前者配置运动识别，仅后者在权限设置提供可选的广告跟踪授权。鸿蒙保留按功能动态申请，不复刻 iOS 的启动权限引导。两者的 `SportLocationSession` 在启动与回前台时仅检查授权和系统定位状态，用户点击相应横幅时才说明用途或引导设置。广告加载不申请跟踪权限。StepToday 在原权限健康页使用 `PermissionPanelSession`，首次设置仅保留身体指标与每日目标。计步由首页授权按钮触发，通知由启用提醒等入口触发。天气、海拔和分享可接受大概位置，锻炼保留精确位置要求。三者均由宿主提供用途说明，回前台只刷新权限状态，定位服务恢复与开始记录由业务层决定。
 
 Android 逐项授权由 `SportPermissionChecklist` 配置。StepToday 的核心组要求运动权限和计步渠道可用，后台定位组要求前台和后台两行均满足。MyTracks 和 Speedometer 的设置页读取各自录制服务的通知渠道，Speedometer 录制面板仍将通知设为可选。宿主引用服务的渠道常量，不在 JSON 中维护副本。
 
