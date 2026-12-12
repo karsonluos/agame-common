@@ -4,6 +4,30 @@
 
 ---
 
+## 从 `v2.10.0` 升级到 `v2.11.0`
+
+影响 `:sportcore`，属于构建配置变更及可选新 API。新增无 UI 的 `recordingAccess` 与 `canOpenRecordedTrack`。旧接口、预设 schema 5、权限、依赖及 minSdk 不变。宿主选择接入后，已读可选提示不能跳过前台定位或系统开关，自动打开详情需等待写入且存在可用轨迹点。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.10.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.10.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.11.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.11.0")
+```
+
+**宿主自查**
+
+- [ ] 同步使用的模块版本。纯逻辑宿主只需 sportcore，参考 [USAGE](USAGE.md)。
+- [ ] 区分已提示与已授权，复查定位开关、拒绝、设置返回、会员失效和快速连点。
+- [ ] 检查快速停止、写入失败、空轨迹、已有详情页和正常保存。回退时同时还原调用与依赖。
+
 ## 从 `v2.9.0` 升级到 `v2.10.0`
 
 涉及 `:sportcore`、`:sportui` 及 `miaozhi/sport-profiles`。构建配置和行为变更，生成器对旧 schema 有破坏性变更。新增菜单分组与录制动作 API，保留既有弹窗接口。公共全屏地图录制弹窗跟随地图亮暗。未新增权限、依赖或 minSdk 要求。

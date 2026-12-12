@@ -1,6 +1,6 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.10.0、hgame-common v1.10.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.11.0、hgame-common v1.11.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
@@ -39,6 +39,19 @@
 | 消息和菜单 | 标题、图标、分组、动作与危险色 | 区分取消和确认，禁用项不触发动作 |
 
 MyTracks 和 Speedometer 鸿蒙录制面板仅前台定位必选，开始前另查系统定位开关。Speedometer Android 另有电池、自启动入口。StepToday Android 计步组按系统版本检查运动与通知，后台定位组先检查前台。StepToday 鸿蒙分享、天气和海拔各有用途说明，只请求模糊位置。锻炼仍按现有鸿蒙要求检查精确定位。设备上分别检查部分授权、应用重建、从设置返回和关闭总开关。
+
+## 录制前检查和保存后跳转
+
+`sportcore.recordingAccess` 只处理定位权限、定位开关和可选项提醒。初次点击待授权或待提示时由宿主展示面板。用户明确点击开始后复查当前状态。授权回调、应用回前台和设置页返回都不自动录制。`optionalReviewed` 只表示已展示可选用途，不能表示已授权。依然通过 `sportProfile.canRecord` 检查会员与记录数。
+
+| 入口 | 平台读取与独有规则 |
+|---|---|
+| Speedometer Android | 普通和面板开始共用同一入口。后台定位、通知和电池优化为可选检查，自启动保留设置入口。数据库队列在建轨迹、写点、写末次统计后才向界面交付 ID。 |
+| Speedometer 鸿蒙 | 仪表、地图、HUD 共用一份操作互斥，按页面生命周期取消失效的后续动作。读取数据库实际数量，缺权限时展示面板。后台定位、通知可选。 |
+| MyTracks 鸿蒙 | 同一权限快照额外读取运动权限。引擎复查定位与会员，规划是否计入额度仍由配置决定。 |
+| MyTracks Android、StepToday 两端 | 沿用原有的分步请求和锻炼模式选择。未强加 Speedometer 权限弹窗。 |
+
+Speedometer iOS 5.9 的 `TabBarViewController.m` 中 `startRecordingPressed`、`recordingButtonPressed`、`stopTracking`、`pushTrackDetailIfPossible` 为入口参考。iOS 判断当前标记坐标。两个移植端检查已保存的轨迹点，避免仅有缓存定位时跳进空详情。最后一次实时定位失效但轨迹已有有效点时仍可进入详情。有效点包含真实的 (0, 0)。结束后仍保留原有记录数据和额度规则。
 
 ## 使用
 
@@ -124,4 +137,4 @@ Android 用窗口上的 SportSystemBars 跟踪叠层。鸿蒙每主窗口持有 
 
 Android 使用 MyTracks premiumRelease、Speedometer prodRelease、StepToday productRelease 的编译与合并检查，单测分别使用 freeDebug、devDebug、devDebug。鸿蒙对前两款用 prod、StepToday 用 default 验证 release，并运行各自的 default 单测。核对 Hypium 测试结果文件中的失败数。真机另测地图选点、快速改选、离开后迟到回调、会员/非会员和定位生命周期。
 
-回退本轮时将各适配提交与配置一起切回 v2.9.0 / v1.9.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。
+回退本轮时将各适配提交与配置一起切回 v2.10.0 / v1.10.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。
