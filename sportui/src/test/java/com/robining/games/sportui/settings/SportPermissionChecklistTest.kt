@@ -7,6 +7,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SportPermissionChecklistTest {
+    @Test fun onlyDisclosedCameraRowsUseTheBuiltInRequest() {
+        val camera = SportPermissionItem(SportPermissionKind.CAMERA, "Camera", "Take marker photos")
+        assertTrue(camera.requestsCameraFromRow())
+        assertFalse(camera.copy(description = "  ").requestsCameraFromRow())
+        assertFalse(camera.copy(onClick = {}).requestsCameraFromRow())
+        assertFalse(camera.copy(kind = NOTIFICATION).requestsCameraFromRow())
+    }
+
     @Test fun onlyTheVisibleDestinationCanLaunch() {
         assertEquals(PermissionRowAction.REQUEST_SYSTEM, checklistAction(true, false, false, false))
         assertEquals(PermissionRowAction.OPEN_SETTINGS, checklistAction(true, false, true, true))

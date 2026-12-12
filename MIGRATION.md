@@ -4,6 +4,45 @@
 
 ---
 
+## 从 `v2.23.0` 升级到 `v2.24.0`
+
+`:sportui` 行为变更。`SportPermissionSettingsScreen` 中，具有非空标题、非空用途且未覆盖 `onClick` 的 `CAMERA` 行现在直接申请系统授权。已授权或系统不再允许申请时打开应用设置。授权回调和返回前台时刷新状态。未配置相机行的宿主不受影响。未新增 Manifest 权限或修改数据库。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.23.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.24.0")
+```
+
+要保留仅打开设置的旧行为，可显式指定动作。
+
+```kotlin
+import com.robining.games.sportui.settings.SportPermissionHelper
+import com.robining.games.sportui.settings.SportPermissionItem
+import com.robining.games.sportui.settings.SportPermissionKind
+
+val cameraRow = SportPermissionItem(
+    kind = SportPermissionKind.CAMERA,
+    title = "相机",
+    description = "用于拍摄标记点照片",
+    onClick = { SportPermissionHelper.openAppSettings(it) },
+)
+```
+
+**宿主自查**
+
+- [ ] 仅实际使用相机且已声明 `android.permission.CAMERA` 的宿主配置此行，按应用语言展示用途。
+- [ ] 打开页面不发起申请，点击本行不重复说明。验证拒绝、授权、系统设置返回和撤销。
+- [ ] 相机授权不启动拍摄，也不影响普通轨迹录制。
+
+---
+
 ## 从 `v2.22.0` 升级到 `v2.23.0`
 
 `:sportui` 行为变更。`SportPermissionChecklist` 在需要系统设置的权限行直接展示 `settingsLabel` 按钮，移除重复的用途弹窗。点击时重新检查授权和前置条件，目标变化只刷新。公共相机弹窗使用独立的 `sportui_camera_access_title`，说明仅描述拍照用途。无接口删除、权限声明、最低 SDK 或数据库变更。

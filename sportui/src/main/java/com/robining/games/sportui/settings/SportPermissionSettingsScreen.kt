@@ -93,9 +93,12 @@ data class SportPermissionItem(
     val showStatus: Boolean = kind != SportPermissionKind.AUTO_START,
     /** Optional custom status evaluator for [SportPermissionKind.CUSTOM] or host overrides. */
     val statusEvaluator: ((Context) -> SportPermissionUiStatus)? = null,
-    /** Optional custom click handler; defaults to opening the matching system or OEM settings page. */
+    /** Overrides the built-in permission or settings action, including a disclosed camera request. */
     val onClick: ((Context) -> Unit)? = null,
 )
+
+internal fun SportPermissionItem.requestsCameraFromRow(): Boolean =
+    kind == SportPermissionKind.CAMERA && onClick == null && title.isNotBlank() && description.isNotBlank()
 
 data class SportPermissionGroup(
     val title: String,
@@ -352,6 +355,9 @@ fun SportPermissionSettingsScreen(
 
     var resumeTick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeTick++ }
+    val cameraAction = if (groups.any { group -> group.items.any { it.requestsCameraFromRow() } }) {
+        rememberCameraRowAction { resumeTick++ }
+    } else null
 
     Column(
         modifier = modifier
@@ -432,6 +438,7 @@ fun SportPermissionSettingsScreen(
                                 .clickable {
                                     when {
                                         item.onClick != null -> item.onClick.invoke(context)
+                                        item.requestsCameraFromRow() -> cameraAction?.invoke()
                                         item.kind == SportPermissionKind.BATTERY_OPTIMIZATION ->
                                             SportPermissionHelper.openBatterySettings(context)
                                         item.kind == SportPermissionKind.AUTO_START ->

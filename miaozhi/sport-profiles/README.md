@@ -1,8 +1,10 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.23.0、hgame-common v1.21.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.24.0、hgame-common v1.22.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 MyTracks 和 Speedometer Android 使用 `SportRecordingLimitDialog` 展示配置中的实录上限。取消或返回后留在原页，仅主动选择升级才打开付费页。
+
+MyTracks 两端在「记录权限」中启用相机行。相机不影响录制准入。Speedometer 与 StepToday 保持 Android v2.23.0、鸿蒙 v1.21.0。
 
 三款应用的权限中心和聚合弹窗在行内展示用途。点击后直接进入本项系统授权或设置。单独的功能入口仍说明用途，标题标明权限或功能，正文只交代使用场景，操作由按钮表达。申请另一项前置权限时，单独检查该项用途是否已说明。
 

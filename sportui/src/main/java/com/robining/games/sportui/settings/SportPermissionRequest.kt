@@ -29,6 +29,34 @@ class SportPermissionRequest internal constructor(
 fun permissionNeedsSettings(activity: Activity, permission: String, requestedBefore: Boolean): Boolean =
     needsPermissionSettings(requestedBefore, ActivityCompat.shouldShowRequestPermissionRationale(activity, permission))
 
+private fun Context.permissionHistory() = getSharedPreferences("sportui_permission_requests", Context.MODE_PRIVATE)
+
+/** A camera row already discloses the purpose. Reuse the photo launcher's denial history. */
+@Composable
+internal fun rememberCameraRowAction(refresh: () -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val permission = Manifest.permission.CAMERA
+    val history = remember(context) { context.permissionHistory() }
+    var waiting by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (permission in grants) history.edit().putBoolean(permission, true).apply()
+        waiting = false
+        refresh()
+    }
+    return {
+        if (!waiting) {
+            val plan = planSportPermissions(context, listOf(permission)) { history.getBoolean(it, false) }
+            if (plan.satisfied || plan.opensSettings) {
+                SportPermissionHelper.openAppSettings(context)
+            } else {
+                waiting = true
+                runCatching { launcher.launch(plan.runtimePermissions.toTypedArray()) }
+                    .onFailure { waiting = false; refresh() }
+            }
+        }
+    }
+}
+
 /** Host provides the localized purpose dialog. Only explicit confirmation may launch a system UI. */
 @Composable
 fun rememberSportPermissionRequest(
@@ -37,7 +65,7 @@ fun rememberSportPermissionRequest(
     rationale: @Composable (settings: Boolean, confirm: () -> Unit, cancel: () -> Unit) -> Unit,
 ): SportPermissionRequest {
     val context = LocalContext.current
-    val history = remember(context) { context.getSharedPreferences("sportui_permission_requests", Context.MODE_PRIVATE) }
+    val history = remember(context) { context.permissionHistory() }
     return rememberSportPermissionGroupRequest(
         permissions = listOf(permission),
         requestedBefore = { history.getBoolean(it, false) },
