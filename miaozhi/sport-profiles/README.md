@@ -1,6 +1,6 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.15.0、hgame-common v1.14.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.15.0、hgame-common v1.15.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
@@ -30,7 +30,7 @@
 
 ## 弹窗和权限
 
-鸿蒙 v1.14.0 的 MyTracks 和 Speedometer 使用 `SportPermissionCenter`，仅前者配置运动识别。StepToday 在原权限健康页使用 `PermissionPanelSession`，首启接受已有大概位置，锻炼保留精确位置要求。三者均由宿主提供用途说明，回前台只刷新权限状态，定位服务恢复与开始记录由业务层决定。
+鸿蒙 v1.15.0 的 MyTracks 和 Speedometer 使用 `SportPermissionCenter`，仅前者配置运动识别，仅后者在权限设置提供可选的广告跟踪授权。鸿蒙保留按功能动态申请，不复刻 iOS 的启动权限引导。两者的 `SportLocationSession` 在启动与回前台时仅检查授权和系统定位状态，用户点击相应横幅时才说明用途或引导设置。广告加载不申请跟踪权限。StepToday 在原权限健康页使用 `PermissionPanelSession`，首启接受已有大概位置，锻炼保留精确位置要求。三者均由宿主提供用途说明，回前台只刷新权限状态，定位服务恢复与开始记录由业务层决定。
 
 Android 逐项授权由 `SportPermissionChecklist` 配置。StepToday 的核心组要求运动权限和计步渠道可用，后台定位组要求前台和后台两行均满足。MyTracks 和 Speedometer 的设置页读取各自录制服务的通知渠道，Speedometer 录制面板仍将通知设为可选。宿主引用服务的渠道常量，不在 JSON 中维护副本。
 
