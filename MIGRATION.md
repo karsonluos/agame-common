@@ -4,6 +4,30 @@
 
 ---
 
+## 从 `v2.21.0` 升级到 `v2.22.0`
+
+`:sportui` 兼容新增 `SportRecordingLimitDialog`。选择接入的宿主有交互行为变更。MyTracks 和 Speedometer 在新建记录达到免费上限时展示可取消的玻璃弹窗，只有选择升级才打开付费页。原 `SportMessageDialog` 行为不变。额度、权限声明、最低 SDK 和数据库结构不变。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.21.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.22.0")
+```
+
+**宿主自查**
+
+- [ ] 对齐同组依赖版本，按 [接入示例](USAGE.md#记录上限弹窗) 替换原有额度提示，移除重复 Toast 和自动跳转。
+- [ ] 由宿主传入免费上限及当前场景明暗。核对普通页、全屏地图、深浅图层与长文案。
+- [ ] 取消、点外部或返回只关闭提示。选择升级时先关闭提示并复核权益。已购用户与续记不受影响。
+
+---
+
 ## 从 `v2.20.0` 升级到 `v2.21.0`
 
 `:sportui` 新增两参数系统栏接口，原单参数接口行为不变。产品预设行为变更仅涉及 MyTracks。免费保留 4 条实录，规划不再占用额度。权限、最低 SDK 与数据库结构不变。

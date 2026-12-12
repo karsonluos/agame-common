@@ -1,6 +1,8 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.21.0、hgame-common v1.20.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.22.0、hgame-common v1.20.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+
+MyTracks 和 Speedometer Android 使用 `SportRecordingLimitDialog` 展示配置中的实录上限。取消或返回后留在原页，仅主动选择升级才打开付费页。StepToday Android 保持 v2.21.0。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
