@@ -30,7 +30,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CameraAlt
@@ -61,7 +60,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.robining.games.sportcore.NotificationDestination
 import com.robining.games.sportcore.notificationDestination
-import com.robining.games.sportui.glass.GlassCircleButton
 import com.robining.games.sportui.theme.LocalSportPalette
 
 enum class SportPermissionUiStatus {
@@ -350,7 +348,7 @@ fun SportPermissionSettingsScreen(
     val context = LocalContext.current
     val palette = LocalSportPalette.current
     val bottomPadding = 40.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val cardColor = if (palette.isLight) palette.surface else palette.surfaceAlt
+    val cardColor = palette.settingsCard
 
     var resumeTick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumeTick++ }
@@ -361,28 +359,11 @@ fun SportPermissionSettingsScreen(
             .background(palette.background)
             .statusBarsPadding(),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
-        ) {
-            GlassCircleButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = palette.onSurface,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Text(
-                text = title,
-                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                color = palette.onSurface,
-                fontSize = 34.sp,
-                lineHeight = 42.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+        SportSettingsHeader(
+            title = title,
+            onBack = onBack,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+        )
 
         Column(
             modifier = Modifier

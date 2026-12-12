@@ -4,6 +4,50 @@
 
 ---
 
+## 从 `v2.15.0` 升级到 `v2.16.0`
+
+影响 `:sportui`，兼容扩展和行为变更。权限中心与语音播报设置页共用普通页面的玻璃返回键，返回说明使用本地化资源，标题增加无障碍标题语义。页面签名不变。行内编辑组件按需接入。未新增依赖、权限、初始化或 SDK 要求。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.15.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.16.0")
+```
+
+已使用 `SportPermissionSettingsScreen` 或 `SportVoiceDistanceScreen` 的宿主保持现有调用。自建设置页可选用以下写法。
+
+```kotlin
+@androidx.compose.runtime.Composable
+fun NumberPreference(
+    title: String,
+    label: String,
+    current: Int,
+    onBack: () -> Unit,
+    save: (Int) -> Unit,
+) {
+    androidx.compose.foundation.layout.Column {
+        com.robining.games.sportui.settings.SportSettingsHeader(title, onBack)
+        com.robining.games.sportui.settings.SportNumberSetting(label, current, onCommit = { input ->
+            input.toIntOrNull()?.takeIf { it >= 0 && it != current }?.let(save)
+        })
+    }
+}
+```
+
+升级自查
+
+- [ ] 公共模块统一到 `v2.16.0`。检查长标题、返回动作、亮暗切换及从地图返回时的系统栏。
+- [ ] 使用行内数字编辑时确认空串、零和超出范围的处理由宿主决定。检查键盘完成、焦点切换和直接返回时不会重复保存。
+- [ ] 保留原业务的单位、购买权限及提醒生效规则。
+
+---
+
 ## 从 `v2.14.0` 升级到 `v2.15.0`
 
 影响 `:sportcore` 与 `:sportui`，属于兼容扩展、构建配置和按需启用的行为变更。旧通知入口仍打开应用通知设置。传入实际渠道 ID 后，单独被关闭的渠道可以直达对应设置。新增 `SportPermissionChecklist` 承担逐项授权、前台复查和设置二次确认。已有 `SportPermissionSwitch` 在已授权只读状态保留主题强调色，仍不能反向撤销。未新增 Manifest 权限、依赖、SDK 门槛或初始化步骤。
