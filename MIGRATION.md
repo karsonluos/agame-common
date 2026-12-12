@@ -4,6 +4,46 @@
 
 ---
 
+## 从 `v2.17.0` 升级到 `v2.18.0`
+
+`:sportui` 新增可选单选底部面板。行为变更仅影响接入的页面，其余接口、权限、依赖和最低 SDK 不变。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.17.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.18.0")
+```
+
+```kotlin
+import androidx.compose.runtime.*
+import com.robining.games.sportui.dialog.SportChoiceSheet
+
+@Composable
+fun IntervalPicker(value: Int, close: () -> Unit, save: (Int) -> Unit) {
+    SportChoiceSheet(
+        title = "间隔", cancelLabel = "取消",
+        options = listOf(0, 15, 60), selected = value,
+        label = { if (it == 0) "关闭" else "$it 秒" },
+        onDismiss = close,
+    ) { seconds ->
+        close()
+        save(seconds)
+    }
+}
+```
+
+- [ ] 所有直接引用的公共模块统一升级。将面板按条件放在根 `Box` 最后，选择和取消都要关闭。
+- [ ] 保留原设置值和会员策略。核对顺序、选中标记、未知旧值、列表滚动和横屏取消。
+- [ ] 验证遮罩、返回和连点不会误写偏好。回退时恢复旧面板及原依赖版本。
+
+---
+
 ## 从 `v2.16.0` 升级到 `v2.17.0`
 
 `:sportcore`、`:sportui` 新增可选接口。接入后的行为变更涉及底图和前景颜色的选择。原布尔接口保持兼容，无新增权限、依赖或 SDK 要求。

@@ -1,6 +1,6 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.17.0、hgame-common v1.17.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.18.0、hgame-common v1.18.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
@@ -36,7 +36,7 @@
 
 ## 弹窗和权限
 
-鸿蒙 v1.17.0 的 MyTracks 和 Speedometer 使用 `SportPermissionCenter`，仅前者配置运动识别，仅后者在权限设置提供可选的广告跟踪授权。鸿蒙保留按功能动态申请，不复刻 iOS 的启动权限引导。两者的 `SportLocationSession` 在启动与回前台时仅检查授权和系统定位状态，用户点击相应横幅时才说明用途或引导设置。广告加载不申请跟踪权限。StepToday 在原权限健康页使用 `PermissionPanelSession`，首次设置仅保留身体指标与每日目标。计步由首页授权按钮触发，通知由启用提醒等入口触发。天气、海拔和分享可接受大概位置，锻炼保留精确位置要求。三者均由宿主提供用途说明，回前台只刷新权限状态，定位服务恢复与开始记录由业务层决定。
+鸿蒙 v1.18.0 的 MyTracks 和 Speedometer 使用 `SportPermissionCenter`，仅前者配置运动识别，仅后者在权限设置提供可选的广告跟踪授权。鸿蒙保留按功能动态申请，不复刻 iOS 的启动权限引导。两者的 `SportLocationSession` 在启动与回前台时仅检查授权和系统定位状态，用户点击相应横幅时才说明用途或引导设置。广告加载不申请跟踪权限。StepToday 在原权限健康页使用 `PermissionPanelSession`，首次设置仅保留身体指标与每日目标。计步由首页授权按钮触发，通知由启用提醒等入口触发。天气、海拔和分享可接受大概位置，锻炼保留精确位置要求。三者均由宿主提供用途说明，回前台只刷新权限状态，定位服务恢复与开始记录由业务层决定。
 
 Android 逐项授权由 `SportPermissionChecklist` 配置。StepToday 的核心组要求运动权限和计步渠道可用，后台定位组要求前台和后台两行均满足。MyTracks 和 Speedometer 的设置页读取各自录制服务的通知渠道，Speedometer 录制面板仍将通知设为可选。宿主引用服务的渠道常量，不在 JSON 中维护副本。
 
@@ -158,3 +158,11 @@ Android 使用 MyTracks premiumRelease、Speedometer prodRelease、StepToday pro
 ### 地图显示由运行时设置决定
 
 产品配置控制入口和能力。图层、系统外观和地图设置属于运行时状态，不写进产品 JSON。Speedometer 参考 iOS 5.9 的 `MapViewController.m`，保留跟随、强制浅色和强制深色。Android 标准 OSM 瓦片固定浅色。鸿蒙继续隐藏地图源切换入口，旧的瓦片样式仍能参与判断。StepToday 暂以 Android 为候选，跟随系统时让底图和栏色使用同一个系统明暗值。MyTracks 本轮仅升级依赖，海拔查询仍以 MyTracks Android 为基准。
+
+### 设置单选面板
+
+两端 `sportui` 提供 `SportChoiceSheet`。选项值、顺序、用途文案、会员校验和持久化留在宿主。配置中的菜单顺序与实际设置值是两个独立概念。
+
+- MyTracks 8.2 对照 `GPSConfigViewController.m`、`AppConfigViewController.m`。13 档间隔、七类单位、主题与语言使用公共面板。Android 距离播报也使用此面板。定位精度仍进入二级页。保留间隔会员入口和深色首次试用。选项与保存检查不覆盖静止时的定时落点。
+- Speedometer 5.9 对照 `SettingAppConfigViewController.m` 和 `Toolbox.m`。主题顺序为自动、浅色、深色，均免费。鸿蒙设置页直接弹出面板，兼容原 ThemePage 路由。iOS 语言入口跳系统设置，两端保留原生应用内选择及各自支持的语言。
+- 鸿蒙 MyTracks 的主题值依次为 4、0、1，Speedometer 依次为 2、1、0。系统语言在 MyTracks 使用空字符串，在 Speedometer 使用 `default`。禁止按列表位置或翻译后的标签写回偏好。
