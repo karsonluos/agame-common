@@ -4,6 +4,30 @@
 
 ---
 
+## 从 `v2.19.0` 升级到 `v2.20.0`
+
+`:sportui` 新增可选的独立玻璃弹窗。接入后 Android 12 及以上会在弹窗显示期间监听跨窗口模糊开关，实时切换降级底色。旧 API、权限、最低 SDK、数据库及原有 Haze 覆盖层不变。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.19.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.20.0")
+```
+
+宿主升级自查
+
+- [ ] 统一版本。使用独立窗口时参照 [接入示例](USAGE.md#独立玻璃弹窗)，宿主继续提供文字、回调与产品色。
+- [ ] 下拉菜单传 dp 偏移，锚定菜单传绝对屏幕像素。底部面板移除重复的导航栏和输入法留白。
+- [ ] 检查返回关闭、亮暗切换、关闭模糊后的可读性。系统授权弹窗仍由系统管理。
+
+---
+
 ## 从 `v2.18.0` 升级到 `v2.19.0`
 
 `:sportcore` 新增可选的 `RecordingInterval<T>`。这是兼容性 API 扩展。接入的宿主可在没有新定位时按间隔写入最近合格位置。默认行为、权限、依赖、最低 SDK 和数据库结构不变。
