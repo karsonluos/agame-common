@@ -18,6 +18,28 @@ class RecordingAccessTest {
         assertEquals(RecordingAccess.READY, recordingAccess(true, true, true, false))
     }
 
+    @Test fun liveMarkerHasNoDefaultAndIgnoresInvalidUpdates() {
+        val marker = RecordingMarker()
+        marker.observe(Double.NaN, 0.0)
+        marker.observe(0.0, 181.0)
+        marker.observe(-91.0, 0.0)
+        assertFalse(marker.hasFix)
+        val beforeStop = marker.hasFix
+        marker.observe(0.0, 0.0)
+        assertFalse(canOpenRecordedTrack(1L, beforeStop, false))
+        marker.observe(0.0, Double.POSITIVE_INFINITY)
+        assertTrue(marker.hasFix)
+        assertFalse(RecordingMarker().hasFix)
+    }
+
+    @Test fun boundariesAreRealCoordinates() {
+        for (lat in listOf(-90.0, 90.0)) for (lon in listOf(-180.0, 180.0)) {
+            val marker = RecordingMarker()
+            marker.observe(lat, lon)
+            assertTrue(marker.hasFix)
+        }
+    }
+
     @Test fun detailOnlyForSavedRouteWithPointAndNoOpenDetail() {
         assertTrue(canOpenRecordedTrack(1L, true, false))
         assertFalse(canOpenRecordedTrack(0L, true, false))

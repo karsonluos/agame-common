@@ -1,6 +1,6 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.11.0、hgame-common v1.11.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.12.0、hgame-common v1.12.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
@@ -51,7 +51,9 @@ MyTracks 和 Speedometer 鸿蒙录制面板仅前台定位必选，开始前另�
 | MyTracks 鸿蒙 | 同一权限快照额外读取运动权限。引擎复查定位与会员，规划是否计入额度仍由配置决定。 |
 | MyTracks Android、StepToday 两端 | 沿用原有的分步请求和锻炼模式选择。未强加 Speedometer 权限弹窗。 |
 
-Speedometer iOS 5.9 的 `TabBarViewController.m` 中 `startRecordingPressed`、`recordingButtonPressed`、`stopTracking`、`pushTrackDetailIfPossible` 为入口参考。iOS 判断当前标记坐标。两个移植端检查已保存的轨迹点，避免仅有缓存定位时跳进空详情。最后一次实时定位失效但轨迹已有有效点时仍可进入详情。有效点包含真实的 (0, 0)。结束后仍保留原有记录数据和额度规则。
+Speedometer iOS 5.9 的 `RootMarkerObj.m` 以无效坐标初始化，`TabBarViewController.m` 的定位回调更新全局标记，`pushTrackDetailIfPossible` 检查标记和详情页状态。两端用 `RecordingMarker` 记录当前进程是否收到过有效定位。它只保留一个布尔值，不保存坐标，不用数据库历史点推断当前位置，也不因暂停、停止或短暂失去信号而清空。停止时锁定该值，保存成功后再决定是否打开详情。没有有效定位时仍按原逻辑保存和计数。真实的 (0, 0) 有效，未定位时的默认零值不算定位。
+
+`TrackRecordingViewController.m` 的 `showRecordActionSheet` 和 `startTrackingPressed` 是速度、海拔、指南针、地图四个录制胶囊的交互基准。录制时显示暂停、结束、取消，暂停时加状态标题并改为继续。结束与普通动作使用相同的文字色。超额先展示原因，用户确认后再打开付费页。横屏 HUD 复用上述录制交互，保留固定深色外观。普通页和全屏地图采用各自的面板材质。
 
 ## 使用
 
@@ -137,4 +139,4 @@ Android 用窗口上的 SportSystemBars 跟踪叠层。鸿蒙每主窗口持有 
 
 Android 使用 MyTracks premiumRelease、Speedometer prodRelease、StepToday productRelease 的编译与合并检查，单测分别使用 freeDebug、devDebug、devDebug。鸿蒙对前两款用 prod、StepToday 用 default 验证 release，并运行各自的 default 单测。核对 Hypium 测试结果文件中的失败数。真机另测地图选点、快速改选、离开后迟到回调、会员/非会员和定位生命周期。
 
-回退本轮时将各适配提交与配置一起切回 v2.10.0 / v1.10.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。
+回退本轮时将各适配提交与配置一起切回 v2.11.0 / v1.11.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。

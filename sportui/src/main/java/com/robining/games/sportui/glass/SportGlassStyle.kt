@@ -1,5 +1,6 @@
 package com.robining.games.sportui.glass
 
+import androidx.compose.runtime.mutableStateOf
 import android.content.Context
 import android.graphics.Matrix
 import android.hardware.Sensor
@@ -427,6 +428,8 @@ fun SportGlassWindow(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val marginPx = with(density) { 16.dp.roundToPx() }
     val gapPx = with(density) { 8.dp.roundToPx() }
+    val pointToAnchor = LocalSportPopupPointer.current && menu && !placeLeftOfAnchor
+    val pointer = remember(anchorBounds) { mutableStateOf<PopupPointer?>(null) }
     var overlaySize by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var overlayRootOffset by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntOffset.Zero) }
     var panelSize by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
@@ -507,6 +510,12 @@ fun SportGlassWindow(
         Box(
             modifier = panelModifier
                 .onSizeChanged { panelSize = it }
+                .then(if (pointToAnchor && anchorBounds != null) {
+                    Modifier.onGloballyPositioned { coords ->
+                        val pos = coords.positionInWindow()
+                        pointer.value = PopupPointer(anchorBounds.center.x - pos.x, pos.y >= anchorBounds.bottom)
+                    }.popupPointer(pointer, resolvedSurface.copy(alpha = fillAlpha))
+                } else Modifier)
                 .glassSurface(
                     shape = shape,
                     hazeState = hazeState,

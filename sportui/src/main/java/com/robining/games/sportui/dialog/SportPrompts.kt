@@ -38,9 +38,11 @@ fun SportMessageDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            if (compact) Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            else Text(title)
+        title = title.takeIf { it.isNotBlank() }?.let { label ->
+            @Composable {
+                if (compact) Text(label, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                else Text(label)
+            }
         },
         text = {
             Text(message, Modifier.verticalScroll(rememberScrollState()),

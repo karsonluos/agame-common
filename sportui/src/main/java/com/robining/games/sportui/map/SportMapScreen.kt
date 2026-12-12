@@ -1,7 +1,6 @@
 package com.robining.games.sportui.map
 
 import com.robining.games.sportui.glass.GlassScene
-import com.robining.games.sportui.glass.glassAppearance
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -80,8 +79,7 @@ import com.robining.games.sportui.glass.LocalSportPopupAnchorBounds
 import com.robining.games.sportui.glass.mapGlassSurface
 import com.robining.games.sportui.glass.mapHeaderActionGlass
 import com.robining.games.sportui.glass.mapStatusBarGlass
-import com.robining.games.sportui.dialog.SportGlassPopupMenu
-import com.robining.games.sportui.tracks.sportRecordingActions
+import com.robining.games.sportui.dialog.SportRecordingPopup
 import com.robining.games.sportui.theme.LocalSportPalette
 import com.robining.games.sportui.tracks.SportRecordActionLabels
 import com.robining.games.sportui.tracks.SportTrackMarkers
@@ -171,7 +169,7 @@ fun SportMapScreen(
     val contentColor = if (isLight) Color(0xFF151519) else Color.White
     val labelColor = if (isLight) Color(0xFF626267) else Color(0xFFC2CDDB)
 
-    var showRecordSheet by remember { mutableStateOf(false) }
+    var showRecordSheet by remember(state.isRecording) { mutableStateOf(false) }
     var recordButtonBounds by remember { mutableStateOf<IntRect?>(null) }
     var layerButtonBounds by remember { mutableStateOf<IntRect?>(null) }
     val followController = rememberSportMapFollowController(
@@ -509,17 +507,13 @@ fun SportMapScreen(
             }
         }
 
-        SportGlassPopupMenu(
+        SportRecordingPopup(
             expanded = showRecordSheet && state.isRecording,
-            onDismissRequest = { showRecordSheet = false },
-            hazeState = hazeState,
-            inWindowOverlay = true,
-            anchorBounds = recordButtonBounds,
-            alignEnd = false,
-            surfaceColor = glassAppearance(GlassScene.FULLSCREEN_MAP, isLight).surfaceColor,
-            items = sportRecordingActions(
-                state.isPaused, recordSheetLabels, onPauseRecording, onResumeRecording, onStopRecording,
-            ),
+            isPaused = state.isPaused, labels = recordSheetLabels,
+            onDismiss = { showRecordSheet = false },
+            onPause = onPauseRecording, onResume = onResumeRecording, onFinish = onStopRecording,
+            light = isLight, scene = GlassScene.FULLSCREEN_MAP,
+            hazeState = hazeState, inWindowOverlay = true, anchorBounds = recordButtonBounds,
         )
     }
 }

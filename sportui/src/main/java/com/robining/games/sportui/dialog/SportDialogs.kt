@@ -1,5 +1,13 @@
 package com.robining.games.sportui.dialog
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import com.robining.games.sportui.glass.LocalSportPopupPointer
+import com.robining.games.sportui.glass.PopupPointer
+import com.robining.games.sportui.glass.popupPointer
+import com.robining.games.sportui.tracks.SportRecordActionLabels
+import com.robining.games.sportui.tracks.sportRecordingActions
 import com.robining.games.sportcore.SportMenu
 import com.robining.games.sportui.glass.GlassScene
 import com.robining.games.sportui.glass.glassAppearance
@@ -199,6 +207,51 @@ fun SportGlassBottomSheet(
     }
 }
 
+/** A recording capsule's anchored actions. The host owns the current session and its labels. */
+@Composable
+fun SportRecordingPopup(
+    expanded: Boolean,
+    isPaused: Boolean,
+    labels: SportRecordActionLabels,
+    onDismiss: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onFinish: () -> Unit,
+    light: Boolean,
+    scene: GlassScene = GlassScene.PAGE,
+    hazeState: HazeState? = LocalSportHazeState.current,
+    anchorBounds: IntRect? = null,
+    inWindowOverlay: Boolean = false,
+    finishDestructive: Boolean = false,
+) {
+    if (!expanded) return
+    val appearance = glassAppearance(scene, light)
+    val actions = sportRecordingActions(isPaused, labels, onPause, onResume, onFinish)
+    CompositionLocalProvider(LocalSportPopupPointer provides true) {
+        SportGlassPopupMenu(
+            expanded = true, onDismissRequest = onDismiss, hazeState = hazeState,
+            inWindowOverlay = inWindowOverlay, anchorBounds = anchorBounds,
+            surfaceColor = appearance.surfaceColor,
+        ) {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (isPaused && labels.paused.isNotBlank()) {
+                    Text(labels.paused, color = appearance.contentColor.copy(alpha = 0.74f),
+                        fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                }
+                actions.forEachIndexed { index, item ->
+                    val row = if (item.destructive && !finishDestructive) item.copy(destructive = false) else item
+                    PopupRow(row, index > 0 || isPaused, light, appearance.contentColor, null, onDismiss)
+                }
+                if (labels.cancel.isNotBlank()) {
+                    PopupRow(SportPopupAction("cancel", labels.cancel, onClick = {}),
+                        true, light, appearance.contentColor, null, onDismiss)
+                }
+            }
+        }
+    }
+}
+
 /** Single item inside [SportGlassPopupMenu]. */
 data class SportPopupAction(
     val id: String,
@@ -264,7 +317,9 @@ fun SportGlassPopupMenu(
 
     val density = LocalDensity.current
     val marginPx = with(density) { 16.dp.roundToPx() }
-    val gapPx = with(density) { 6.dp.roundToPx() }
+    val pointed = LocalSportPopupPointer.current
+    val pointer = remember { mutableStateOf<PopupPointer?>(null) }
+    val gapPx = with(density) { (if (pointed) 1.dp else 6.dp).roundToPx() }
     val sizeModifier = if (width != Dp.Unspecified) {
         modifier.width(width)
     } else {
@@ -292,6 +347,7 @@ fun SportGlassPopupMenu(
                 } else {
                     aboveY.coerceAtLeast(marginPx)
                 }
+                if (pointed) pointer.value = PopupPointer((anchorBounds.center.x - x).toFloat(), y >= anchorBounds.bottom)
                 return IntOffset(x, y)
             }
         },
@@ -300,6 +356,9 @@ fun SportGlassPopupMenu(
     ) {
         Column(
             modifier = sizeModifier
+                .then(if (pointed) Modifier.padding(vertical = 7.dp)
+                    .popupPointer(pointer, resolvedSurface.copy(alpha = if (isLight) 0.92f else 0.88f))
+                    else Modifier)
                 .glassSurface(
                     shape = RoundedCornerShape(22.dp),
                     hazeState = null,

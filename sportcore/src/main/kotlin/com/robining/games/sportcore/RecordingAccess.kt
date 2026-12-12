@@ -16,6 +16,19 @@ public fun recordingAccess(
     else -> RecordingAccess.READY
 }
 
-/** Call after finalization, once the assigned ID and the persisted route are known. */
+/** Process-local marker validity for hosts that navigate based on the last accepted fix.
+ * Never stores coordinates. A timeout, pause or a new session does not erase the marker.
+ * A newly created owner starts without a fix, even if there are points in persistent storage.
+ */
+public class RecordingMarker {
+    public var hasFix: Boolean = false
+        private set
+
+    public fun observe(latitude: Double, longitude: Double) {
+        if (latitude in -90.0..90.0 && longitude in -180.0..180.0) hasFix = true
+    }
+}
+
+/** Call after finalization using the host's chosen point validity at the time of Stop. */
 public fun canOpenRecordedTrack(trackId: Long, hasValidPoint: Boolean, detailVisible: Boolean): Boolean =
     trackId > 0 && hasValidPoint && !detailVisible

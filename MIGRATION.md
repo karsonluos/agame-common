@@ -4,6 +4,30 @@
 
 ---
 
+## 从 `v2.11.0` 升级到 `v2.12.0`
+
+影响 `:sportcore` 与 `:sportui`，属于构建配置及行为变更。新增 `RecordingMarker` 和 `SportRecordingPopup`。`SportMapScreen` 的录制菜单带锚点箭头、暂停标题和取消行，结束采用普通文字色。`SportMessageDialog` 空标题不再留白。原有录制动作工厂和独立 Popover 仍保留既有危险色。未修改权限、minSdk、依赖关系或产品 schema。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.11.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.11.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.12.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.12.0")
+```
+
+**宿主自查**
+
+- [ ] 各模块版本一致。用 `recordSheetLabels` 传本地化标题、动作与取消文案。核对横屏、浅深地图、暂停菜单和点外部关闭。
+- [ ] 自有弹窗若需红色结束操作，按 [USAGE](USAGE.md) 使用 `finishDestructive = true`。检查空标题的消息布局。
+- [ ] 选择使用定位标记时先确认产品规则。验证无定位、信号丢失、应用重启和保存期间才首次定位。回退需还原新 API 调用与版本。
+
 ## 从 `v2.10.0` 升级到 `v2.11.0`
 
 影响 `:sportcore`，属于构建配置变更及可选新 API。新增无 UI 的 `recordingAccess` 与 `canOpenRecordedTrack`。旧接口、预设 schema 5、权限、依赖及 minSdk 不变。宿主选择接入后，已读可选提示不能跳过前台定位或系统开关，自动打开详情需等待写入且存在可用轨迹点。
