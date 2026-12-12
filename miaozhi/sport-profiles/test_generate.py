@@ -16,10 +16,21 @@ class ProfileTest(unittest.TestCase):
             self.assertIn(json.dumps(native[::-1]), ark)
             self.assertIn('tabOrder(' + json.dumps(native), ark)
 
+    def test_cursor_contract(self):
+        for product in HOSTS:
+            cfg = json.loads((ROOT / (product + '.json')).read_text())
+            for source in render(product, cfg):
+                self.assertIn('DistanceReportMode.' + cfg['distanceReport'], source)
+            if product != 'steptoday':
+                with self.assertRaises(ValueError):
+                    render(product, dict(cfg, distanceReport='MILESTONE_INDEX'))
+                for source in render(product, dict(cfg, distanceReport='INTERVAL_BOUNDARY')):
+                    self.assertIn('DistanceReportMode.INTERVAL_BOUNDARY', source)
+
     def test_invalid_inputs(self):
         cfg = json.loads((ROOT / 'steptoday.json').read_text())
         for override in [
-            dict(schema=2), dict(tabs=['home'] * 4), dict(start='removed'),
+            dict(schema=1), dict(distanceReport='CURRENT_DISTANCE'), dict(tabs=['home'] * 4), dict(start='removed'),
             dict(tabs=['home', 1]), dict(freeTrackLimit=-1), dict(freeTrackLimit=True),
             dict(altitudeAccess='HOST'), dict(unknown=True), dict(quotas={}),
             dict(quotas=dict(cfg['quotas'], freeThemes=-1)),

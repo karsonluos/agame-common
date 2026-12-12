@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "tabs": [
     "map",
     "dashboard",
@@ -9,5 +9,6 @@
   ],
   "start": "map",
   "freeTrackLimit": 3,
-  "altitudeAccess": "BALANCE_OR_PREMIUM"
+  "altitudeAccess": "BALANCE_OR_PREMIUM",
+  "distanceReport": "CURRENT_DISTANCE"
 }

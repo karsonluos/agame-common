@@ -1,6 +1,6 @@
 # `agame-common` 使用说明文档
 
-> 当前版本：`v2.3.0` · 坐标分组：`com.github.karsonluos.agame-common`
+> 当前版本：`v2.4.0` · 坐标分组：`com.github.karsonluos.agame-common`
 
 `agame-common` 是一套按能力域拆分的 Android / Kotlin 公共 SDK 集合，采用 **「契约模块（`i*`）+ 厂商实现模块 + 纯 JVM 算法模块」** 的解耦架构：
 
@@ -52,7 +52,7 @@ dependencyResolutionManagement {
 
 ## 2. 模块总览与坐标一览
 
-所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.3.0`）：
+所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.4.0`）：
 
 | 能力域 | Gradle 模块 | Maven `artifactId` | `minSdk` | 自动传递契约 (`api`) | SPI `adapterId` | 说明 |
 |---|---|---|---|---|---|---|
@@ -74,7 +74,7 @@ dependencyResolutionManagement {
 | 地图实现 | `:osmmap` | `osmmap` | 23 | `:imap` | `osm` | OpenStreetMap 栅格底图（内置离线优先本地代理，支持 OpenStreetMap / OpenSeaMap 及宿主注入 Thunderforest Key） |
 | 地图实现 | `:googlemap` | `googlemap` | **24** | `:imap` | `google` | Google Maps SDK 矢量实现（中国区自动做 GCJ-02 边界投影） |
 | 地图实现 | `:amapmap` | `amapmap` | 23 | `:imap` | `amap` | 高德 3D 地图实现（自动 GCJ-02 投影；需宿主显式上报隐私同意） |
-| 运动业务 | `:sportcore` | `sportcore` | JVM | — | — | 无 UI 的 SportProfile、免费额度、定位归属与海拔请求协调 |
+| 运动业务 | `:sportcore` | `sportcore` | JVM | — | — | 无 UI 的 SportProfile、免费额度、定位归属、海拔请求协调与距离播报 |
 | 运动 UI | `:sportui` | `sportui` | 23 | `:imap` | — | 可组合深浅色运动 UI 库（液态玻璃、G-Force、方向卡尺、俯仰角、加速度、音乐、趋势图、地图/设置/引擎选择/离线地图/海拔查询含初始点、地点搜索/收藏点/方向引导、行程记录/列表/详情/三模式回放/循迹返航/多格式导出、语音播报、权限、关于、拍照打卡与多语言资源） |
 | 排行榜 | `:iranking` | `iranking` | 23 | — | — | 排行榜统一契约（`RankingModule` / `LeaderboardAdapter`） |
 | 排行榜实现 | `:gpgsranking` | `gpgsranking` | **24** | `:iranking` | `google-play-games` | Google Play Games Services v2 排行榜实现 |
@@ -83,14 +83,14 @@ dependencyResolutionManagement {
 
 ## 3. 各能力域快速上手
 
-### 运动配置与海拔请求（v2.3.0）
+### 运动配置与海拔请求（v2.4.0）
 
 可单独使用 `sportcore`。`sportui` 通过 implementation 引入该模块，在宿主源码中直接使用类型时显式声明依赖。`sportcore` 使用 JVM 17，无 Compose、Android SDK、定位或商业 SDK 依赖。
 
 ```kotlin
-implementation("com.github.karsonluos.agame-common:sportcore:v2.3.0")
+implementation("com.github.karsonluos.agame-common:sportcore:v2.4.0")
 // 需要 Compose 页面时才添加
-implementation("com.github.karsonluos.agame-common:sportui:v2.3.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.4.0")
 ```
 
 ```kotlin
@@ -109,14 +109,34 @@ val accepted = queries.complete(requestId, 0.0) { meters -> println(meters) }
 
 `AltitudeAccess.HOST` 只适用于已在入口完成判定的宿主。`PREMIUM` 要求会员，`BALANCE_OR_PREMIUM` 也允许有可用余额的非会员。会员与计数由宿主传入，`withinFreeLimit` 不读写账本。`workoutUiLocationSource` 返回 NONE、PREVIEW 或 TRACKING_SERVICE，不自行申请权限或启动采样。[三款应用生成与验证](miaozhi/sport-profiles/README.md)。
 
+### 记录距离与播报
+
+```kotlin
+import com.robining.games.sportcore.*
+
+val policy = DistanceReportPolicy(DistanceReportMode.CURRENT_DISTANCE)
+val tracker = DistanceReportTracker(policy)
+tracker.beginRecording(restored = 35)
+val quiet = tracker.evaluate(40_000.0, interval = 10, unitsPerMeter = 0.001) // null
+val spoken = tracker.evaluate(45_000.0, 10, 0.001) // 45
+tracker.resetProgress() // 仅重置播报进度
+val progress = tracker.progressMeters // 0.0
+
+// 持久化周期序号的宿主可直接评估，不修改传入的游标
+val milestones = DistanceReportPolicy(DistanceReportMode.MILESTONE_INDEX)
+val ordinal = milestones.next(1_800.0, interval = 500, previous = 0.0, baselineMeters = 250.0) // 3
+```
+
+`CURRENT_DISTANCE` 返回满足间隔的当前整数距离，`INTERVAL_BOUNDARY` 返回最新跨过的间隔倍数。两者游标都是显示距离。`MILESTONE_INDEX` 的游标是周期序号。`interval` 使用实际跨度，`unitsPerMeter` 是每米对应的显示单位数。每条记录独占一个 tracker，串行传入已采纳轨迹的累计米数。暂停传 `paused = true`。关闭时传 0 仍更新米数。`resetInterval()` 清游标，`resetProgress()` 从最近一次采纳的位置重新计量。修改设置可递增 `revision`，还原断点时只恢复同一记录、单位与档位的游标。由宿主控制权限、会员门禁、发声和持久化。需等待 TTS 接受后才提交游标的宿主直接用 `policy.next`。
+
 ### 3.1 基础框架（`:frame` / `:miaozhi`）
 
 ```kotlin
 // 通用项目（仅需隐私/UMP 等基础能力，不含妙智游戏资产）
-implementation("com.github.karsonluos.agame-common:frame:v2.3.0")
+implementation("com.github.karsonluos.agame-common:frame:v2.4.0")
 
 // 妙智自有游戏项目（自动传递 :frame，并在启动时自动注入妙智品牌链接、推荐列表与 <queries>）
-implementation("com.github.karsonluos.agame-common:miaozhi:v2.3.0")
+implementation("com.github.karsonluos.agame-common:miaozhi:v2.4.0")
 ```
 
 **通用项目自定义品牌链接与推荐列表（可选）**：
@@ -169,10 +189,10 @@ UmpGdprManager.request(activity) { canRequestAds ->
 
 ```kotlin
 // 推荐：GMA Next-Gen（minSdk >= 24，自动传递 :iads）
-implementation("com.github.karsonluos.agame-common:admob-next-gen:v2.3.0")
+implementation("com.github.karsonluos.agame-common:admob-next-gen:v2.4.0")
 
 // 或传统 AdMob（minSdk >= 23，自动传递 :iads）
-// implementation("com.github.karsonluos.agame-common:ads-admob:v2.3.0")
+// implementation("com.github.karsonluos.agame-common:ads-admob:v2.4.0")
 ```
 
 **Manifest 配置**：
@@ -233,7 +253,7 @@ IAds.showBannerAdIn(bannerContainer, BuildConfig.ADVERT_ID_BANNER)
 
 ```kotlin
 // 自动传递 :ipay，无需额外依赖 :frame
-implementation("com.github.karsonluos.agame-common:gpay:v2.3.0")
+implementation("com.github.karsonluos.agame-common:gpay:v2.4.0")
 // IPay.startPay 需要 FragmentActivity
 implementation("androidx.fragment:fragment-ktx:1.8.9")
 ```
@@ -278,13 +298,13 @@ Key 配置与隐私细则详见 [MAP_KEYS.md](./MAP_KEYS.md)。
 
 ```kotlin
 // Google 混合定位（推荐海外/通用，minSdk >= 24，自动传递 :ilocation，不绑带 :trajectory）
-implementation("com.github.karsonluos.agame-common:googlelocation:v2.3.0")
+implementation("com.github.karsonluos.agame-common:googlelocation:v2.4.0")
 
 // 可选：Mapbox Android 原生 + Fused 混合定位（minSdk >= 24，自动传递 :ilocation，需配置 Mapbox 私有仓库）
-implementation("com.github.karsonluos.agame-common:mapboxlocation:v2.3.0")
+implementation("com.github.karsonluos.agame-common:mapboxlocation:v2.4.0")
 
 // 高德定位（国内场景可选，自动传递 :ilocation，不绑带 :trajectory）
-implementation("com.github.karsonluos.agame-common:amaplocation:v2.3.0")
+implementation("com.github.karsonluos.agame-common:amaplocation:v2.4.0")
 ```
 
 **核心用法**：
@@ -360,7 +380,7 @@ imu.start()
 零 Android 依赖、可直接跑 JVM 单元测试，与 `:ilocation` 相互独立（需要轨迹滤波/测速时显式引入）：
 
 ```kotlin
-implementation("com.github.karsonluos.agame-common:trajectory:v2.3.0")
+implementation("com.github.karsonluos.agame-common:trajectory:v2.4.0")
 ```
 
 **核心能力与调用链路**：
@@ -428,11 +448,11 @@ Key 与隐私配置详见 [MAP_KEYS.md](./MAP_KEYS.md)。
 
 ```kotlin
 // 按需引入一个或多个地图引擎（均通过 api 传递 :imap），支持运行时无缝切换
-implementation("com.github.karsonluos.agame-common:mapboxmap:v2.3.0")
-implementation("com.github.karsonluos.agame-common:openfreemap:v2.3.0")
-implementation("com.github.karsonluos.agame-common:osmmap:v2.3.0")
-implementation("com.github.karsonluos.agame-common:googlemap:v2.3.0") // minSdk >= 24
-implementation("com.github.karsonluos.agame-common:amapmap:v2.3.0")
+implementation("com.github.karsonluos.agame-common:mapboxmap:v2.4.0")
+implementation("com.github.karsonluos.agame-common:openfreemap:v2.4.0")
+implementation("com.github.karsonluos.agame-common:osmmap:v2.4.0")
+implementation("com.github.karsonluos.agame-common:googlemap:v2.4.0") // minSdk >= 24
+implementation("com.github.karsonluos.agame-common:amapmap:v2.4.0")
 ```
 
 **初始化与多引擎 Compose 渲染**：
@@ -554,7 +574,7 @@ val osmStyle = OsmMapStyles.styleSpec(context, sourceKey = OsmTileSources.KEY_OS
 
 ```kotlin
 // minSdk >= 24，自动传递 :iranking
-implementation("com.github.karsonluos.agame-common:gpgsranking:v2.3.0")
+implementation("com.github.karsonluos.agame-common:gpgsranking:v2.4.0")
 ```
 
 ```kotlin
@@ -594,7 +614,7 @@ RankingModule.showAllLeaderboards(activity)
 
 ### 4.2 发布到本地 Maven (`mavenLocal`)
 
-1. 在根目录 `gradle.properties` 中更新 `LIB_VERSION`（例如 `v2.3.0`）；
+1. 在根目录 `gradle.properties` 中更新 `LIB_VERSION`（例如 `v2.4.0`）；
 2. 执行发布：
 
 ```bash
@@ -605,7 +625,7 @@ RankingModule.showAllLeaderboards(activity)
 
 ### 4.3 发布到 JitPack
 
-提交变更并推送对应版本号的 Git Tag（如 `git tag v2.3.0 && git push origin master --tags`），随后在 JitPack 触发对应 Tag 构建。
+提交变更并推送对应版本号的 Git Tag（如 `git tag v2.4.0 && git push origin master --tags`），随后在 JitPack 触发对应 Tag 构建。
 
 ---
 

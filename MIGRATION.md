@@ -4,6 +4,43 @@
 
 ---
 
+## 从 `v2.3.0` 升级到 `v2.4.0`
+
+涉及 `:sportcore` 新增 API、`:miaozhi` 配置生成器 schema 2 和整套构建版本。原有库接口保留。自维护 JSON 必须新增 `distanceReport` 并升级 schema。选择 `CURRENT_DISTANCE` 的宿主在跳点后从实际播报整数继续累计。保留原整档播报的宿主选 `INTERVAL_BOUNDARY`。已有周期序号的宿主选 `MILESTONE_INDEX`，继续单独保存起点和序号。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.3.0")
+```
+
+```kotlin
+val distance = 35900.0
+val latest = kotlin.math.floor(distance / 1000.0 / 10).toInt() * 10 // 30
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.4.0")
+```
+
+```kotlin
+import com.robining.games.sportcore.*
+
+val tracker = DistanceReportTracker(DistanceReportPolicy(DistanceReportMode.CURRENT_DISTANCE))
+val latest = tracker.evaluate(35900.0, 10, 0.001) // 35
+val following = tracker.evaluate(40000.0, 10, 0.001) // null
+```
+
+**宿主自查**
+
+- [ ] 统一更新坐标。使用产品预设时按[三份配置](miaozhi/sport-profiles/README.md)修改并执行 `python3 miaozhi/sport-profiles/generate.py --write`，再去掉 `--write` 检查。
+- [ ] 区分累计米数、显示距离与周期序号。续录测试同一条记录恢复，新记录不得继承旧游标。
+- [ ] 检查暂停、关闭、跨多档、单位切换和手动重置。确认重置只影响播报，原轨迹总里程和历史数据保持不变。
+
+---
+
 ## 从 `v2.2.0` 升级到 `v2.3.0`
 
 涉及 `:sportcore`（新增 JVM 模块）、`:sportui`（依赖与行为变更）。整套制品统一升版。原海拔页签名保留，手动选点优先于迟到的自动定位。过期请求、重复回调及非有限海拔不再触发成功回填。业务副作用需要移到最新结果的成功回调。
