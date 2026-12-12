@@ -5,6 +5,45 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GlassSceneTest {
+    @Test fun coveredMapKeepsItsPlaceWhenThemeChanges() {
+        val layers = SystemBarLayers()
+        val page = Any()
+        val map = Any()
+        val viewer = Any()
+        layers.set(page, true)
+        layers.set(map, false)
+        layers.set(page, false)
+        layers.set(page, true)
+        assertEquals(false, layers.foreground)
+        layers.set(viewer, false)
+        layers.set(map, true)
+        assertEquals(false, layers.foreground)
+        layers.remove(viewer)
+        assertEquals(true, layers.foreground)
+        layers.set(page, false)
+        assertEquals(true, layers.foreground)
+        layers.remove(map)
+        assertEquals(false, layers.foreground)
+        layers.remove(page)
+        assertNull(layers.foreground)
+    }
+
+    @Test fun disposingOldPageCannotOverwriteTheNewPage() {
+        val firstWindow = SystemBarLayers()
+        val secondWindow = SystemBarLayers()
+        val old = Any()
+        val current = Any()
+        firstWindow.set(old, false)
+        firstWindow.set(current, true)
+        secondWindow.set(current, false)
+        firstWindow.remove(old)
+        firstWindow.remove(old)
+        assertEquals(true, firstWindow.foreground)
+        assertEquals(false, secondWindow.foreground)
+        firstWindow.remove(current)
+        assertNull(firstWindow.foreground)
+    }
+
     @Test fun leavingMapRestoresThemeContrast() {
         for (theme in listOf(true, false)) {
             assertEquals(theme, overlayLight(theme))

@@ -1,6 +1,6 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.7.0、hgame-common v1.7.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.8.0、hgame-common v1.8.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
@@ -89,7 +89,7 @@ schema 4 保留必填字段 `distanceReport`。每个绑定生成一个无状态
 | MyTracks | Android 复用磨砂渲染，鸿蒙主题将卡片、菜单、导航传给场景工厂 | 渐变高光、边框、主题颜色和旧设备模糊开关 |
 | StepToday | Android 复用固定描边渲染，鸿蒙使用页面与地图独立配置 | 九套主题、运动地图浅深色与退化底色 |
 
-系统栏与 TabBar 同步取前台背景。普通页面读主题，覆盖全屏的地图读图层。切换地图和普通 Tab 时测试固定亮、固定暗、跟随系统、卫星、混合和瓦片，返回时检查旧页面的异步回调不会盖过当前颜色。MyTracks 保留主题权益边界。StepToday 的九款主题均为深色表面，浅色地图单独使用深色文字与加深的选中强调色。全屏相机、暗色仪表等固定深色背景保留浅色前景。
+Android 用窗口上的 SportSystemBars 跟踪叠层。鸿蒙每主窗口持有 SportSystemBars，显示、更新与隐藏分别调用 show、update、hide，窗口销毁时调用 detach。系统栏与 TabBar 同步取前台背景。普通页面读主题，覆盖全屏的地图读图层。切换地图和普通 Tab 时测试固定亮、固定暗、跟随系统、卫星、混合和瓦片，返回时检查旧页面的异步回调不会盖过当前颜色。MyTracks 保留主题权益边界。StepToday 的九款主题均为深色表面，浅色地图单独使用深色文字与加深的选中强调色。全屏相机、暗色仪表等固定深色背景保留浅色前景。
 
 参考 Speedometer iOS 5.9 的 `MainVC/MapViewController.m`、`TracksVC/TrackMapViewController.m` 和 `MainVC/TabBarViewController.m`，分别核对地图、回放与普通导航材质。与 iOS 的对照按操作与可读性验收。海拔仍以 MyTracks Android 为唯一交互基准。构建只能验证参数和接入，地图底图采样、动态高光和实际对比度需要设备对照。StepToday 暂无 iOS 基线。
 
@@ -99,4 +99,4 @@ schema 4 保留必填字段 `distanceReport`。每个绑定生成一个无状态
 
 Android 使用 MyTracks premiumRelease、Speedometer prodRelease、StepToday productRelease 的编译与合并检查，单测分别使用 freeDebug、devDebug、devDebug。鸿蒙对前两款用 prod、StepToday 用 default 验证 release，并运行各自的 default 单测。核对 Hypium 测试结果文件中的失败数。真机另测地图选点、快速改选、离开后迟到回调、会员/非会员和定位生命周期。
 
-回退本轮时将各适配提交与配置一起切回 v2.6.0 / v1.6.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。
+回退本轮时将各适配提交与配置一起切回 v2.7.0 / v1.7.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。

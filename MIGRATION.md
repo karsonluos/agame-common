@@ -4,6 +4,32 @@
 
 ---
 
+## 从 `v2.7.0` 升级到 `v2.8.0`
+
+`:sportui` 行为与构建配置变更。`SportSystemBars` 签名保持，改为每窗口按挂载顺序管理状态栏与导航栏，关闭弹层后采用下层最新颜色。新增内部视图标签资源 `sportui_system_bar_layers`。无权限、minSdk 或预设变更。
+
+**Before**
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.7.0")
+```
+
+**After**
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.8.0")
+```
+
+```kotlin
+// Compose 页面内容
+SportSystemBars(lightBackground = lightMap)
+if (photoOpen) SportSystemBars(lightBackground = false)
+```
+
+**宿主自查**
+
+- [ ] 同步所有模块版本，保留窗口透明设置，移除同一页面上重复设置图标颜色的副作用。
+- [ ] 检查主题切换、照片查看、地图返回、弹层交错退出及旋转重建。独立窗口分别挂载。
+- [ ] 需要回退时同时还原直接控制窗口的宿主代码与库版本。
+
 ## 从 `v2.6.0` 升级到 `v2.7.0`
 
 - 构建配置变更涉及所有库版本。`:sportcore` 新增无 UI 的 `SportNavigation`，`:sportui` 新增可选 `SportTabBar`。旧 API 保留，权限和 minSdk 不变。
