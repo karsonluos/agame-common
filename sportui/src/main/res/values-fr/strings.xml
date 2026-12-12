@@ -196,5 +196,6 @@
     <string name="sportui_wm_save_failed">Échec de l\'enregistrement</string>
     <string name="sportui_wm_locating">Localisation…</string>
     <string name="sportui_wm_flip_camera">Changer de caméra</string>
-    <string name="sportui_camera_purpose">Autorisez l’accès à la caméra pour prendre une photo. Vous pouvez annuler et utiliser les autres fonctions.</string>
+    <string name="sportui_camera_access_title">Accès à la caméra</string>
+    <string name="sportui_camera_purpose">Pour prendre des photos de pointage et des photos avec filigrane.</string>
 </resources>

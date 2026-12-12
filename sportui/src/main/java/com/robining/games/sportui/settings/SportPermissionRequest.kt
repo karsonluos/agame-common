@@ -115,7 +115,7 @@ fun rememberSportPermissionGroupRequest(
 internal fun rememberCameraAccess(onResult: (Boolean) -> Unit): SportPermissionRequest =
     rememberSportPermissionRequest(Manifest.permission.CAMERA, onResult) { settings, confirm, cancel ->
         SportMessageDialog(
-            title = stringResource(R.string.sportui_wm_camera_permission),
+            title = stringResource(R.string.sportui_camera_access_title),
             message = stringResource(R.string.sportui_camera_purpose),
             confirmLabel = stringResource(if (settings) R.string.sportui_settings else R.string.sportui_continue),
             cancelLabel = stringResource(R.string.sportui_cancel),

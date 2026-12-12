@@ -4,6 +4,30 @@
 
 ---
 
+## 从 `v2.22.0` 升级到 `v2.23.0`
+
+`:sportui` 行为变更。`SportPermissionChecklist` 在需要系统设置的权限行直接展示 `settingsLabel` 按钮，移除重复的用途弹窗。点击时重新检查授权和前置条件，目标变化只刷新。公共相机弹窗使用独立的 `sportui_camera_access_title`，说明仅描述拍照用途。无接口删除、权限声明、最低 SDK 或数据库变更。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.22.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.23.0")
+```
+
+**宿主自查**
+
+- [ ] 同组依赖升级到同一版本，各行完整展示用途，`settingsLabel` 使用当前语言的动作名称。清单无额外说明时传 `hint = ""`。
+- [ ] 只将明确点击的本行视为已说明。独立功能入口保留用途说明，前后台定位分开申请。
+- [ ] 检查普通拒绝、仅可前往设置、已授权和返回后的刷新。返回不能自动继续录制。
+
+---
+
 ## 从 `v2.21.0` 升级到 `v2.22.0`
 
 `:sportui` 兼容新增 `SportRecordingLimitDialog`。选择接入的宿主有交互行为变更。MyTracks 和 Speedometer 在新建记录达到免费上限时展示可取消的玻璃弹窗，只有选择升级才打开付费页。原 `SportMessageDialog` 行为不变。额度、权限声明、最低 SDK 和数据库结构不变。

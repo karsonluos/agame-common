@@ -24,7 +24,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.robining.games.sportcore.PermissionRowAction
 import com.robining.games.sportcore.permissionRowAction
 import com.robining.games.sportui.dialog.PermissionSwitchRow
-import com.robining.games.sportui.dialog.SportMessageDialog
 
 /** One switch with its localized disclosure. Location accepts approximate access. */
 data class SportPermissionCheck(
@@ -58,6 +57,12 @@ internal fun validateChecklist(rows: List<SportPermissionCheck>) {
     }
 }
 
+/** A tap confirms the visible destination only. A stale switch must never open settings. */
+internal fun checklistAction(prerequisiteMet: Boolean, granted: Boolean, settings: Boolean,
+    showedSettings: Boolean): PermissionRowAction =
+    if (settings != showedSettings) PermissionRowAction.REFRESH
+    else permissionRowAction(prerequisiteMet, granted, settings, confirmingSettings = showedSettings)
+
 private data class RowState(val plan: SportPermissionPlan, val prerequisiteMet: Boolean, val settings: Boolean) {
     val granted get() = prerequisiteMet && plan.satisfied && !settings
 }
@@ -89,7 +94,6 @@ fun SportPermissionChecklist(
     validateChecklist(rows)
     val context = LocalContext.current
     val kinds = rows.map { it.kind }
-    var settingsFor by rememberSaveable(kinds) { mutableStateOf<SportPermissionKind?>(null) }
     var waiting by rememberSaveable(kinds) { mutableStateOf<SportPermissionKind?>(null) }
     var closed by remember(kinds) { mutableStateOf(false) }
     var revision by remember { mutableIntStateOf(0) }
@@ -120,13 +124,11 @@ fun SportPermissionChecklist(
         refresh()
     }
     val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
-    fun act(kind: SportPermissionKind, confirming: Boolean) {
-        if (closed || waiting != null || settingsFor != (if (confirming) kind else null)) return
+    fun act(kind: SportPermissionKind) {
+        if (closed || waiting != null) return
         val current = read(kind)
-        settingsFor = null
-        when (permissionRowAction(current.prerequisiteMet, current.granted, current.settings, confirming)) {
-            PermissionRowAction.REFRESH -> refresh()
-            PermissionRowAction.EXPLAIN_SETTINGS -> settingsFor = kind
+        when (checklistAction(current.prerequisiteMet, current.granted, current.settings, states.getValue(kind).settings)) {
+            PermissionRowAction.REFRESH, PermissionRowAction.EXPLAIN_SETTINGS -> refresh()
             PermissionRowAction.REQUEST_SYSTEM -> {
                 waiting = kind
                 runCatching { permissions.launch(current.plan.runtimePermissions.toTypedArray()) }
@@ -142,18 +144,8 @@ fun SportPermissionChecklist(
         }
     }
     if (closed) return
-    val selected = rows.firstOrNull { it.kind == settingsFor }
-    if (selected != null) {
-        SportMessageDialog(
-            title = selected.title, message = selected.purpose, confirmLabel = settingsLabel,
-            cancelLabel = cancelLabel, onConfirm = { act(selected.kind, true) },
-            onDismiss = { if (settingsFor == selected.kind) settingsFor = null },
-            container = container, foreground = foreground, secondary = secondary, accent = accent,
-        )
-        return
-    }
     fun dismiss() {
-        if (!closed && settingsFor == null) {
+        if (!closed) {
             closed = true
             onDismiss()
         }
@@ -171,15 +163,25 @@ fun SportPermissionChecklist(
                 rows.forEach { row ->
                     val state = states.getValue(row.kind)
                     if (!state.prerequisiteMet) row.prerequisiteHint?.let { Text(it, fontSize = 13.sp) }
-                    PermissionSwitchRow(row.title, row.purpose, state.granted,
-                        state.prerequisiteMet && waiting == null, secondary, accent) { act(row.kind, false) }
+                    if (state.settings && state.prerequisiteMet) {
+                        Column {
+                            Text(row.title, color = foreground)
+                            Text(row.purpose, color = secondary)
+                            TextButton(enabled = waiting == null, onClick = { act(row.kind) }) {
+                                Text(settingsLabel, color = accent)
+                            }
+                        }
+                    } else {
+                        PermissionSwitchRow(row.title, row.purpose, state.granted,
+                            state.prerequisiteMet && waiting == null, secondary, accent) { act(row.kind) }
+                    }
                 }
             }
         },
         dismissButton = { TextButton(onClick = ::dismiss) { Text(cancelLabel, color = secondary) } },
         confirmButton = {
             TextButton(enabled = ready && waiting == null, onClick = {
-                if (!closed && waiting == null && settingsFor == null) {
+                if (!closed && waiting == null) {
                     if (rows.all { !it.required || read(it.kind).granted }) {
                         closed = true
                         onDone()

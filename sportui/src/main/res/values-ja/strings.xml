@@ -203,5 +203,6 @@
     <string name="sportui_wm_save_failed">写真の保存に失敗しました</string>
     <string name="sportui_wm_locating">測位中…</string>
     <string name="sportui_wm_flip_camera">カメラ切替</string>
-    <string name="sportui_camera_purpose">写真を撮るにはカメラへのアクセスが必要です。キャンセルしても他の機能は使えます。</string>
+    <string name="sportui_camera_access_title">カメラの使用</string>
+    <string name="sportui_camera_purpose">チェックイン写真や透かし入りの写真を撮影するために使用します。</string>
 </resources>

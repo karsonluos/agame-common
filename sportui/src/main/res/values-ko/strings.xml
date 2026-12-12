@@ -203,5 +203,6 @@
     <string name="sportui_wm_save_failed">사진 저장 실패</string>
     <string name="sportui_wm_locating">위치 확인 중…</string>
     <string name="sportui_wm_flip_camera">카메라 전환</string>
-    <string name="sportui_camera_purpose">사진을 찍으려면 카메라 접근 권한이 필요합니다. 취소해도 다른 기능은 사용할 수 있습니다.</string>
+    <string name="sportui_camera_access_title">카메라 권한</string>
+    <string name="sportui_camera_purpose">체크인 사진과 워터마크 사진을 촬영하는 데 사용합니다.</string>
 </resources>

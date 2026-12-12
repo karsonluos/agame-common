@@ -1,11 +1,21 @@
 package com.robining.games.sportui.settings
 
+import com.robining.games.sportcore.PermissionRowAction
 import android.Manifest.permission.*
 import com.robining.games.sportui.settings.SportPermissionKind.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class SportPermissionChecklistTest {
+    @Test fun onlyTheVisibleDestinationCanLaunch() {
+        assertEquals(PermissionRowAction.REQUEST_SYSTEM, checklistAction(true, false, false, false))
+        assertEquals(PermissionRowAction.OPEN_SETTINGS, checklistAction(true, false, true, true))
+        assertEquals(PermissionRowAction.REFRESH, checklistAction(true, false, true, false))
+        assertEquals(PermissionRowAction.REFRESH, checklistAction(true, false, false, true))
+        assertEquals(PermissionRowAction.REFRESH, checklistAction(false, false, true, true))
+        assertEquals(PermissionRowAction.REFRESH, checklistAction(true, true, false, false))
+    }
+
     private fun row(kind: SportPermissionKind) = SportPermissionCheck(kind, "title", "purpose")
 
     @Test fun locationIsPairedAndBackgroundNeverSharesTheBatch() {

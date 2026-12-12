@@ -212,5 +212,6 @@
     <string name="sportui_wm_save_failed">Failed to save photo</string>
     <string name="sportui_wm_locating">Locating…</string>
     <string name="sportui_wm_flip_camera">Flip Camera</string>
-    <string name="sportui_camera_purpose">Allow camera access to take a photo. You can cancel and keep using other features.</string>
+    <string name="sportui_camera_access_title">Camera access</string>
+    <string name="sportui_camera_purpose">Used to take check-in photos and photos with a watermark.</string>
 </resources>

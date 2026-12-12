@@ -203,5 +203,6 @@
     <string name="sportui_wm_save_failed">儲存照片失敗</string>
     <string name="sportui_wm_locating">定位中…</string>
     <string name="sportui_wm_flip_camera">切換鏡頭</string>
-    <string name="sportui_camera_purpose">需要使用相機拍攝照片。取消後仍可使用其他功能。</string>
+    <string name="sportui_camera_access_title">相機權限</string>
+    <string name="sportui_camera_purpose">用於拍攝打卡照片和浮水印照片。</string>
 </resources>

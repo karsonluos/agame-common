@@ -212,5 +212,6 @@
     <string name="sportui_wm_save_failed">保存失败</string>
     <string name="sportui_wm_locating">定位中…</string>
     <string name="sportui_wm_flip_camera">翻转镜头</string>
-    <string name="sportui_camera_purpose">需要使用相机拍摄照片。取消后仍可使用其他功能。</string>
+    <string name="sportui_camera_access_title">相机权限</string>
+    <string name="sportui_camera_purpose">用于拍摄打卡照片和水印照片。</string>
 </resources>

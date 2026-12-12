@@ -196,5 +196,6 @@
     <string name="sportui_wm_save_failed">Fotoğraf kaydedilemedi</string>
     <string name="sportui_wm_locating">Konum alınıyor…</string>
     <string name="sportui_wm_flip_camera">Kamerayı Çevir</string>
-    <string name="sportui_camera_purpose">Fotoğraf çekmek için kamera erişimi gerekir. İptal ederseniz diğer özellikleri kullanmaya devam edebilirsiniz.</string>
+    <string name="sportui_camera_access_title">Kamera erişimi</string>
+    <string name="sportui_camera_purpose">Giriş fotoğrafları ve filigranlı fotoğraflar çekmek için kullanılır.</string>
 </resources>

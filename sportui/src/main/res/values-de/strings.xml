@@ -196,5 +196,6 @@
     <string name="sportui_wm_save_failed">Foto konnte nicht gespeichert werden</string>
     <string name="sportui_wm_locating">Ortung läuft…</string>
     <string name="sportui_wm_flip_camera">Kamera wechseln</string>
-    <string name="sportui_camera_purpose">Zum Fotografieren ist Kamerazugriff erforderlich. Nach dem Abbrechen bleiben andere Funktionen verfügbar.</string>
+    <string name="sportui_camera_access_title">Kamerazugriff</string>
+    <string name="sportui_camera_purpose">Zum Aufnehmen von Check-in-Fotos und Fotos mit Wasserzeichen.</string>
 </resources>
