@@ -1,6 +1,6 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.12.0、hgame-common v1.12.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.13.0、hgame-common v1.12.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
@@ -31,6 +31,8 @@
 ## 弹窗和权限
 
 规则在 sportcore，系统能力由 Android 宿主或鸿蒙 frame 提供，sportui 负责交互。权限状态、拒绝历史、系统设置入口和文案随系统和语言动态变化，不写入产品 JSON。
+
+Android 三个宿主都通过 `planSportPermissions` 判断下一步。MyTracks 保留前台授权后再提示后台的时序。Speedometer 海拔入口使用 `rememberSportPermissionGroupRequest`，拿到大致位置可继续。StepToday 的天气、海拔等入口允许大致位置，距离追踪和 GPS 诊断要求精确位置。拒绝升级后仍可在接受大致位置的入口继续。各应用沿用原有申请历史，首次选择大致位置与拒绝升级分别处理。
 
 | 场景 | 宿主提供 | 公共行为 |
 |---|---|---|

@@ -1,23 +1,21 @@
 package com.robining.games.sportui.settings
 
 import android.Manifest
-import androidx.compose.ui.res.stringResource
-import com.robining.games.sportui.R
-import com.robining.games.sportui.dialog.SportMessageDialog
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import com.robining.games.sportcore.needsPermissionSettings
+import com.robining.games.sportui.R
+import com.robining.games.sportui.dialog.SportMessageDialog
 
-private tailrec fun Context.activity(): Activity? = when (this) {
+internal tailrec fun Context.activity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.activity()
     else -> null
@@ -39,42 +37,76 @@ fun rememberSportPermissionRequest(
     rationale: @Composable (settings: Boolean, confirm: () -> Unit, cancel: () -> Unit) -> Unit,
 ): SportPermissionRequest {
     val context = LocalContext.current
-    val activity = context.activity()
     val history = remember(context) { context.getSharedPreferences("sportui_permission_requests", Context.MODE_PRIVATE) }
-    var showing by rememberSaveable(permission) { mutableStateOf(false) }
-    var waiting by rememberSaveable(permission) { mutableStateOf(false) }
+    return rememberSportPermissionGroupRequest(
+        permissions = listOf(permission),
+        requestedBefore = { history.getBoolean(it, false) },
+        onRequested = { keys -> history.edit().apply { keys.forEach { putBoolean(it, true) } }.apply() },
+        onResult = onResult,
+        rationale = rationale,
+    )
+}
+
+/** One stable group per launcher. The host owns copy, history and business continuation. */
+@Composable
+fun rememberSportPermissionGroupRequest(
+    permissions: List<String>,
+    acceptAny: Boolean = false,
+    requestedBefore: (String) -> Boolean,
+    onRequested: (Set<String>) -> Unit,
+    onResult: (Boolean) -> Unit,
+    onCancel: () -> Unit = {},
+    rationale: @Composable (settings: Boolean, confirm: () -> Unit, cancel: () -> Unit) -> Unit,
+): SportPermissionRequest {
+    val context = LocalContext.current
+    var showing by rememberSaveable(permissions, acceptAny) { mutableStateOf(false) }
+    var waiting by rememberSaveable(permissions, acceptAny) { mutableStateOf(false) }
+    var upgrading by rememberSaveable(permissions, acceptAny) { mutableStateOf(false) }
     val result by rememberUpdatedState(onResult)
-    fun granted() = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    fun plan() = planSportPermissions(context, permissions, acceptAny, requestedBefore)
     fun finish() {
         if (!waiting) return
         waiting = false
-        result(granted())
+        result(plan().satisfied)
     }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (waiting) history.edit().putBoolean(permission, true).apply()
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (waiting && grants.isNotEmpty()) {
+            recordSportPermissionResult(context, grants, upgrading)
+            onRequested(grants.keys)
+        }
         finish()
     }
     val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { finish() }
     if (showing) {
-        val openSettings = activity != null &&
-            permissionNeedsSettings(activity, permission, history.getBoolean(permission, false))
+        val openSettings = plan().opensSettings
         rationale(openSettings, {
             if (showing && !waiting) {
                 showing = false
-                waiting = true
-                runCatching {
-                    when {
-                        granted() -> finish()
-                        openSettings -> settings.launch(SportPermissionHelper.appDetailsIntent(context))
-                        else -> request.launch(permission)
+                val current = plan()
+                when {
+                    current.satisfied -> result(true)
+                    // A changed destination needs a new explanation before launching either UI.
+                    current.opensSettings != openSettings -> result(false)
+                    else -> {
+                        upgrading = current.upgradingPrecision
+                        waiting = true
+                        runCatching {
+                            if (openSettings) settings.launch(SportPermissionHelper.appDetailsIntent(context))
+                            else request.launch(current.runtimePermissions.toTypedArray())
+                        }.onFailure { finish() }
                     }
-                }.onFailure { finish() }
+                }
             }
-        }, { showing = false })
+        }, {
+            if (showing && !waiting) {
+                showing = false
+                onCancel()
+            }
+        })
     }
     return SportPermissionRequest(showing || waiting) {
         if (!showing && !waiting) {
-            if (granted()) result(true) else showing = true
+            if (plan().satisfied) result(true) else showing = true
         }
     }
 }

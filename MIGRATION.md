@@ -4,6 +4,28 @@
 
 ---
 
+## 从 `v2.12.0` 升级到 `v2.13.0`
+
+影响 `:sportui`，属于构建配置和行为变更。保留单权限 API，系统回调为空时不再写入已申请历史。精确定位申请自动带上粗略定位。首次仅获得大致位置不会被判为拒绝升级精度。未新增 Manifest 权限、依赖或初始化步骤。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.12.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.13.0")
+```
+
+**宿主自查**
+
+- [ ] 所有 Android 模块统一版本，宿主声明实际使用的权限。精确定位需在 Manifest 同时声明粗略定位。独立的后台定位按系统版本和前台授权状态分步处理。
+- [ ] 参照 [同一用途的一组权限](USAGE.md#同一用途的一组权限) 接入。保留原申请历史，确认功能允许大致位置后再选择 `acceptAny = true`。旧版没有单独记录升级拒绝，首次可能需要重新尝试系统申请。
+- [ ] 验证旋转、取消、普通拒绝、保留大致位置、升级精度、设置返回和授权撤销。回退时先恢复原有权限入口，再降级依赖。
+
 ## 从 `v2.11.0` 升级到 `v2.12.0`
 
 影响 `:sportcore` 与 `:sportui`，属于构建配置及行为变更。新增 `RecordingMarker` 和 `SportRecordingPopup`。`SportMapScreen` 的录制菜单带锚点箭头、暂停标题和取消行，结束采用普通文字色。`SportMessageDialog` 空标题不再留白。原有录制动作工厂和独立 Popover 仍保留既有危险色。未修改权限、minSdk、依赖关系或产品 schema。
