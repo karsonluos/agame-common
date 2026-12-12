@@ -4,6 +4,47 @@
 
 ---
 
+## 从 `v2.5.0` 升级到 `v2.6.0`
+
+`:sportui` 新增场景、角色、系统栏和静态磨砂渲染 API。接入后普通页的系统栏与 TabBar 跟随应用主题，全屏地图使用当前底图，离开地图后恢复主题。既有入口保留。构建配置更新为 v2.6.0，无 schema、权限、数据或 minSdk 变更。Speedometer 接入后，深色全屏地图的会员横幅与底栏使用相同底色，轨迹回放跟随地图样式。MyTracks 与 StepToday 保留各自主题及边框参数。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.5.0")
+```
+
+```kotlin
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Modifier
+import com.robining.games.sportui.glass.mapGlassSurface
+
+val mapControl = Modifier.mapGlassSurface(CircleShape, hazeState = null, light = false)
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.6.0")
+```
+
+```kotlin
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Modifier
+import com.robining.games.sportui.glass.*
+
+val mapControl = Modifier.sceneGlass(
+    CircleShape, null, GlassScene.FULLSCREEN_MAP, light = false, role = GlassRole.CONTROL,
+)
+```
+
+**宿主升级自查**
+
+- [ ] 全套依赖使用同版本。保留宿主地图源枚举、主题、会员入口和导航顺序。
+- [ ] 地图主屏、回放、海拔页共用有效地图亮暗。对照浅色应用配深色地图、反向组合、卫星和固定瓦片。核对系统栏与菜单。
+- [ ] 以 `overlayLight` 结果驱动 `SportSystemBars` 和 TabBar，检查切 Tab、前后台切换和地图返回普通页面，避免多处同时设置系统栏。
+- [ ] 普通页面与全屏地图分别检查控制、面板、导航和横幅。无采样时检查降级色、圆角、文字对比度。真机实测滚动和地图拖动时的帧率。
+
 ## 从 `v2.4.0` 升级到 `v2.5.0`
 
 `:frame`、`:sportcore` 新增可选网络接口、输入解析与查询来源。`:sportui` 有行为变更，包括默认图钉、升级提示、输入校验与手动选点时取消旧请求。`:miaozhi` 产品生成器有构建配置变更，schema 2 需升级为 3。库不新增定位权限，使用新客户端会将坐标发给 OpenTopoData，失败后可能发给 Open-Meteo。

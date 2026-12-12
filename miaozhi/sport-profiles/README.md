@@ -1,6 +1,6 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.5.0、hgame-common v1.5.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.6.0、hgame-common v1.6.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
@@ -52,10 +52,25 @@ schema 3 保留必填字段 `distanceReport`。每个绑定生成一个无状态
 - Speedometer 在已有定位流运行且未暂停时允许独立播报，不会为播报单独开启后台定位。定位过滤和持久化留在宿主。
 - StepToday 鸿蒙按需请求系统离线发声，沿用 Android 当前隐藏的设置入口。锁屏定位、离线语音包、音频焦点、复录与切换单位需真机验收。
 
+## 公共 UI 与产品边界
+
+玻璃场景随屏幕内容变化。UI 库接收场景、角色、有效亮暗和可选覆盖，产品配置只负责稳定的业务规则。颜色、系统 API 和品牌控件不能进入 sportcore。缓存中保留的卫星状态不应盖过当前 OSM 的实际瓦片样式。
+
+| 位置 | 规则 | 保留在宿主的选择 |
+|---|---|---|
+| Speedometer 主地图、回放、海拔 | 地图亮暗统一解析。Android 导航和会员横幅使用同场景，鸿蒙浅色导航与横幅保留较实底色 | 地图源与样式枚举、按钮尺寸、仪表覆盖层 |
+| Speedometer 普通页 | 中性玻璃，嵌入缩略图不影响整页 | 全屏仪表等固定深色背景保留浅色前景 |
+| MyTracks | Android 复用磨砂渲染，鸿蒙主题将卡片、菜单、导航传给场景工厂 | 渐变高光、边框、主题颜色和旧设备模糊开关 |
+| StepToday | Android 复用固定描边渲染，鸿蒙使用页面与地图独立配置 | 九套主题、运动地图浅深色与退化底色 |
+
+系统栏与 TabBar 同步取前台背景。普通页面读主题，覆盖全屏的地图读图层。切换地图和普通 Tab 时测试固定亮、固定暗、跟随系统、卫星、混合和瓦片，返回时检查旧页面的异步回调不会盖过当前颜色。MyTracks 保留主题权益边界。StepToday 的九款主题均为深色表面，浅色地图单独使用深色文字与加深的选中强调色。全屏相机、暗色仪表等固定深色背景保留浅色前景。
+
+参考 Speedometer iOS 5.9 的 `MainVC/MapViewController.m`、`TracksVC/TrackMapViewController.m` 和 `MainVC/TabBarViewController.m`，分别核对地图、回放与普通导航材质。与 iOS 的对照按操作与可读性验收。海拔仍以 MyTracks Android 为唯一交互基准。构建只能验证参数和接入，地图底图采样、动态高光和实际对比度需要设备对照。StepToday 暂无 iOS 基线。
+
 ## 验证及回退
 
 先执行 `./gradlew publishToMavenLocal`，再在 hgame-common 根目录运行 `bash scripts/build-and-publish.sh --version-only`。鸿蒙宿主按本机现有分版本 HAR 路径锁定，在其他机器上对应调整用户目录，并运行 `ohpm install --all`。本地发布不等于远端发布。
 
 Android 使用 MyTracks premiumRelease、Speedometer prodRelease、StepToday productRelease 的编译与合并检查，单测分别使用 freeDebug、devDebug、devDebug。鸿蒙对前两款用 prod、StepToday 用 default 验证 release，并运行各自的 default 单测。核对 Hypium 测试结果文件中的失败数。真机另测地图选点、快速改选、离开后迟到回调、会员/非会员和定位生命周期。
 
-回退本轮时将各适配提交与配置一起切回 v2.4.0 / v1.4.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。
+回退本轮时将各适配提交与配置一起切回 v2.5.0 / v1.5.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。

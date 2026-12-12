@@ -1,5 +1,7 @@
 package com.robining.games.sportui.map
 
+import com.robining.games.sportui.glass.GlassScene
+import com.robining.games.sportui.glass.glassAppearance
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -271,9 +273,10 @@ fun SportAltitudeQueryScreen(
     val resolvedStyle = mapStyle ?: MapStyleSpec.Standard(
         if (lightMap) MapAppearance.LIGHT else MapAppearance.DARK,
     )
-    val mapContentColor = if (lightMap) Color(0xFF151519) else Color.White
+    val appearance = glassAppearance(GlassScene.FULLSCREEN_MAP, lightMap)
+    val mapContentColor = appearance.contentColor
     val mapSecondaryColor = if (lightMap) Color(0xFF626267) else Color(0xFFC2CDDB)
-    val mapButtonSurface = if (lightMap) Color(0xFFFFFCF5) else Color(0xFF294765)
+    val mapButtonSurface = appearance.surfaceColor
     val mapMenuSurface = if (lightMap) Color.White else Color(0xFF232730)
 
     Box(

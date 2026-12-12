@@ -405,7 +405,7 @@ fun SportGlassWindow(
 ) {
     BackHandler(onBack = onDismissRequest)
     val palette = LocalSportPalette.current
-    val resolvedSurface = surfaceColor ?: if (palette.isLight) Color(0xFFFFFCF5) else Color(0xFF23252A)
+    val resolvedSurface = surfaceColor ?: glassAppearance(GlassScene.PAGE, palette.isLight).surfaceColor
     val isLight = resolvedSurface.luminance() > 0.5f
     val fillAlpha = if (hazeState != null) {
         if (isLight) 0.38f else 0.32f
@@ -552,7 +552,7 @@ fun GlassDropdownMenu(
 ) {
     if (!expanded) return
     val palette = LocalSportPalette.current
-    val resolvedSurface = surfaceColor ?: if (palette.isLight) Color(0xFFFFFCF5) else Color(0xFF23252A)
+    val resolvedSurface = surfaceColor ?: glassAppearance(GlassScene.PAGE, palette.isLight).surfaceColor
     val isLight = resolvedSurface.luminance() > 0.5f
     val shape = RoundedCornerShape(22.dp)
     if (inWindowOverlay) {
@@ -622,12 +622,12 @@ fun Modifier.mapGlassSurface(
     hazeState: HazeState?,
     light: Boolean,
     panel: Boolean = false,
-): Modifier = liquidGlassSurface(
+): Modifier = sceneGlass(
     shape = shape,
     hazeState = hazeState,
+    scene = GlassScene.FULLSCREEN_MAP,
     light = light,
-    tintColor = if (light) Color(0xFFFFFCF5) else Color(0xFF294765),
-    panel = panel,
+    role = if (panel) GlassRole.PANEL else GlassRole.CONTROL,
 )
 
 fun Modifier.mapStatusBarGlass(hazeState: HazeState?, light: Boolean): Modifier {

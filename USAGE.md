@@ -1,6 +1,6 @@
 # `agame-common` 使用说明文档
 
-> 当前版本：`v2.5.0` · 坐标分组：`com.github.karsonluos.agame-common`
+> 当前版本：`v2.6.0` · 坐标分组：`com.github.karsonluos.agame-common`
 
 `agame-common` 是一套按能力域拆分的 Android / Kotlin 公共 SDK 集合，采用 **「契约模块（`i*`）+ 厂商实现模块 + 纯 JVM 算法模块」** 的解耦架构：
 
@@ -52,7 +52,7 @@ dependencyResolutionManagement {
 
 ## 2. 模块总览与坐标一览
 
-所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.5.0`）：
+所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.6.0`）：
 
 | 能力域 | Gradle 模块 | Maven `artifactId` | `minSdk` | 自动传递契约 (`api`) | SPI `adapterId` | 说明 |
 |---|---|---|---|---|---|---|
@@ -83,14 +83,14 @@ dependencyResolutionManagement {
 
 ## 3. 各能力域快速上手
 
-### 运动配置与海拔请求（v2.5.0）
+### 运动配置与海拔请求（v2.6.0）
 
 可单独使用 `sportcore`。`sportui` 通过 implementation 引入该模块，在宿主源码中直接使用类型时显式声明依赖。`sportcore` 使用 JVM 17，无 Compose、Android SDK、定位或商业 SDK 依赖。
 
 ```kotlin
-implementation("com.github.karsonluos.agame-common:sportcore:v2.5.0")
+implementation("com.github.karsonluos.agame-common:sportcore:v2.6.0")
 // 需要 Compose 页面时才添加
-implementation("com.github.karsonluos.agame-common:sportui:v2.5.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.6.0")
 ```
 
 ```kotlin
@@ -133,7 +133,7 @@ val ordinal = milestones.next(1_800.0, interval = 500, previous = 0.0, baselineM
 
 `AltitudeQueryController.parseCoordinate` 校验十进制度数的格式，`validPoint` 判断经纬度范围。`AltitudeSource` 定义视角和额度提示。`AUTOMATIC` 首次定位缩放 13.5，额度不足只显示状态。`MAP` 保持视角，`INPUT`、`CURRENT`、`MARKER` 聚焦 15.5，手动查询可弹升级提示。
 
-只需网络能力时可单独依赖 `implementation("com.github.karsonluos.agame-common:frame:v2.5.0")`。由宿主核对用户授权、网络权限、第三方坐标传输告知和权益，传入 WGS84 经纬度。请求先访问 OpenTopoData SRTM30m，再尝试 Open-Meteo，最多三轮。无效输入或失败返回 null，取消向调用方传播。
+只需网络能力时可单独依赖 `implementation("com.github.karsonluos.agame-common:frame:v2.6.0")`。由宿主核对用户授权、网络权限、第三方坐标传输告知和权益，传入 WGS84 经纬度。请求先访问 OpenTopoData SRTM30m，再尝试 Open-Meteo，最多三轮。无效输入或失败返回 null，取消向调用方传播。
 
 ```kotlin
 import com.robining.games.frame.network.queryElevationMeters
@@ -143,14 +143,36 @@ suspend fun lookup(lat: Double, lon: Double): Double? = queryElevationMeters(lat
 
 Compose 宿主给 `SportAltitudeQueryScreen` 传 `onQueryAltitude = { queryElevationMeters(it.latitude, it.longitude) }`。未提供 `markerForPoint` 时显示默认图钉。提供 `onUpgradeClick` 且省略 `onQuotaExceeded` 时由公共页处理额度弹窗。通过 `canQuery` 提供实时权益，只在 `onAltitudeResolved` 扣除非会员余额或回写绑定点。手动选点会使上一请求失效。
 
+#### 场景化玻璃
+
+`:sportui` 的 `GlassScene.PAGE` 适用于普通页面，`FULLSCREEN_MAP` 适用于全屏地图上方的浮层。`GlassRole` 支持 CONTROL、PANEL、NAVIGATION、BANNER。非全屏页面仅嵌入地图缩略图时仍按普通页面处理。主题色由宿主覆盖，不写入无 UI 的 `sportcore`。
+
+```kotlin
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Modifier
+import com.robining.games.sportui.glass.*
+import dev.chrisbanes.haze.HazeState
+
+fun navigationGlass(map: Boolean, light: Boolean, haze: HazeState?): Modifier {
+    val scene = if (map) GlassScene.FULLSCREEN_MAP else GlassScene.PAGE
+    return Modifier.sceneGlass(CircleShape, haze, scene, light, GlassRole.NAVIGATION)
+}
+```
+
+地图传入 `resolveMapGlassLight(themeLight, styleLight, satellite, tilesLight)` 的结果。地图样式跟随系统时 `styleLight` 传 null，不使用专用瓦片时 `tilesLight` 传 null。固定瓦片优先于保留的卫星层状态。`glassAppearance(scene, light)` 给出表面色与前景色。`sceneGlass` 的 `appearance` 可以覆盖表面色和透明度，文本与图标由调用方用 `contentColor` 着色。
+
+页面根部用 `val light = overlayLight(themeLight, mapLight.takeIf { fullScreenMap })`，把同一个 `light` 传给 `SportSystemBars(light)`、导航胶囊、图标和文字。传入 true 表示背景浅，系统前景使用深色。退出页面会恢复进入前的状态栏和系统导航栏。普通页面包括内嵌地图预览，不应继承隐藏地图的底图模式。一个窗口同一时刻只让前台页面设置系统栏。
+
+需要固定描边的产品用 `frostedGlassSurface`。指定实际着色、降级色、边框画刷，可选高光和旧设备模糊。Haze 采样层放在浮层下方，避免文字和图标参与模糊。`hazeState = null` 可直接测试无采样的表现。示例与验收项见[六端映射](miaozhi/sport-profiles/README.md)。
+
 ### 3.1 基础框架（`:frame` / `:miaozhi`）
 
 ```kotlin
 // 通用项目（仅需隐私/UMP 等基础能力，不含妙智游戏资产）
-implementation("com.github.karsonluos.agame-common:frame:v2.5.0")
+implementation("com.github.karsonluos.agame-common:frame:v2.6.0")
 
 // 妙智自有游戏项目（自动传递 :frame，并在启动时自动注入妙智品牌链接、推荐列表与 <queries>）
-implementation("com.github.karsonluos.agame-common:miaozhi:v2.5.0")
+implementation("com.github.karsonluos.agame-common:miaozhi:v2.6.0")
 ```
 
 **通用项目自定义品牌链接与推荐列表（可选）**：
@@ -203,10 +225,10 @@ UmpGdprManager.request(activity) { canRequestAds ->
 
 ```kotlin
 // 推荐：GMA Next-Gen（minSdk >= 24，自动传递 :iads）
-implementation("com.github.karsonluos.agame-common:admob-next-gen:v2.5.0")
+implementation("com.github.karsonluos.agame-common:admob-next-gen:v2.6.0")
 
 // 或传统 AdMob（minSdk >= 23，自动传递 :iads）
-// implementation("com.github.karsonluos.agame-common:ads-admob:v2.5.0")
+// implementation("com.github.karsonluos.agame-common:ads-admob:v2.6.0")
 ```
 
 **Manifest 配置**：
@@ -267,7 +289,7 @@ IAds.showBannerAdIn(bannerContainer, BuildConfig.ADVERT_ID_BANNER)
 
 ```kotlin
 // 自动传递 :ipay，无需额外依赖 :frame
-implementation("com.github.karsonluos.agame-common:gpay:v2.5.0")
+implementation("com.github.karsonluos.agame-common:gpay:v2.6.0")
 // IPay.startPay 需要 FragmentActivity
 implementation("androidx.fragment:fragment-ktx:1.8.9")
 ```
@@ -312,13 +334,13 @@ Key 配置与隐私细则详见 [MAP_KEYS.md](./MAP_KEYS.md)。
 
 ```kotlin
 // Google 混合定位（推荐海外/通用，minSdk >= 24，自动传递 :ilocation，不绑带 :trajectory）
-implementation("com.github.karsonluos.agame-common:googlelocation:v2.5.0")
+implementation("com.github.karsonluos.agame-common:googlelocation:v2.6.0")
 
 // 可选：Mapbox Android 原生 + Fused 混合定位（minSdk >= 24，自动传递 :ilocation，需配置 Mapbox 私有仓库）
-implementation("com.github.karsonluos.agame-common:mapboxlocation:v2.5.0")
+implementation("com.github.karsonluos.agame-common:mapboxlocation:v2.6.0")
 
 // 高德定位（国内场景可选，自动传递 :ilocation，不绑带 :trajectory）
-implementation("com.github.karsonluos.agame-common:amaplocation:v2.5.0")
+implementation("com.github.karsonluos.agame-common:amaplocation:v2.6.0")
 ```
 
 **核心用法**：
@@ -394,7 +416,7 @@ imu.start()
 零 Android 依赖、可直接跑 JVM 单元测试，与 `:ilocation` 相互独立（需要轨迹滤波/测速时显式引入）：
 
 ```kotlin
-implementation("com.github.karsonluos.agame-common:trajectory:v2.5.0")
+implementation("com.github.karsonluos.agame-common:trajectory:v2.6.0")
 ```
 
 **核心能力与调用链路**：
@@ -462,11 +484,11 @@ Key 与隐私配置详见 [MAP_KEYS.md](./MAP_KEYS.md)。
 
 ```kotlin
 // 按需引入一个或多个地图引擎（均通过 api 传递 :imap），支持运行时无缝切换
-implementation("com.github.karsonluos.agame-common:mapboxmap:v2.5.0")
-implementation("com.github.karsonluos.agame-common:openfreemap:v2.5.0")
-implementation("com.github.karsonluos.agame-common:osmmap:v2.5.0")
-implementation("com.github.karsonluos.agame-common:googlemap:v2.5.0") // minSdk >= 24
-implementation("com.github.karsonluos.agame-common:amapmap:v2.5.0")
+implementation("com.github.karsonluos.agame-common:mapboxmap:v2.6.0")
+implementation("com.github.karsonluos.agame-common:openfreemap:v2.6.0")
+implementation("com.github.karsonluos.agame-common:osmmap:v2.6.0")
+implementation("com.github.karsonluos.agame-common:googlemap:v2.6.0") // minSdk >= 24
+implementation("com.github.karsonluos.agame-common:amapmap:v2.6.0")
 ```
 
 **初始化与多引擎 Compose 渲染**：
@@ -588,7 +610,7 @@ val osmStyle = OsmMapStyles.styleSpec(context, sourceKey = OsmTileSources.KEY_OS
 
 ```kotlin
 // minSdk >= 24，自动传递 :iranking
-implementation("com.github.karsonluos.agame-common:gpgsranking:v2.5.0")
+implementation("com.github.karsonluos.agame-common:gpgsranking:v2.6.0")
 ```
 
 ```kotlin
@@ -628,7 +650,7 @@ RankingModule.showAllLeaderboards(activity)
 
 ### 4.2 发布到本地 Maven (`mavenLocal`)
 
-1. 在根目录 `gradle.properties` 中更新 `LIB_VERSION`（例如 `v2.5.0`）；
+1. 在根目录 `gradle.properties` 中更新 `LIB_VERSION`（例如 `v2.6.0`）；
 2. 执行发布：
 
 ```bash
@@ -639,7 +661,7 @@ RankingModule.showAllLeaderboards(activity)
 
 ### 4.3 发布到 JitPack
 
-提交变更并推送对应版本号的 Git Tag（如 `git tag v2.5.0 && git push origin master --tags`），随后在 JitPack 触发对应 Tag 构建。
+提交变更并推送对应版本号的 Git Tag（如 `git tag v2.6.0 && git push origin master --tags`），随后在 JitPack 触发对应 Tag 构建。
 
 ---
 
