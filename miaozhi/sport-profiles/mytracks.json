@@ -9,7 +9,7 @@
   ],
   "start": "map",
   "freeTrackLimit": 4,
-  "countPlannedRoutes": true,
+  "countPlannedRoutes": false,
   "altitudeAccess": "BALANCE_OR_PREMIUM",
   "distanceReport": "CURRENT_DISTANCE",
   "tabBar": {

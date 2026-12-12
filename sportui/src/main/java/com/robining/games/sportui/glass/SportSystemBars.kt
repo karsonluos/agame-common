@@ -18,13 +18,15 @@ private tailrec fun Context.hostActivity(): Activity? = when (this) {
     else -> null
 }
 
+internal data class BarBackgrounds(val status: Boolean, val navigation: Boolean)
+
 /** Only a newly mounted layer takes precedence. Recomposition changes its value in place. */
 internal class SystemBarLayers {
-    private val layers = linkedMapOf<Any, Boolean>()
-    val foreground: Boolean? get() = layers.values.lastOrNull()
+    private val layers = linkedMapOf<Any, BarBackgrounds>()
+    val foreground: BarBackgrounds? get() = layers.values.lastOrNull()
 
-    fun set(owner: Any, light: Boolean) {
-        layers[owner] = light
+    fun set(owner: Any, light: Boolean, navigationLight: Boolean = light) {
+        layers[owner] = BarBackgrounds(light, navigationLight)
     }
 
     fun remove(owner: Any) {
@@ -41,6 +43,12 @@ private class WindowBars(
 /** The last mounted screen controls this window. Closing it reveals the latest underlying theme. */
 @Composable
 fun SportSystemBars(lightBackground: Boolean) {
+    SportSystemBars(lightBackground, lightBackground)
+}
+
+/** For mixed surfaces such as a dark cover photo above a light page. */
+@Composable
+fun SportSystemBars(lightStatusBackground: Boolean, lightNavigationBackground: Boolean) {
     val view = LocalView.current
     if (view.isInEditMode) return
     val window = (view.parent as? DialogWindowProvider)?.window ?: view.context.hostActivity()?.window ?: return
@@ -60,8 +68,8 @@ fun SportSystemBars(lightBackground: Boolean) {
                 controller.isAppearanceLightStatusBars = bars.initialStatus
                 controller.isAppearanceLightNavigationBars = bars.initialNavigation
             } else if (light != before) {
-                controller.isAppearanceLightStatusBars = light
-                controller.isAppearanceLightNavigationBars = light
+                controller.isAppearanceLightStatusBars = light.status
+                controller.isAppearanceLightNavigationBars = light.navigation
             }
         }
     }
@@ -71,11 +79,11 @@ fun SportSystemBars(lightBackground: Boolean) {
             controller.isAppearanceLightStatusBars, controller.isAppearanceLightNavigationBars,
         ).also { decor.setTag(key, it) }
         val before = bars.layers.foreground
-        bars.layers.set(owner, lightBackground)
+        bars.layers.set(owner, lightStatusBackground, lightNavigationBackground)
         val light = bars.layers.foreground
         if (light != null && light != before) {
-            controller.isAppearanceLightStatusBars = light
-            controller.isAppearanceLightNavigationBars = light
+            controller.isAppearanceLightStatusBars = light.status
+            controller.isAppearanceLightNavigationBars = light.navigation
         }
     }
 }

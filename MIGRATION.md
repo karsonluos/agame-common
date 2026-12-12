@@ -4,6 +4,38 @@
 
 ---
 
+## 从 `v2.20.0` 升级到 `v2.21.0`
+
+`:sportui` 新增两参数系统栏接口，原单参数接口行为不变。产品预设行为变更仅涉及 MyTracks。免费保留 4 条实录，规划不再占用额度。权限、最低 SDK 与数据库结构不变。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.20.0")
+```
+
+```kotlin
+SportSystemBars(lightBackground = pageLight)
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.21.0")
+```
+
+```kotlin
+SportSystemBars(lightStatusBackground = pageLight && !darkCoverVisible, lightNavigationBackground = pageLight)
+```
+
+宿主升级自查
+
+- [ ] 统一库版本。仅上下背景不同的页面需要传入第二个值，检查关闭覆盖层能还原两种颜色。
+- [ ] 使用 MyTracks 预设时执行 `python3 -B miaozhi/sport-profiles/generate.py --product mytracks --write`，两端绑定应生成 `countPlannedRoutes = false`。3 条实录加多条规划时仍可新建，4 条实录后再新建需升级，续记不受影响。
+- [ ] 验证品牌头图、普通设置和全屏地图分别按实际背景取色。
+
+---
+
 ## 从 `v2.19.0` 升级到 `v2.20.0`
 
 `:sportui` 新增可选的独立玻璃弹窗。接入后 Android 12 及以上会在弹窗显示期间监听跨窗口模糊开关，实时切换降级底色。旧 API、权限、最低 SDK、数据库及原有 Haze 覆盖层不变。

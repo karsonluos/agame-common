@@ -29,6 +29,19 @@ class GlassSceneTest {
         }
     }
 
+    @Test fun headerAndNavigationRestoreIndependentlyAfterDismissal() {
+        val layers = SystemBarLayers()
+        val page = Any()
+        val overlay = Any()
+        layers.set(page, false, true)
+        assertEquals(BarBackgrounds(false, true), layers.foreground)
+        layers.set(overlay, false)
+        layers.set(page, true, false)
+        assertEquals(BarBackgrounds(false, false), layers.foreground)
+        layers.remove(overlay)
+        assertEquals(BarBackgrounds(true, false), layers.foreground)
+    }
+
     @Test fun coveredMapKeepsItsPlaceWhenThemeChanges() {
         val layers = SystemBarLayers()
         val page = Any()
@@ -38,16 +51,16 @@ class GlassSceneTest {
         layers.set(map, false)
         layers.set(page, false)
         layers.set(page, true)
-        assertEquals(false, layers.foreground)
+        assertEquals(BarBackgrounds(false, false), layers.foreground)
         layers.set(viewer, false)
         layers.set(map, true)
-        assertEquals(false, layers.foreground)
+        assertEquals(BarBackgrounds(false, false), layers.foreground)
         layers.remove(viewer)
-        assertEquals(true, layers.foreground)
+        assertEquals(BarBackgrounds(true, true), layers.foreground)
         layers.set(page, false)
-        assertEquals(true, layers.foreground)
+        assertEquals(BarBackgrounds(true, true), layers.foreground)
         layers.remove(map)
-        assertEquals(false, layers.foreground)
+        assertEquals(BarBackgrounds(false, false), layers.foreground)
         layers.remove(page)
         assertNull(layers.foreground)
     }
@@ -62,8 +75,8 @@ class GlassSceneTest {
         secondWindow.set(current, false)
         firstWindow.remove(old)
         firstWindow.remove(old)
-        assertEquals(true, firstWindow.foreground)
-        assertEquals(false, secondWindow.foreground)
+        assertEquals(BarBackgrounds(true, true), firstWindow.foreground)
+        assertEquals(BarBackgrounds(false, false), secondWindow.foreground)
         firstWindow.remove(current)
         assertNull(firstWindow.foreground)
     }

@@ -28,7 +28,7 @@
 | 场景 ID | 参考版本和证据 | 输入或动作 | 期望 | 两端判定 |
 |---|---|---|---|---|
 | MT.resume.day | 8.2 / MyTracksDelegate.stopTracking | 昨天 5 km，今天续记 1 km | 原记录累计 6 km，原日期新增 1 km，避免在今天重复计入 | 待双端测试 |
-| MT.limit | 8.2 / newTrackPressed 与两端判断不同 | 3 条记录，再加入规划行，分别尝试新建 | 比较是否放行、是否计入规划、提示文案 | 规则待核，禁止静默切换 |
+| MT.limit | 8.2 / newTrackPressed 与两端判断不同 | 3 条记录，再加入规划行，分别尝试新建 | 比较是否放行、是否计入规划、提示文案 | 已确认双端保留 4 条实录。规划不占额度，续记不拦截 |
 | SP.start | 5.9 / TrackRecordingViewController | 免费 0、1、2 条，记录中再点按钮 | 前两种可新建，2 条拦截；已在记录时展示会话操作 | 安卓待回归，鸿蒙绑定待核 |
 | SP.dial | 5.9 / DashboardLauncher | 首启、非首启同款第 3/4 次、换款、会员 | 首启不扣，非首启第 4 次拦截，换款独立，会员放行 | 待双端测试 |
 | ST.owner | Android 候选 / WorkoutLocationOwnershipTest | 预览 → 开始 → 切首页 → 返回 → 停止 | 只有一个持续定位源，运动离页继续，停止不关日常计步 | 鸿蒙只作后续适配验证 |
