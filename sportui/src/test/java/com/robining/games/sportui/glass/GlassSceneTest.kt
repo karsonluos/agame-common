@@ -5,6 +5,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GlassSceneTest {
+    @Test fun mapAppearanceAndOverlayReadTheSameVisibleLayer() {
+        assertEquals(com.robining.games.map.MapAppearance.HYBRID, resolveMapAppearance(true, hybrid = true))
+        assertEquals(com.robining.games.map.MapAppearance.SATELLITE, resolveMapAppearance(true, satellite = true))
+        for (light in listOf(true, false)) {
+            val appearance = resolveMapAppearance(!light, !light, hybrid = true, tilesLight = light)
+            assertEquals(light, appearance == com.robining.games.map.MapAppearance.LIGHT)
+            assertEquals(light, resolveMapGlassLight(!light, !light, satellite = true, tilesLight = light))
+        }
+    }
+
     @Test fun permissionDialogsAreReadableOverTheScrimInEitherScene() {
         assertTrue(GlassRole.DIALOG.isPanel)
         for (light in listOf(true, false)) {

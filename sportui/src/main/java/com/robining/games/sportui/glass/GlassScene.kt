@@ -1,5 +1,8 @@
 package com.robining.games.sportui.glass
 
+import com.robining.games.map.MapAppearance
+import com.robining.games.sportcore.MapSurface
+import com.robining.games.sportcore.resolveMapSurface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -15,7 +18,21 @@ fun resolveMapGlassLight(
     styleLight: Boolean? = null,
     satellite: Boolean = false,
     tilesLight: Boolean? = null,
-): Boolean = tilesLight ?: if (satellite) false else styleLight ?: themeLight
+): Boolean = resolveMapSurface(themeLight, styleLight, satellite, tilesLight = tilesLight) == MapSurface.LIGHT
+
+/** Resolve once for map rendering and controls. A tile provider still supplies its own style URI. */
+fun resolveMapAppearance(
+    themeLight: Boolean,
+    styleLight: Boolean? = null,
+    satellite: Boolean = false,
+    hybrid: Boolean = false,
+    tilesLight: Boolean? = null,
+): MapAppearance = when (resolveMapSurface(themeLight, styleLight, satellite, hybrid, tilesLight)) {
+    MapSurface.LIGHT -> MapAppearance.LIGHT
+    MapSurface.DARK -> MapAppearance.DARK
+    MapSurface.SATELLITE -> MapAppearance.SATELLITE
+    MapSurface.HYBRID -> MapAppearance.HYBRID
+}
 
 fun glassAppearance(scene: GlassScene, light: Boolean): GlassSurfaceAppearance =
     GlassSurfaceAppearance(

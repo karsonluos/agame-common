@@ -4,6 +4,35 @@
 
 ---
 
+## 从 `v2.16.0` 升级到 `v2.17.0`
+
+`:sportcore`、`:sportui` 新增可选接口。接入后的行为变更涉及底图和前景颜色的选择。原布尔接口保持兼容，无新增权限、依赖或 SDK 要求。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.16.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.17.0")
+```
+
+```kotlin
+val mapStyle = com.robining.games.sportui.glass.resolveMapAppearance(
+    themeLight = true, styleLight = null, hybrid = true
+)
+val lightMap = mapStyle == com.robining.games.map.MapAppearance.LIGHT
+```
+
+- [ ] 所有直接引用的公共模块统一升级。仅需规则时单独使用 `sportcore:v2.17.0` 的 `resolveMapSurface`。
+- [ ] 用同一设置快照驱动地图与覆盖层，验证卫星、混合、切换瓦片后返回、主题变化、地图重建与退出后普通页面栏色。
+- [ ] 若需回退，先还原宿主对新 API 的调用，再统一恢复旧版依赖。
+
+---
+
 ## 从 `v2.15.0` 升级到 `v2.16.0`
 
 影响 `:sportui`，兼容扩展和行为变更。权限中心与语音播报设置页共用普通页面的玻璃返回键，返回说明使用本地化资源，标题增加无障碍标题语义。页面签名不变。行内编辑组件按需接入。未新增依赖、权限、初始化或 SDK 要求。
