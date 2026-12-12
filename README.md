@@ -2,7 +2,7 @@
 
 ## 文档索引
 
-- [运动配置与接入验证](miaozhi/sport-profiles/README.md) — v2.4.0 无 UI 核心、距离播报与六端绑定
+- [运动配置与接入验证](miaozhi/sport-profiles/README.md) — v2.5.0 无 UI 核心、统一海拔页、播报与六端绑定
 - [运动公共库设计与后续工作](docs/sport-suite/README.md)
 
 - [使用说明文档（USAGE.md）](./USAGE.md) — 模块坐标总览、各能力域接入指南、构建发布与常见问题

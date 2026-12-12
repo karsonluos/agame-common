@@ -1,14 +1,19 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.4.0、hgame-common v1.4.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.5.0、hgame-common v1.5.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
-| [mytracks.json](mytracks.json) | 地图 | 3 | 会员或可用余额 |
+| [mytracks.json](mytracks.json) | 地图 | 4 | 会员或可用余额 |
 | [speedometer.json](speedometer.json) | 速度 | 2 | 会员 |
-| [steptoday.json](steptoday.json) | 首页 | 2 | 会员，在运动页入口拦截 |
+| [steptoday.json](steptoday.json) | 首页 | 2 | 会员 |
 
-沿用各宿主对“已保存记录”的查询范围和已有会员来源。MyTracks 仍按两端现有的 3 条判断，iOS 源码中大于 3 与计数范围的差异仍须产品核对。StepToday 以 Android 为候选，另有心率 3 次、累计活动重置 2 次、前 2 个主题的设置。鸿蒙平台的临时权益来源没有变更，不代表已完成真实支付。额度、试用和价格文案如有调整，需另查各语言资源和产品回归测试。
+**基准**　MyTracks 对照 iOS 8.2，Speedometer 对照 iOS 5.9，StepToday 缺少 iOS 工程，暂用 Android。只有海拔查询统一按 MyTracks Android 的逻辑与交互。
+
+- 所有宿主先进入地图。初次定位缺额度不弹窗，点选地图不平移，输入坐标或主动定位会聚焦。MyTracks 保留标记点回填，初始不送次数，只在最新查询成功后扣非会员余额。其余两款没有余额账本。
+- MyTracks 的 `countPlannedRoutes` 默认启用，录制与规划行合计 3 条还能新建，达到 4 条拦截。续记直接进入录制，保留分段边界，避免跨中断累加直线距离。
+- Speedometer 的 `overspeedCooldownMs` 默认 3000，保留防抖。`extendedGpx` 打开 UTC 与 Garmin 导出选项。普通 GPX 默认本地时间。
+- StepToday 保留心率 3 次、活动重置 2 次及前 2 个主题。鸿蒙无显式授权时按免费版处理，真实购买与恢复仍需对接。
 
 ## 使用
 
@@ -31,7 +36,7 @@ python3 miaozhi/sport-profiles/generate.py --product steptoday --platform androi
 
 ## 距离播报基准及差异
 
-schema 2 必填 `distanceReport`。每个绑定生成一个无状态 `distanceReportPolicy`。宿主选择实际档位、显示比例、会员门禁和发声时机。开启播报的用户偏好不会写入预设。
+schema 3 保留必填字段 `distanceReport`。每个绑定生成一个无状态 `distanceReportPolicy`。宿主选择实际档位、显示比例、会员门禁和发声时机。开启播报的用户偏好不会写入预设。
 
 | 产品 | 基准 | 配置与验收 |
 |---|---|---|
@@ -44,8 +49,8 @@ schema 2 必填 `distanceReport`。每个绑定生成一个无状态 `distanceRe
 **仍有差异**
 
 - iOS 两个工程使用近似的英里、海里比例。MyTracks 双端和 Speedometer Android 沿用各自的物理单位换算，Speedometer 鸿蒙沿用显示配置。相同米数在临界点可能落入不同整数。MyTracks Android 切换单位保留已播物理距离，鸿蒙按设置重置。鸿蒙老存档缺少设置标识时按当前设置恢复。
-- 仅对齐已采纳累计距离上的决策。Speedometer iOS 的 `GPSManager` 独立累加 `gVoiceDistance`，双端仍以现有录制生命周期为准。定位过滤、后台工作方式和恢复策略仍由各宿主负责。
-- StepToday 暂无 iOS 基准。鸿蒙 `WorkoutVoiceSpeaker` 仍依赖 AGC 开通实际发声，当前仅记录日志。测试还需覆盖真机断续录、后台音频、切换单位和重置后首个里程碑。
+- Speedometer 在已有定位流运行且未暂停时允许独立播报，不会为播报单独开启后台定位。定位过滤和持久化留在宿主。
+- StepToday 鸿蒙按需请求系统离线发声，沿用 Android 当前隐藏的设置入口。锁屏定位、离线语音包、音频焦点、复录与切换单位需真机验收。
 
 ## 验证及回退
 
@@ -53,4 +58,4 @@ schema 2 必填 `distanceReport`。每个绑定生成一个无状态 `distanceRe
 
 Android 使用 MyTracks premiumRelease、Speedometer prodRelease、StepToday productRelease 的编译与合并检查，单测分别使用 freeDebug、devDebug、devDebug。鸿蒙对前两款用 prod、StepToday 用 default 验证 release，并运行各自的 default 单测。核对 Hypium 测试结果文件中的失败数。真机另测地图选点、快速改选、离开后迟到回调、会员/非会员和定位生命周期。
 
-回退本轮时将各适配提交与配置一起切回 v2.3.0 / v1.3.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。
+回退本轮时将各适配提交与配置一起切回 v2.4.0 / v1.4.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。

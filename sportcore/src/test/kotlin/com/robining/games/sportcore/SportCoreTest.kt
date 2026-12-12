@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SportCoreTest {
+    @Test fun coordinateInputUsesFiniteDecimalDegrees() {
+        assertEquals(-0.25, AltitudeQueryController.parseCoordinate(" -.25 "))
+        assertEquals(180.0, AltitudeQueryController.parseCoordinate("+1.8e2"))
+        for (text in listOf("", " ", "1d", "0x1.0p0", "NaN", "1e999", "Infinity", "12,34")) {
+            assertNull(text, AltitudeQueryController.parseCoordinate(text))
+        }
+    }
+
     @Test fun routesAreStableAndValidated() {
         val routes = mutableListOf("history", "map")
         val profile = SportProfile(routes, "map", 3, AltitudeAccess.BALANCE_OR_PREMIUM)
@@ -29,6 +37,27 @@ class SportCoreTest {
         }
         assertFalse(withinFreeLimit(false, 0, 0))
         assertFalse(withinFreeLimit(false, -1, 2))
+    }
+
+    @Test fun supersededSelectionCannotSpendQuota() {
+        val queries = AltitudeQueryController()
+        val auto = queries.begin()
+        queries.invalidate()
+        assertFalse(queries.complete(auto, 12.0) { fail() })
+        val manual = queries.begin()
+        assertTrue(queries.complete(manual, -1.0) { assertEquals(-1.0, it!!, 0.0) })
+        assertFalse(queries.complete(manual, -1.0) { fail() })
+    }
+
+    @Test fun cameraAndUpgradeDependOnSelectionSource() {
+        assertNull(AltitudeSource.MAP.zoom())
+        assertEquals(13.5, AltitudeSource.AUTOMATIC.zoom()!!, 0.0)
+        assertFalse(AltitudeSource.AUTOMATIC.promptOnLimit)
+        for (source in listOf(AltitudeSource.INPUT, AltitudeSource.CURRENT, AltitudeSource.MARKER)) {
+            assertTrue(source.promptOnLimit)
+            assertEquals(15.5, source.zoom()!!, 0.0)
+        }
+        assertTrue(AltitudeSource.MAP.promptOnLimit)
     }
 
     @Test fun onlyNewestResultCommitsOnce() {

@@ -27,6 +27,18 @@ class ProfileTest(unittest.TestCase):
                 for source in render(product, dict(cfg, distanceReport='INTERVAL_BOUNDARY')):
                     self.assertIn('DistanceReportMode.INTERVAL_BOUNDARY', source)
 
+    def test_recording_and_export_options(self):
+        cfg = json.loads((ROOT / 'speedometer.json').read_text())
+        for override in [dict(extendedGpx=1), dict(overspeedCooldownMs=-1), dict(overspeedCooldownMs=True)]:
+            with self.assertRaises(ValueError):
+                render('speedometer', dict(cfg, **override))
+        for source in render('speedometer', dict(cfg, extendedGpx=False, overspeedCooldownMs=0)):
+            self.assertIn('false', source)
+            self.assertIn('overspeedCooldownMs', source)
+        cfg = json.loads((ROOT / 'mytracks.json').read_text())
+        with self.assertRaises(ValueError):
+            render('mytracks', dict(cfg, countPlannedRoutes='true'))
+
     def test_invalid_inputs(self):
         cfg = json.loads((ROOT / 'steptoday.json').read_text())
         for override in [

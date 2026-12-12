@@ -67,7 +67,7 @@
     <string name="sportui_altitude_lng_label">경도 (-180 ~ 180)</string>
     <string name="sportui_altitude_invalid_coord">올바른 위도와 경도를 입력하세요</string>
     <string name="sportui_altitude_query_action">조회</string>
-    <string name="sportui_altitude_quota_exceeded">오늘 무료 조회 횟수를 모두 사용했습니다</string>
+    <string name="sportui_altitude_quota_exceeded">프리미엄으로 업그레이드하면 고도를 무제한으로 조회할 수 있습니다.</string>
 
     <string name="sportui_search_title">장소 검색</string>
     <string name="sportui_search_placeholder">장소명 또는 좌표 입력</string>

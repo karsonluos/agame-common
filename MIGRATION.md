@@ -4,6 +4,41 @@
 
 ---
 
+## 从 `v2.4.0` 升级到 `v2.5.0`
+
+`:frame`、`:sportcore` 新增可选网络接口、输入解析与查询来源。`:sportui` 有行为变更，包括默认图钉、升级提示、输入校验与手动选点时取消旧请求。`:miaozhi` 产品生成器有构建配置变更，schema 2 需升级为 3。库不新增定位权限，使用新客户端会将坐标发给 OpenTopoData，失败后可能发给 Open-Meteo。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.4.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.4.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.5.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.5.0")
+// 采用公共网络请求时增加
+implementation("com.github.karsonluos.agame-common:frame:v2.5.0")
+```
+
+自维护预设把 `"schema": 2` 改为 `"schema": 3`。MyTracks 新增 `"countPlannedRoutes": true` 并设置 `"freeTrackLimit": 4`，Speedometer 新增 `"overspeedCooldownMs": 3000, "extendedGpx": true`。StepToday 只升级 schema。完整文件见[三款产品预设](miaozhi/sport-profiles/README.md)。旧的记录门槛可用 3 和 false 复原。使用新版预设后在仓库根目录执行以下命令。
+
+```sh
+python3 -B miaozhi/sport-profiles/test_generate.py
+python3 miaozhi/sport-profiles/generate.py --write
+python3 miaozhi/sport-profiles/generate.py
+```
+
+**宿主升级自查**
+
+- [ ] 同步依赖版本和双端绑定，核对 MyTracks 规划行与 3 / 4 条边界、会员页数字和续记。
+- [ ] 检查告知与授权，确认允许访问两个服务后再接入。原网络回调仍可使用。
+- [ ] 如需无图钉显式传 `markerForPoint = { null }`。自有额度弹窗继续用 `onQuotaExceeded`。自动定位不弹窗，手动选点、快速切换、退出与失败不能重复扣次。
+- [ ] 核对 Speedometer 非录制播报、暂停静默、超速冷却与 GPX 本地时间、UTC、Garmin 选项。核对 StepToday 先进入地图、手动查询才提示升级。
+
 ## 从 `v2.3.0` 升级到 `v2.4.0`
 
 涉及 `:sportcore` 新增 API、`:miaozhi` 配置生成器 schema 2 和整套构建版本。原有库接口保留。自维护 JSON 必须新增 `distanceReport` 并升级 schema。选择 `CURRENT_DISTANCE` 的宿主在跳点后从实际播报整数继续累计。保留原整档播报的宿主选 `INTERVAL_BOUNDARY`。已有周期序号的宿主选 `MILESTONE_INDEX`，继续单独保存起点和序号。

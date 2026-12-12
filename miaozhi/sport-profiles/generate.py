@@ -20,11 +20,15 @@ def render(product, config):
     fields = {'schema', 'tabs', 'start', 'freeTrackLimit', 'altitudeAccess', 'distanceReport'}
     if product == 'steptoday':
         fields.add('quotas')
+    if product == 'mytracks':
+        fields.add('countPlannedRoutes')
+    elif product == 'speedometer':
+        fields.update(['overspeedCooldownMs', 'extendedGpx'])
     if set(config) != fields:
         raise ValueError('Unknown or missing profile fields')
     tabs, start = config['tabs'], config['start']
     limit, access = config['freeTrackLimit'], config['altitudeAccess']
-    if type(config['schema']) is not int or config['schema'] != 2:
+    if type(config['schema']) is not int or config['schema'] != 3:
         raise ValueError('Unsupported schema')
     if (not isinstance(tabs, list) or not all(isinstance(tab, str) for tab in tabs)
             or sorted(tabs) != sorted(native) or start not in tabs):
@@ -77,6 +81,21 @@ export const sportStartTab: number = sportTabOrder[sportProfile.startIndex];
                 raise ValueError('Invalid quota: ' + name)
             kotlin += f'internal const val {name}Limit = {value}\n'
             ark += f'export const {name}Limit: number = {value};\n'
+    if product == 'mytracks':
+        if type(config['countPlannedRoutes']) is not bool:
+            raise ValueError('Invalid countPlannedRoutes')
+        flag = json.dumps(config['countPlannedRoutes'])
+        kotlin += f'internal const val countPlannedRoutes = {flag}\n'
+        ark += f'export const countPlannedRoutes: boolean = {flag};\n'
+    elif product == 'speedometer':
+        cooldown = config['overspeedCooldownMs']
+        if type(cooldown) is not int or not 0 <= cooldown <= 2147483647:
+            raise ValueError('Invalid overspeedCooldownMs')
+        if type(config['extendedGpx']) is not bool:
+            raise ValueError('Invalid extendedGpx')
+        flag = json.dumps(config['extendedGpx'])
+        kotlin += f'internal const val overspeedCooldownMs = {cooldown}L\ninternal const val extendedGpx = {flag}\n'
+        ark += f'export const overspeedCooldownMs: number = {cooldown};\nexport const extendedGpx: boolean = {flag};\n'
     return kotlin, ark
 
 

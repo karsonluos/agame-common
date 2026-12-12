@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "tabs": [
     "speed",
     "altitude",
@@ -9,6 +9,8 @@
   ],
   "start": "speed",
   "freeTrackLimit": 2,
+  "overspeedCooldownMs": 3000,
+  "extendedGpx": true,
   "altitudeAccess": "PREMIUM",
   "distanceReport": "CURRENT_DISTANCE"
 }

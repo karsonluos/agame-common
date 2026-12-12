@@ -65,7 +65,7 @@
     <string name="sportui_altitude_lng_label">Longitude (-180 à 180)</string>
     <string name="sportui_altitude_invalid_coord">Veuillez saisir une latitude et une longitude valides</string>
     <string name="sportui_altitude_query_action">Rechercher</string>
-    <string name="sportui_altitude_quota_exceeded">Limite quotidienne atteinte</string>
+    <string name="sportui_altitude_quota_exceeded">Passez à Premium pour consulter les altitudes sans limite.</string>
     <string name="sportui_search_title">Rechercher</string>
     <string name="sportui_search_placeholder">Rechercher un lieu ou des coordonnées</string>
     <string name="sportui_search_coord_title">Aller aux coordonnées</string>

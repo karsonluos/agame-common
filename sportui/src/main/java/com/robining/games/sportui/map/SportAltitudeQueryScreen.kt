@@ -65,6 +65,9 @@ import com.robining.games.sportui.theme.LocalSportPalette
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import com.robining.games.sportcore.AltitudeQueryController
+import com.robining.games.sportcore.AltitudeSource
+import com.robining.games.sportui.dialog.SportGlassDialog
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -102,7 +105,7 @@ data class SportAltitudeQueryLabels(
     val longitudeLabel: String = "Longitude (-180 to 180)",
     val invalidCoordinates: String = "Please enter valid latitude and longitude",
     val queryAction: String = "Query",
-    val quotaExceededMessage: String = "Daily query limit reached",
+    val quotaExceededMessage: String = "Upgrade to Premium for unlimited elevation queries.",
 )
 
 /**
@@ -144,7 +147,17 @@ fun SportAltitudeQueryScreen(
     var pickMode by remember { mutableStateOf(false) }
     var showTools by remember { mutableStateOf(false) }
     var showCoordinateInput by remember { mutableStateOf(false) }
+    var limitOpen by remember { mutableStateOf(false) }
+    var job by remember { mutableStateOf<Job?>(null) }
     var autoLoaded by remember { mutableStateOf(false) }
+
+    fun startManualSelection() {
+        autoLoaded = true
+        job?.cancel()
+        queries.invalidate()
+        if (loading) statusMessage = null
+        loading = false
+    }
 
     BackHandler {
         if (pickMode) pickMode = false else onBack()
@@ -158,15 +171,23 @@ fun SportAltitudeQueryScreen(
         adapterId = adapterId,
     )
 
+    fun showLimit(source: AltitudeSource) {
+        startManualSelection()
+        statusMessage = labels.quotaExceededMessage
+        if (source.promptOnLimit) {
+            if (onQuotaExceeded != null) onQuotaExceeded()
+            else limitOpen = onUpgradeClick != null
+        }
+    }
+
     fun runQuery(
         target: MapCoordinate,
         sourceName: String,
-        centerMap: Boolean,
-        zoom: Double,
-        triggerQuotaCallback: Boolean,
+        source: AltitudeSource,
     ) {
         pickMode = false
         autoLoaded = true
+        job?.cancel()
         if (!AltitudeQueryController.validPoint(target.latitude, target.longitude)) {
             queries.invalidate()
             loading = false
@@ -174,10 +195,7 @@ fun SportAltitudeQueryScreen(
             return
         }
         if (!canQuery()) {
-            queries.invalidate()
-            loading = false
-            statusMessage = labels.quotaExceededMessage
-            if (triggerQuotaCallback) onQuotaExceeded?.invoke()
+            showLimit(source)
             return
         }
         selectedPoint = target
@@ -185,11 +203,11 @@ fun SportAltitudeQueryScreen(
         altitudeMeters = null
         statusMessage = labels.loadingText
         loading = true
-        if (centerMap) {
+        source.zoom(config.minZoom, config.focusZoom)?.let { zoom ->
             controller.updateCamera(MapCameraUpdate(center = target, zoom = zoom), animate = true)
         }
         val request = queries.begin()
-        scope.launch {
+        job = scope.launch {
             val meters = try {
                 onQueryAltitude(target)
             } catch (cancelled: CancellationException) {
@@ -211,7 +229,7 @@ fun SportAltitudeQueryScreen(
         }
     }
 
-    LaunchedEffect(initialPoint, initialAltitudeMeters, quickAction, currentLocation, config.autoQueryCurrentLocationOnStart) {
+    LaunchedEffect(initialPoint, initialAltitudeMeters, quickAction, currentLocation, config.autoQueryCurrentLocationOnStart, labels.locatingText) {
         if (!autoLoaded && initialPoint != null) {
             autoLoaded = true
             selectedPoint = initialPoint
@@ -223,9 +241,7 @@ fun SportAltitudeQueryScreen(
                 runQuery(
                     target = initialPoint,
                     sourceName = labels.altitudeLabel,
-                    centerMap = true,
-                    zoom = config.focusZoom,
-                    triggerQuotaCallback = true,
+                    source = AltitudeSource.MARKER,
                 )
             }
         } else if (initialPoint == null && config.autoQueryCurrentLocationOnStart && !autoLoaded) {
@@ -234,9 +250,7 @@ fun SportAltitudeQueryScreen(
                 runQuery(
                     target = currentLocation,
                     sourceName = labels.sourceCurrent,
-                    centerMap = true,
-                    zoom = config.minZoom,
-                    triggerQuotaCallback = false,
+                    source = AltitudeSource.AUTOMATIC,
                 )
             } else {
                 statusMessage = labels.locatingText
@@ -244,8 +258,15 @@ fun SportAltitudeQueryScreen(
         }
     }
 
-    val markers = remember(selectedPoint, markerForPoint) {
-        listOfNotNull(selectedPoint?.let { markerForPoint?.invoke(it) })
+    val pin = rememberAltitudePin()
+    val markers = remember(selectedPoint, markerForPoint, pin) {
+        listOfNotNull(selectedPoint?.let { point ->
+            if (markerForPoint != null) markerForPoint(point)
+            else MapMarker(
+                id = "altitude-query-pin", coordinate = point, icon = pin,
+                anchorX = 0.5f, anchorY = 0.9f, size = 1.0, zIndex = 3f,
+            )
+        })
     }
     val resolvedStyle = mapStyle ?: MapStyleSpec.Standard(
         if (lightMap) MapAppearance.LIGHT else MapAppearance.DARK,
@@ -274,9 +295,7 @@ fun SportAltitudeQueryScreen(
                     runQuery(
                         target = coord,
                         sourceName = labels.sourceMapPick,
-                        centerMap = false,
-                        zoom = config.focusZoom,
-                        triggerQuotaCallback = true,
+                        source = AltitudeSource.MAP,
                     )
                     true
                 } else {
@@ -334,14 +353,14 @@ fun SportAltitudeQueryScreen(
                         DropdownMenuItem(
                             text = { Text(labels.sourceMapPick, color = mapContentColor) },
                             leadingIcon = { Icon(Icons.Default.TouchApp, null, tint = mapContentColor) },
-                            onClick = { showTools = false; pickMode = true },
+                            onClick = { showTools = false; startManualSelection(); pickMode = true },
                         )
                     }
                     if (config.enableCoordinateInput) {
                         DropdownMenuItem(
                             text = { Text(labels.sourceInput, color = mapContentColor) },
                             leadingIcon = { Icon(Icons.Default.Keyboard, null, tint = mapContentColor) },
-                            onClick = { showTools = false; showCoordinateInput = true },
+                            onClick = { showTools = false; startManualSelection(); showCoordinateInput = true },
                         )
                     }
                     if (config.enableCurrentLocation) {
@@ -352,9 +371,10 @@ fun SportAltitudeQueryScreen(
                                 showTools = false
                                 val loc = currentLocation
                                 if (loc != null) {
-                                    runQuery(loc, labels.sourceCurrent, centerMap = true, zoom = config.focusZoom, triggerQuotaCallback = true)
+                                    runQuery(loc, labels.sourceCurrent, AltitudeSource.CURRENT)
                                 } else {
-                                    statusMessage = labels.locatingText
+                                    if (!canQuery()) showLimit(AltitudeSource.CURRENT)
+                                    else statusMessage = labels.locatingText
                                 }
                             },
                         )
@@ -434,6 +454,17 @@ fun SportAltitudeQueryScreen(
         }
     }
 
+    if (limitOpen && config.showUpgradeMenuItem && onUpgradeClick != null) {
+        SportGlassDialog(
+            onDismissRequest = { limitOpen = false },
+            title = labels.title,
+            message = labels.quotaExceededMessage,
+            confirmLabel = labels.upgradeAction,
+            dismissLabel = labels.cancel,
+            onConfirm = { limitOpen = false; onUpgradeClick() },
+        )
+    }
+
     if (showCoordinateInput) {
         SportCoordinateInputDialog(
             labels = labels,
@@ -444,9 +475,7 @@ fun SportAltitudeQueryScreen(
                 runQuery(
                     target = MapCoordinate(lat, lng),
                     sourceName = labels.sourceInput,
-                    centerMap = true,
-                    zoom = config.focusZoom,
-                    triggerQuotaCallback = true,
+                    source = AltitudeSource.INPUT,
                 )
             },
         )
@@ -502,8 +531,8 @@ private fun SportCoordinateInputDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    val lat = latText.trim().toDoubleOrNull()
-                    val lng = lngText.trim().toDoubleOrNull()
+                    val lat = AltitudeQueryController.parseCoordinate(latText)
+                    val lng = AltitudeQueryController.parseCoordinate(lngText)
                     if (lat == null || lng == null || !AltitudeQueryController.validPoint(lat, lng)) {
                         invalid = true
                     } else {

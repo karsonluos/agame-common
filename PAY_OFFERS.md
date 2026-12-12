@@ -3,6 +3,8 @@
 `sportcore` (v2.3.0) accepts the host's entitlement and counter for access decisions.
 Continue to use `ipay` for purchases and restoration. `SportProfile` neither verifies orders nor stores grants.
 
+In v2.5.0 the shared altitude screen can show an upgrade dialog for manual queries. Check live entitlement before each request. Charge non-members only on the latest successful result. Do not grant a balance on first launch.
+
 `IPay.IProductDetail.offers` is the cross-channel source of selectable purchase
 options. Every payment implementation should return at least one
 `IPay.PayOffer` when a product can be purchased, including channels that do not

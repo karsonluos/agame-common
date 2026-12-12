@@ -65,7 +65,7 @@
     <string name="sportui_altitude_lng_label">Längengrad (-180 bis 180)</string>
     <string name="sportui_altitude_invalid_coord">Bitte gültige Breiten- und Längengrade eingeben</string>
     <string name="sportui_altitude_query_action">Abfragen</string>
-    <string name="sportui_altitude_quota_exceeded">Tägliches Abfragelimit erreicht</string>
+    <string name="sportui_altitude_quota_exceeded">Mit Premium können Sie Höhen unbegrenzt abfragen.</string>
     <string name="sportui_search_title">Suche</string>
     <string name="sportui_search_placeholder">Ort suchen oder Koordinaten eingeben</string>
     <string name="sportui_search_coord_title">Zu Koordinaten</string>

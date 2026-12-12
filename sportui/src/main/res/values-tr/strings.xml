@@ -65,7 +65,7 @@
     <string name="sportui_altitude_lng_label">Boylam (-180 ile 180)</string>
     <string name="sportui_altitude_invalid_coord">Geçerli enlem ve boylam girin</string>
     <string name="sportui_altitude_query_action">Sorgula</string>
-    <string name="sportui_altitude_quota_exceeded">Günlük sorgu sınırına ulaşıldı</string>
+    <string name="sportui_altitude_quota_exceeded">Sınırsız rakım sorgulamak için Premium sürümüne geçin.</string>
     <string name="sportui_search_title">Ara</string>
     <string name="sportui_search_placeholder">Yer ara veya koordinat gir</string>
     <string name="sportui_search_coord_title">Koordinata Git</string>

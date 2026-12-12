@@ -67,7 +67,7 @@
     <string name="sportui_altitude_lng_label">經度 (-180 ~ 180)</string>
     <string name="sportui_altitude_invalid_coord">請輸入有效的經緯度</string>
     <string name="sportui_altitude_query_action">查詢</string>
-    <string name="sportui_altitude_quota_exceeded">今日免費查詢次數已用完</string>
+    <string name="sportui_altitude_quota_exceeded">升級進階版即可無限次查詢海拔。</string>
 
     <string name="sportui_search_title">搜尋地點</string>
     <string name="sportui_search_placeholder">搜尋地名或輸入經緯度</string>

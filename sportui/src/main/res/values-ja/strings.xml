@@ -67,7 +67,7 @@
     <string name="sportui_altitude_lng_label">経度 (-180 ～ 180)</string>
     <string name="sportui_altitude_invalid_coord">有効な緯度・経度を入力してください</string>
     <string name="sportui_altitude_query_action">検索</string>
-    <string name="sportui_altitude_quota_exceeded">本日の無料回数に達しました</string>
+    <string name="sportui_altitude_quota_exceeded">プレミアムにアップグレードすると、高度を無制限に検索できます。</string>
 
     <string name="sportui_search_title">検索</string>
     <string name="sportui_search_placeholder">地名または座標を入力</string>
