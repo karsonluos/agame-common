@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mapbox_location_provider_name">Mapbox Android + 통합 위치</string>
+    <string name="mapbox_location_permission_missing">위치 권한이 허용되지 않았습니다.</string>
+    <string name="mapbox_location_provider_unavailable">위치 제공자를 사용할 수 없습니다.</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_provider_name">Localisation fusionnée</string>
+    <string name="location_permission_missing">Autorisation de localisation manquante</string>
+    <string name="location_provider_unavailable">Service de localisation indisponible</string>
+</resources>

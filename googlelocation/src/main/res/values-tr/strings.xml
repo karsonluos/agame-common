@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_provider_name">Birleşik Konum</string>
+    <string name="location_permission_missing">Konum izni eksik</string>
+    <string name="location_provider_unavailable">Konum hizmeti kullanılamıyor</string>
+</resources>

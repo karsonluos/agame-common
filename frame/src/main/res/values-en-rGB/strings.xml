@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="key_sound">Sound</string>
+    <string name="key_bgm">Music</string>
+    <string name="vibrator_feedback">Vibrator</string>
+    <string name="advise_feedback">Advice or feedback</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="contact_us">Contact Us</string>
+    <string name="terms_service">Terms of Service</string>
+    <string name="more_our_game">More Apps</string>
+    <string name="loading">LOADING</string>
+    <string name="privacy_content">We believe User Privacy is very important to us. Please read and agree to our Terms of Service and Privacy Policy to continue.</string>
+    <string name="privacy_tips">Click "OK" to start the application.</string>
+    <string name="privacy_policy_keyword">Privacy Policy</string>
+    <string name="privacy_terms_keyword">Terms of Service</string>
+    <string name="confirm">Confirm</string>
+    <string name="browser_not_install">The device does not have a browser installed</string>
+    <string name="splash_initing_system">Initializing</string>
+    <string name="splash_initing_login">Logging In</string>
+    <string name="splash_initing_load_snapshot">Loading Snapshot</string>
+</resources>

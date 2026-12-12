@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_provider_name">Kombinierte Ortung</string>
+    <string name="location_permission_missing">Standortberechtigung fehlt</string>
+    <string name="location_provider_unavailable">Standortdienst nicht verfügbar</string>
+</resources>

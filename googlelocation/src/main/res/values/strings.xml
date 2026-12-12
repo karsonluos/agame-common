@@ -1,5 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="location_provider_name">系统融合定位</string>
-    <string name="location_permission_missing">缺少位置权限</string>
-    <string name="location_provider_unavailable">定位服务不可用</string>
+    <string name="location_provider_name">Fused Location</string>
+    <string name="location_permission_missing">Location permission is missing</string>
+    <string name="location_provider_unavailable">Location service is unavailable</string>
 </resources>

@@ -1,7 +1,9 @@
 package com.robining.games.sportui.checkin
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -12,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.view.PixelCopy
 import android.view.Window
 import androidx.activity.compose.BackHandler
@@ -44,7 +47,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CameraFront
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.Share
@@ -206,6 +211,7 @@ fun SportCheckInScreen(
     var photoUriString by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var cameraDraftPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingFrontCamera by rememberSaveable { mutableStateOf(false) }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var mapMode by rememberSaveable { mutableStateOf(false) }
     var capturing by remember { mutableStateOf(false) }
@@ -214,10 +220,10 @@ fun SportCheckInScreen(
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) photoUriString = uri.toString()
     }
-    val takePictureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+    val takePictureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val draft = cameraDraftPath?.let(::File)
         cameraDraftPath = null
-        if (success && draft != null && draft.exists()) {
+        if (result.resultCode == Activity.RESULT_OK && draft != null && draft.exists()) {
             photoUriString = draft.toUri().toString()
         } else {
             draft?.delete()
@@ -235,12 +241,22 @@ fun SportCheckInScreen(
     }
 
     val resolvedAuthority = fileProviderAuthority ?: "${context.packageName}.fileprovider"
-    val launchSystemCamera: () -> Unit = {
+    val launchSystemCamera: (Boolean) -> Unit = { frontCamera ->
         runCatching {
-            val draft = File.createTempFile("sport_checkin_", ".jpg", context.cacheDir)
+            val shareDir = File(context.cacheDir, "share_temp").apply { mkdirs() }
+            val draft = File.createTempFile("sport_checkin_", ".jpg", shareDir)
             cameraDraftPath = draft.absolutePath
             val uri = FileProvider.getUriForFile(context, resolvedAuthority, draft)
-            takePictureLauncher.launch(uri)
+            val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (frontCamera) {
+                    putExtra("android.intent.extras.CAMERA_FACING", 1)
+                    putExtra("android.intent.extras.LENS_FACING_FRONT", 1)
+                    putExtra("android.intent.extra.USE_FRONT_CAMERA", true)
+                }
+            }
+            takePictureLauncher.launch(intent)
         }.onFailure { error ->
             cameraDraftPath?.let { File(it).delete() }
             cameraDraftPath = null
@@ -263,13 +279,14 @@ fun SportCheckInScreen(
         }.getOrDefault(false)
     }
     val cameraPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) launchSystemCamera() else onPermissionDenied?.invoke()
+        if (granted) launchSystemCamera(pendingFrontCamera) else onPermissionDenied?.invoke()
     }
-    val openSystemCamera: () -> Unit = {
+    val openSystemCamera: (Boolean) -> Unit = { frontCamera ->
+        pendingFrontCamera = frontCamera
         if (!cameraDeclared ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         ) {
-            launchSystemCamera()
+            launchSystemCamera(frontCamera)
         } else {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
@@ -408,13 +425,24 @@ fun SportCheckInScreen(
                 Spacer(Modifier.height(18.dp))
             }
             if (addressLabel.isNotBlank()) {
-                Text(
-                    text = addressLabel,
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 13.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.88f),
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = addressLabel,
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
             }
             Text(
@@ -542,7 +570,16 @@ fun SportCheckInScreen(
             ) {
                 CheckInMenuRow(Icons.Default.CameraAlt, labels.takePhoto) {
                     menuOpen = false
-                    openSystemCamera()
+                    openSystemCamera(false)
+                }
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    thickness = 0.5.dp,
+                    color = palette.divider,
+                )
+                CheckInMenuRow(Icons.Default.CameraFront, labels.selfie) {
+                    menuOpen = false
+                    openSystemCamera(true)
                 }
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 16.dp),

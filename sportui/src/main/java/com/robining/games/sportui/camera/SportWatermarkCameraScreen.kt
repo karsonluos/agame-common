@@ -58,6 +58,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,13 +79,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.robining.games.sportui.glass.glassSurface
 import com.robining.games.sportui.i18n.sportWatermarkCameraLabels
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.roundToInt
@@ -122,6 +125,7 @@ fun SportWatermarkCameraScreen(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
     val hudState = remember { HazeState() }
     val density = LocalDensity.current
 
@@ -394,6 +398,7 @@ fun SportWatermarkCameraScreen(
                     if (!saving) {
                         takeSportWatermarkPhoto(
                             context = context,
+                            scope = scope,
                             capture = imageCapture,
                             style = style,
                             watermarkContext = watermarkContext,
@@ -467,8 +472,13 @@ private suspend fun awaitCameraProvider(context: Context): ProcessCameraProvider
         future.addListener({ continuation.resume(future.get()) }, ContextCompat.getMainExecutor(context))
     }
 
+private val watermarkCaptureExecutor = Executors.newSingleThreadExecutor { runnable ->
+    Thread(runnable, "sport-watermark-capture").apply { isDaemon = true }
+}
+
 private fun takeSportWatermarkPhoto(
     context: Context,
+    scope: CoroutineScope,
     capture: ImageCapture?,
     style: SportWatermarkStyle,
     watermarkContext: SportWatermarkContext,
@@ -487,65 +497,80 @@ private fun takeSportWatermarkPhoto(
 ) {
     val useCase = capture ?: run { onDone(null); return }
     onSaving()
-    val executor: Executor = ContextCompat.getMainExecutor(context)
     useCase.takePicture(
-        executor,
+        watermarkCaptureExecutor,
         object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
-                val raw = image.toBitmap()
-                val rotation = image.imageInfo.rotationDegrees.toFloat()
-                image.close()
-                val upright = if (rotation == 0f) {
-                    raw
-                } else {
-                    Bitmap.createBitmap(
-                        raw,
-                        0,
-                        0,
-                        raw.width,
-                        raw.height,
-                        Matrix().apply { postRotate(rotation) },
-                        true,
-                    )
+                scope.launch {
+                    val result = runCatching {
+                        withContext(Dispatchers.Default) {
+                            val raw = image.toBitmap()
+                            val rotation = image.imageInfo.rotationDegrees.toFloat()
+                            image.close()
+                            val upright = if (rotation == 0f) {
+                                raw
+                            } else {
+                                Bitmap.createBitmap(
+                                    raw,
+                                    0,
+                                    0,
+                                    raw.width,
+                                    raw.height,
+                                    Matrix().apply { postRotate(rotation) },
+                                    true,
+                                ).also {
+                                    if (!raw.isRecycled) raw.recycle()
+                                }
+                            }
+                            val cropped = cropBitmapToPreview(upright, viewWidth, viewHeight)
+                            if (cropped !== upright && !upright.isRecycled) upright.recycle()
+                            val burned = burnWatermark(
+                                context = context,
+                                source = cropped,
+                                style = style,
+                                watermarkContext = watermarkContext,
+                                labels = labels,
+                                viewWidth = viewWidth,
+                                viewHeight = viewHeight,
+                                watermarkOffset = watermarkOffset,
+                            )
+                            val ts = System.currentTimeMillis()
+                            val (appFile, galleryOk) = withContext(Dispatchers.IO) {
+                                val appCopy = saveAppCopyDir?.let { saveAppPhoto(it, filePrefix, ts, burned) }
+                                val saved = if (saveToGallery) {
+                                    saveBitmapToGallery(context, galleryAlbumName, filePrefix, ts, burned)
+                                } else {
+                                    false
+                                }
+                                appCopy to saved
+                            }
+                            if (!burned.isRecycled) burned.recycle()
+                            SportWatermarkCaptureResult(
+                                appFile = appFile,
+                                savedToGallery = galleryOk,
+                                latitude = latitude,
+                                longitude = longitude,
+                                timestampMillis = ts,
+                            )
+                        }
+                    }.onFailure {
+                        runCatching { image.close() }
+                    }.getOrNull()
+                    withContext(Dispatchers.Main) {
+                        onDone(result)
+                    }
                 }
-                val cropped = cropBitmapToPreview(upright, viewWidth, viewHeight)
-                if (cropped !== upright && !upright.isRecycled) upright.recycle()
-                val burned = burnWatermark(
-                    context = context,
-                    source = cropped,
-                    style = style,
-                    watermarkContext = watermarkContext,
-                    labels = labels,
-                    viewWidth = viewWidth,
-                    viewHeight = viewHeight,
-                    watermarkOffset = watermarkOffset,
-                )
-                val ts = System.currentTimeMillis()
-                val appFile = saveAppCopyDir?.let { saveAppPhoto(it, filePrefix, ts, burned) }
-                val galleryOk = if (saveToGallery) {
-                    saveBitmapToGallery(context, galleryAlbumName, filePrefix, ts, burned)
-                } else {
-                    false
-                }
-                if (!burned.isRecycled) burned.recycle()
-                onDone(
-                    SportWatermarkCaptureResult(
-                        appFile = appFile,
-                        savedToGallery = galleryOk,
-                        latitude = latitude,
-                        longitude = longitude,
-                        timestampMillis = ts,
-                    ),
-                )
             }
 
             override fun onError(exception: ImageCaptureException) {
-                Toast.makeText(
-                    context,
-                    exception.message ?: labels.saveFailedToast,
-                    Toast.LENGTH_SHORT,
-                ).show()
-                onDone(null)
+                scope.launch(Dispatchers.Main) {
+                    Toast.makeText(
+                        context,
+                        exception.message ?: labels.saveFailedToast,
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    onDone(null)
+                }
             }
         },
     )

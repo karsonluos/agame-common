@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "purpose": "design-review",
+  "catalogVersion": "sport-v1-draft",
+  "sharedFeatures": [
+    "location", "heading", "altitude", "trajectory", "recording",
+    "history", "detail", "map", "altitudeQuery", "voice", "weather",
+    "share", "settings", "permissionCenter", "about", "entitlements", "ads"
+  ],
+  "products": [
+    {
+      "id": "mytracks",
+      "reference": {"platform": "ios", "version": "8.2", "status": "sourceObserved"},
+      "blockers": ["resolveTrackCounting"],
+      "features": [
+        "dashboard", "markers", "search", "guide", "retrace", "playback",
+        "export", "import", "plan", "footprints", "backup", "statistics",
+        "cameraCheckIn", "motionTools", "profile"
+      ],
+      "shell": {
+        "theme": "tracks",
+        "tabs": ["map", "dashboard", "history", "markers", "profile"],
+        "start": "map",
+        "slots": {"map.tools": "markersAndPlan", "detail.actions": "editAndRetrace"}
+      },
+      "recording": {
+        "profile": "activitySelected",
+        "countBy": "pendingTrackScope",
+        "freeLimit": null,
+        "metrics": ["distance", "elapsed", "speed", "altitude", "ascent"]
+      },
+      "android": {
+        "flavors": ["free", "premium"],
+        "maps": ["mapbox", "openfreemap", "osm", "google"],
+        "location": "mapbox-android-fused-hybrid",
+        "extraFeatures": ["offlineTiles"],
+        "altitudeAccess": "existingBalanceOrPremium",
+        "store": "tracksRoom",
+        "payment": "googleNonConsumable"
+      },
+      "harmony": {
+        "products": ["default", "dev", "free", "prod"],
+        "maps": ["tracksMapBridge"],
+        "location": "harmonyLocation",
+        "extraFeatures": [],
+        "altitudeAccess": "hostPolicy",
+        "store": "tracksRdb",
+        "payment": "harmonyNonConsumable"
+      }
+    },
+    {
+      "id": "speedometer",
+      "reference": {"platform": "ios", "version": "5.9", "status": "sourceObserved"},
+      "features": [
+        "speed", "speedAlert", "gForce", "hud", "cockpit", "pip",
+        "compass", "playback", "export", "cameraCheckIn", "profile"
+      ],
+      "shell": {
+        "theme": "speed",
+        "tabs": ["speed", "altitude", "map", "compass", "settings"],
+        "start": "speed",
+        "slots": {"map.tools": "drivingControls", "detail.actions": "replayAndExport"}
+      },
+      "recording": {
+        "profile": "drivingDashboard",
+        "countBy": "savedTrips",
+        "freeLimit": 2,
+        "metrics": ["speed", "maxSpeed", "distance", "elapsed", "altitude", "gForce"]
+      },
+      "android": {
+        "flavors": ["dev", "prod"],
+        "maps": ["mapbox"],
+        "location": "mapbox-android-fused-hybrid",
+        "extraFeatures": [],
+        "altitudeAccess": "hostPolicy",
+        "store": "tripsRoom",
+        "payment": "googleNonConsumable"
+      },
+      "harmony": {
+        "products": ["default", "free", "freeAds", "prod"],
+        "maps": ["sportTrackMap"],
+        "location": "harmonyLocation",
+        "extraFeatures": [],
+        "altitudeAccess": "hostPolicy",
+        "store": "tripsRdb",
+        "payment": "harmonyNonConsumable",
+        "blockers": ["verifyTripGateBinding"]
+      }
+    },
+    {
+      "id": "steptoday",
+      "reference": {"platform": "android", "version": "23f2854+workingTree", "status": "candidate"},
+      "features": [
+        "home", "goals", "workout", "profile", "dailySteps", "splitPace",
+        "trends", "badges", "streak", "bodyMetrics", "breathing",
+        "heartRate", "reminder", "widget"
+      ],
+      "shell": {
+        "theme": "fitness",
+        "tabs": ["home", "goals", "workout", "profile"],
+        "start": "home",
+        "slots": {"map.tools": "workoutMode", "detail.actions": "paceAndShare"}
+      },
+      "recording": {
+        "profile": "outdoorWorkout",
+        "countBy": "trackedWorkouts",
+        "freeLimit": 2,
+        "metrics": ["steps", "distance", "elapsed", "pace", "splitPace", "altitude"]
+      },
+      "quotas": {"heartRateUses": 3, "activityResets": 2, "freeThemes": 2},
+      "android": {
+        "flavors": ["dev", "product"],
+        "maps": ["mapbox"],
+        "location": "mapbox-android-fused-hybrid",
+        "extraFeatures": [],
+        "altitudeAccess": "hostPolicy",
+        "store": "fitnessRoom",
+        "payment": "googleNonConsumable"
+      },
+      "harmony": {
+        "products": ["default"],
+        "maps": ["workoutMapBridge"],
+        "location": "workoutLocationBridge",
+        "extraFeatures": [],
+        "altitudeAccess": "hostPolicy",
+        "store": "fitnessRdb",
+        "payment": "testStateOnly",
+        "blockers": ["verifyVersionedHar", "verifyWorkoutBackground", "integrateRealBilling"]
+      }
+    }
+  ]
+}

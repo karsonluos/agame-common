@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dialog_cancel">취소</string>
+    <string name="key_sound">효과음</string>
+    <string name="key_bgm">음악</string>
+    <string name="vibrator_feedback">진동</string>
+    <string name="advise_feedback">의견 및 피드백</string>
+    <string name="privacy_policy">개인정보 처리방침</string>
+    <string name="contact_us">문의하기</string>
+    <string name="terms_service">서비스 이용약관</string>
+    <string name="more_our_game">더 많은 앱</string>
+    <string name="loading">로딩 중</string>
+    <string name="privacy_content">사용자의 개인정보를 소중히 여깁니다. 계속하려면 서비스 이용약관과 개인정보 처리방침을 읽고 동의해 주세요.</string>
+    <string name="privacy_tips">앱을 시작하려면 \'확인\'을 누르세요.</string>
+    <string name="privacy_policy_keyword">개인정보 처리방침</string>
+    <string name="privacy_terms_keyword">서비스 이용약관</string>
+    <string name="confirm">확인</string>
+    <string name="browser_not_install">기기에 브라우저가 설치되어 있지 않습니다</string>
+    <string name="splash_initing_system">초기화 중</string>
+    <string name="splash_initing_login">로그인 중</string>
+    <string name="splash_initing_load_snapshot">스냅샷 불러오는 중</string>
+</resources>

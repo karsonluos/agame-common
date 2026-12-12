@@ -1,6 +1,6 @@
 # `agame-common` 使用说明文档
 
-> 当前版本：`v2.1.0` · 坐标分组：`com.github.karsonluos.agame-common`
+> 当前版本：`v2.2.0` · 坐标分组：`com.github.karsonluos.agame-common`
 
 `agame-common` 是一套按能力域拆分的 Android / Kotlin 公共 SDK 集合，采用 **「契约模块（`i*`）+ 厂商实现模块 + 纯 JVM 算法模块」** 的解耦架构：
 
@@ -61,10 +61,10 @@ dependencyResolutionManagement {
 | 广告 | `:iads` | `iads` | 23 | — | — | 广告统一契约（`IAds` / `AdsProvider` / `AdProcessObserver`） |
 | 广告实现 | `:admob_next_gen` | `admob-next-gen` | **24** | `:iads` | — | Google GMA Next-Gen SDK 实现（推荐新项目使用） |
 | 广告实现 | `:ads_admob` | `ads-admob` | 23 | `:iads` | — | 传统 Google Mobile Ads (AdMob) SDK 实现 |
-| 支付 | `:ipay` | `ipay` | 23 | — | — | 支付统一契约（`IPay` / `IPayManager` / `PayOffer` / `PayToken`） |
+| 支付 | `:ipay` | `ipay` | 23 | — | — | 支付统一契约（`IPay` / `IPayManager` / `PayOffer` / `PayToken` / `NonConsumableEntitlementManager`） |
 | 支付实现 | `:gpay` | `gpay` | 23 | `:ipay` | — | Google Play Billing 实现（自动注册到 `IPayManager`） |
-| 轨迹算法 | `:trajectory` | `trajectory` | JVM | — | — | 纯 Kotlin/JVM 轨迹滤波、速度融合、后处理、几何平滑与渐变配色 |
-| 定位 | `:ilocation` | `ilocation` | 23 | — | — | 定位统一契约（`LocationModule` / `LocationProvider` / `ImuMotionSource`） |
+| 轨迹算法 | `:trajectory` | `trajectory` | JVM | — | — | 纯 Kotlin/JVM 轨迹滤波、速度融合、后处理、几何平滑、渐变配色与多格式导出（`TrackExporter`：CSV/NMEA/GPX/KML/KMZ） |
+| 定位 | `:ilocation` | `ilocation` | 23 | — | — | 定位统一契约（`LocationModule` / `LocationProvider` / `ImuMotionSource` / `PedometerSource`） |
 | 定位实现 | `:googlelocation` | `googlelocation` | **24** | `:ilocation` | `google-fused-android-fallback` | 原生 GPS 主源 + GMS Fused 补字段/静默升主源（避开国产 ROM `LocationManager.fused`） |
 | 定位实现 | `:mapboxlocation` | `mapboxlocation` | **24** | `:ilocation` | `mapbox-android-fused-hybrid` | 可选：Mapbox Android 原生定位主源（失败回退 `LocationManager`）+ GMS Fused 补字段/静默升主源 |
 | 定位实现 | `:amaplocation` | `amaplocation` | 23 | `:ilocation` | `amap-location` | 高德定位实现（输出自动转 WGS-84；需宿主显式上报隐私同意） |
@@ -74,7 +74,7 @@ dependencyResolutionManagement {
 | 地图实现 | `:osmmap` | `osmmap` | 23 | `:imap` | `osm` | OpenStreetMap 栅格底图（内置离线优先本地代理，支持 OpenStreetMap / OpenSeaMap 及宿主注入 Thunderforest Key） |
 | 地图实现 | `:googlemap` | `googlemap` | **24** | `:imap` | `google` | Google Maps SDK 矢量实现（中国区自动做 GCJ-02 边界投影） |
 | 地图实现 | `:amapmap` | `amapmap` | 23 | `:imap` | `amap` | 高德 3D 地图实现（自动 GCJ-02 投影；需宿主显式上报隐私同意） |
-| 运动 UI | `:sportui` | `sportui` | 23 | `:imap` | — | 可组合深浅色运动 UI 库（液态玻璃、G-Force、方向卡尺、俯仰角、加速度、音乐、趋势图、地图/设置/引擎选择/离线地图/海拔查询/地点搜索/收藏点/方向引导、行程记录/列表/详情/三模式回放/循迹返航/多格式导出、语音播报、权限、关于、拍照打卡、UTM/MGRS 格式化） |
+| 运动 UI | `:sportui` | `sportui` | 23 | `:imap` | — | 可组合深浅色运动 UI 库（液态玻璃、G-Force、方向卡尺、俯仰角、加速度、音乐、趋势图、地图/设置/引擎选择/离线地图/海拔查询含初始点、地点搜索/收藏点/方向引导、行程记录/列表/详情/三模式回放/循迹返航/多格式导出、语音播报、权限、关于、拍照打卡与多语言资源） |
 | 排行榜 | `:iranking` | `iranking` | 23 | — | — | 排行榜统一契约（`RankingModule` / `LeaderboardAdapter`） |
 | 排行榜实现 | `:gpgsranking` | `gpgsranking` | **24** | `:iranking` | `google-play-games` | Google Play Games Services v2 排行榜实现 |
 

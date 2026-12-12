@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game_number24">Math 24</string>
+    <string name="game_number24_desc">Zeka yarışı!</string>
+    <string name="game_puzzle">Puzzle Lover</string>
+    <string name="game_puzzle_desc">Rahatlatıcı bulmacalar tek yerde</string>
+    <string name="game_1a2b">1A2B</string>
+    <string name="game_1a2b_desc">Harika beyin egzersizi oyunu!</string>
+    <string name="game_yukon">Yukon Solitaire</string>
+    <string name="game_yukon_desc">En eğlenceli solitaire koleksiyonu!</string>
+    <string name="game_klotski">Klotski</string>
+    <string name="game_klotski_desc">Klasik kaydırmalı bulmaca oyunu</string>
+    <string name="game_number_klotski">Sayı Kaydırma</string>
+    <string name="game_number_klotski_desc">15 bulmaca ve başlangıç ipuçları</string>
+    <string name="game_mine_sweeper">Mayın Tarlası</string>
+    <string name="game_mine_sweeper_desc">Klasik Mayın Tarlası</string>
+    <string name="game_montana">Montana Solitaire</string>
+    <string name="game_montana_desc">Klasik solitaire kart oyunu</string>
+</resources>

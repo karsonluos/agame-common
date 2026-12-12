@@ -1,3 +1,0 @@
-int string mapbox_location_permission_missing 0x0
-int string mapbox_location_provider_name 0x0
-int string mapbox_location_provider_unavailable 0x0

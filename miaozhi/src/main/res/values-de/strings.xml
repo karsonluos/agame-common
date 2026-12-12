@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game_number24">Math 24</string>
+    <string name="game_number24_desc">Gehirnjogging-Wettkampf!</string>
+    <string name="game_puzzle">Puzzle Lover</string>
+    <string name="game_puzzle_desc">Entspannende Puzzles in einer App</string>
+    <string name="game_1a2b">1A2B</string>
+    <string name="game_1a2b_desc">Tolles Gehirntraining-Spiel!</string>
+    <string name="game_yukon">Yukon Solitaire</string>
+    <string name="game_yukon_desc">Die unterhaltsamste Solitaire-Sammlung!</string>
+    <string name="game_klotski">Klotski</string>
+    <string name="game_klotski_desc">Klassisches Schiebepuzzle</string>
+    <string name="game_number_klotski">Zahlen-Schiebepuzzle</string>
+    <string name="game_number_klotski_desc">15-Puzzle mit Einsteiger-Tipps</string>
+    <string name="game_mine_sweeper">Minesweeper</string>
+    <string name="game_mine_sweeper_desc">Klassisches Minesweeper</string>
+    <string name="game_montana">Montana Solitaire</string>
+    <string name="game_montana_desc">Ein klassisches Solitaire-Kartenspiel</string>
+</resources>

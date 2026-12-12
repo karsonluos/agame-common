@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dialog_cancel">キャンセル</string>
+    <string name="key_sound">効果音</string>
+    <string name="key_bgm">音楽</string>
+    <string name="vibrator_feedback">バイブレーション</string>
+    <string name="advise_feedback">ご意見・フィードバック</string>
+    <string name="privacy_policy">プライバシーポリシー</string>
+    <string name="contact_us">お問い合わせ</string>
+    <string name="terms_service">利用規約</string>
+    <string name="more_our_game">その他のアプリ</string>
+    <string name="loading">読み込み中</string>
+    <string name="privacy_content">ユーザーのプライバシーを大切にしています。続行するには利用規約とプライバシーポリシーをお読みのうえ同意してください。</string>
+    <string name="privacy_tips">「OK」をタップしてアプリを開始します。</string>
+    <string name="privacy_policy_keyword">プライバシーポリシー</string>
+    <string name="privacy_terms_keyword">利用規約</string>
+    <string name="confirm">確認</string>
+    <string name="browser_not_install">この端末にはブラウザがインストールされていません</string>
+    <string name="splash_initing_system">初期化中</string>
+    <string name="splash_initing_login">ログイン中</string>
+    <string name="splash_initing_load_snapshot">データを読み込み中</string>
+</resources>

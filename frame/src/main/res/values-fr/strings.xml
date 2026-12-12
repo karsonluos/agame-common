@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dialog_cancel">Annuler</string>
+    <string name="key_sound">Son</string>
+    <string name="key_bgm">Musique</string>
+    <string name="vibrator_feedback">Vibration</string>
+    <string name="advise_feedback">Avis et commentaires</string>
+    <string name="privacy_policy">Politique de confidentialité</string>
+    <string name="contact_us">Nous contacter</string>
+    <string name="terms_service">Conditions d\'utilisation</string>
+    <string name="more_our_game">Plus d\'applications</string>
+    <string name="loading">CHARGEMENT</string>
+    <string name="privacy_content">Votre vie privée est très importante pour nous. Veuillez lire et accepter nos Conditions d\'utilisation et notre Politique de confidentialité pour continuer.</string>
+    <string name="privacy_tips">Appuyez sur « OK » pour démarrer l\'application.</string>
+    <string name="privacy_policy_keyword">Politique de confidentialité</string>
+    <string name="privacy_terms_keyword">Conditions d\'utilisation</string>
+    <string name="confirm">Confirmer</string>
+    <string name="browser_not_install">Aucun navigateur n\'est installé sur cet appareil</string>
+    <string name="splash_initing_system">Initialisation</string>
+    <string name="splash_initing_login">Connexion en cours</string>
+    <string name="splash_initing_load_snapshot">Chargement des données</string>
+</resources>

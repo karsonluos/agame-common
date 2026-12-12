@@ -183,4 +183,24 @@
     <string name="sportui_track_type_car">자동차</string>
     <string name="sportui_track_type_boat">보트</string>
     <string name="sportui_track_type_airplane">비행</string>
+
+    <string name="sportui_wm_style_none">워터마크 없음</string>
+    <string name="sportui_wm_style_time">시간 및 위치</string>
+    <string name="sportui_wm_style_attend">출퇴근 인증</string>
+    <string name="sportui_wm_style_project">현장 기록</string>
+    <string name="sportui_wm_style_feature">특수 워터마크</string>
+    <string name="sportui_wm_attend_title">출퇴근 인증</string>
+    <string name="sportui_wm_project_title">현장 기록</string>
+    <string name="sportui_wm_row_time">시간</string>
+    <string name="sportui_wm_row_place">위치</string>
+    <string name="sportui_wm_row_altitude">고도</string>
+    <string name="sportui_wm_row_speed">속도</string>
+    <string name="sportui_wm_row_coord">좌표</string>
+    <string name="sportui_wm_select_scene">워터마크 선택</string>
+    <string name="sportui_wm_camera_unavailable">카메라를 사용할 수 없습니다</string>
+    <string name="sportui_wm_camera_permission">카메라 권한이 필요합니다</string>
+    <string name="sportui_wm_saved">사진에 저장됨</string>
+    <string name="sportui_wm_save_failed">사진 저장 실패</string>
+    <string name="sportui_wm_locating">위치 확인 중…</string>
+    <string name="sportui_wm_flip_camera">카메라 전환</string>
 </resources>

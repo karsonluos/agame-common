@@ -4,6 +4,37 @@
 
 ---
 
+## 从 `v2.1.1` 升级到 `v2.2.0`（通用轨迹导出、非消耗内购管理、计步源与多语言资源）
+
+本版本为**向后兼容的次版本升级**（不破坏 `v2.1.1` 现有调用），新增并沉淀了以下跨 App 公共能力：
+
+### 1. `:trajectory` 新增通用多格式轨迹导出 `TrackExporter`（新增能力）
+- 新增 `TrackExporter`（支持 CSV / NMEA / GPX / KML / KMZ），宿主无需在业务层重复拼接字符串或压缩 ZIP。
+
+```kotlin
+// 老版本（v2.1.1）：业务层自行实现 CSV/NMEA/GPX/KML/KMZ 编码
+// 新版本（v2.2.0）：委托给 TrackExporter
+val gpx = TrackExporter.gpx(tracks, GpxExportOptions(creator = "MyApp"))
+val kmz = TrackExporter.kmz(TrackExporter.kml(tracks, KmlExportOptions(documentName = "Track")))
+```
+
+### 2. `:ipay` 新增非消耗型买断权益管理 `NonConsumableEntitlementManager`（新增能力）
+- 新增 `NonConsumableEntitlementManager`，统一承载非消耗型商品（如去广告 / 终身高级版）的本地缓存、Google Play 对账、离线防误回收与 `IPay.Configuration` 接线。
+
+### 3. `:ilocation` 新增硬件计步数据源 `PedometerSource`（新增能力）
+- 新增 `PedometerSource`，封装 `TYPE_STEP_COUNTER` / `TYPE_STEP_DETECTOR` 计步读取与回调。
+
+### 4. `:sportui` 与 `:frame` / 定位模块多语言补齐及组件增强
+- `SportAltitudeQueryScreen` 新增可选参数 `initialPoint`、`initialAltitudeMeters`、`quickAction`、`onAltitudeResolved`，支持从标记点详情等入口直达并回填海拔。
+- `SportCheckInScreen` 补充前置自拍菜单项与地点定位图标展示；`SportWatermarkCameraScreen` 维持全屏预览比例成片裁剪。
+- `:frame`、`:googlelocation`、`:mapboxlocation`、`:miaozhi`、`:sportui` 补齐 `de`、`en-rGB`、`es`、`fr`、`ja`、`ko`、`tr`、`zh`、`zh-rTW` 多语言资源，并修复 `:frame` 韩文 `privacy_tips` 单引号未转义导致的 AAPT2 编译失败问题。
+
+### `v2.2.0` 升级自查清单
+- [ ] 将 `gradle/libs.versions.toml` 中的 `agame-common` 版本升至 `v2.2.0`。
+- [ ] 如需复用 `TrackExporter` / `NonConsumableEntitlementManager` / `PedometerSource`，可移除业务侧重复模板代码。
+
+---
+
 ## 从 `v2.0.1` 升级到 `v2.1.0`（局部相机更新、气压海拔/航向融合公共层、高速预设与可选 `:mapboxlocation`）
 
 本版本为**向后兼容的次版本升级**（不破坏 `v2.0.1` 现有调用），旨在把各业务端沉淀的通用能力收口到公共库：

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mapbox_location_provider_name">Mapbox Android + 系统融合定位</string>
+    <string name="mapbox_location_permission_missing">未授予位置权限。</string>
+    <string name="mapbox_location_provider_unavailable">定位服务不可用。</string>
+</resources>

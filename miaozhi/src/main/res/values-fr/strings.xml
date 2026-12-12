@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game_number24">Math 24</string>
+    <string name="game_number24_desc">Défi cérébral !</string>
+    <string name="game_puzzle">Puzzle Lover</string>
+    <string name="game_puzzle_desc">Puzzles relaxants tout-en-un</string>
+    <string name="game_1a2b">1A2B</string>
+    <string name="game_1a2b_desc">Superbe jeu d\'entraînement cérébral !</string>
+    <string name="game_yukon">Solitaire Yukon</string>
+    <string name="game_yukon_desc">La collection de solitaire la plus amusante !</string>
+    <string name="game_klotski">Klotski</string>
+    <string name="game_klotski_desc">Jeu de puzzle coulissant classique</string>
+    <string name="game_number_klotski">Taquin numérique</string>
+    <string name="game_number_klotski_desc">Taquin 15 avec astuces pour débutants</string>
+    <string name="game_mine_sweeper">Démineur</string>
+    <string name="game_mine_sweeper_desc">Démineur classique</string>
+    <string name="game_montana">Solitaire Montana</string>
+    <string name="game_montana_desc">Un jeu de cartes solitaire classique</string>
+</resources>

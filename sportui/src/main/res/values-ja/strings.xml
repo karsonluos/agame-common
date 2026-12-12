@@ -183,4 +183,24 @@
     <string name="sportui_track_type_car">ドライブ</string>
     <string name="sportui_track_type_boat">ボート</string>
     <string name="sportui_track_type_airplane">フライト</string>
+
+    <string name="sportui_wm_style_none">透かしなし</string>
+    <string name="sportui_wm_style_time">日時と場所</string>
+    <string name="sportui_wm_style_attend">勤怠打刻</string>
+    <string name="sportui_wm_style_project">工事記録</string>
+    <string name="sportui_wm_style_feature">カスタム透かし</string>
+    <string name="sportui_wm_attend_title">勤怠打刻</string>
+    <string name="sportui_wm_project_title">工事記録</string>
+    <string name="sportui_wm_row_time">時刻</string>
+    <string name="sportui_wm_row_place">場所</string>
+    <string name="sportui_wm_row_altitude">標高</string>
+    <string name="sportui_wm_row_speed">速度</string>
+    <string name="sportui_wm_row_coord">座標</string>
+    <string name="sportui_wm_select_scene">透かしを選択</string>
+    <string name="sportui_wm_camera_unavailable">カメラを使用できません</string>
+    <string name="sportui_wm_camera_permission">カメラの権限が必要です</string>
+    <string name="sportui_wm_saved">写真に保存しました</string>
+    <string name="sportui_wm_save_failed">写真の保存に失敗しました</string>
+    <string name="sportui_wm_locating">測位中…</string>
+    <string name="sportui_wm_flip_camera">カメラ切替</string>
 </resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="location_provider_name">Ubicación combinada</string>
+    <string name="location_permission_missing">Falta el permiso de ubicación</string>
+    <string name="location_provider_unavailable">Servicio de ubicación no disponible</string>
+</resources>

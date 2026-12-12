@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game_number24">24점 수학</string>
+    <string name="game_number24_desc">두뇌 대결!</string>
+    <string name="game_puzzle">퍼즐 러버</string>
+    <string name="game_puzzle_desc">힐링 퍼즐 모음</string>
+    <string name="game_1a2b">1A2B</string>
+    <string name="game_1a2b_desc">재미있는 두뇌 훈련 게임!</string>
+    <string name="game_yukon">유콘 솔리테어</string>
+    <string name="game_yukon_desc">가장 재미있는 솔리테어 컬렉션!</string>
+    <string name="game_klotski">클롯스키</string>
+    <string name="game_klotski_desc">클래식 슬라이딩 퍼즐 게임</string>
+    <string name="game_number_klotski">숫자 슬라이딩</string>
+    <string name="game_number_klotski_desc">15 퍼즐 및 초보자 힌트</string>
+    <string name="game_mine_sweeper">지뢰찾기</string>
+    <string name="game_mine_sweeper_desc">클래식 지뢰찾기</string>
+    <string name="game_montana">몬태나 솔리테어</string>
+    <string name="game_montana_desc">클래식 솔리테어 카드 게임</string>
+</resources>

@@ -121,14 +121,20 @@ fun SportAltitudeQueryScreen(
     onQuotaExceeded: (() -> Unit)? = null,
     onUpgradeClick: (() -> Unit)? = null,
     markerForPoint: ((MapCoordinate) -> MapMarker?)? = null,
+    initialPoint: MapCoordinate? = null,
+    initialAltitudeMeters: Double? = null,
+    quickAction: Boolean = false,
+    onAltitudeResolved: ((MapCoordinate, Double) -> Unit)? = null,
 ) {
     val palette = LocalSportPalette.current
     val haze = remember { HazeState() }
     val scope = rememberCoroutineScope()
 
-    var selectedPoint by remember { mutableStateOf<MapCoordinate?>(null) }
+    var selectedPoint by remember { mutableStateOf(initialPoint) }
     var selectedSource by remember { mutableStateOf<String?>(null) }
-    var altitudeMeters by remember { mutableStateOf<Double?>(null) }
+    var altitudeMeters by remember {
+        mutableStateOf(initialAltitudeMeters?.takeIf { it.isFinite() })
+    }
     var loading by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var pickMode by remember { mutableStateOf(false) }
@@ -142,8 +148,8 @@ fun SportAltitudeQueryScreen(
 
     val controller = rememberAppMapController(
         MapCamera(
-            center = currentLocation ?: MapCoordinate(30.0, 0.0),
-            zoom = config.minZoom,
+            center = initialPoint ?: currentLocation ?: MapCoordinate(30.0, 0.0),
+            zoom = if (initialPoint != null) config.focusZoom else config.minZoom,
         ),
         adapterId = adapterId,
     )
@@ -173,6 +179,9 @@ fun SportAltitudeQueryScreen(
             val result = runCatching { onQueryAltitude(target) }.getOrNull()
             loading = false
             altitudeMeters = result
+            if (result != null) {
+                onAltitudeResolved?.invoke(target, result)
+            }
             statusMessage = when {
                 result == null -> labels.failedText
                 result < 0.0 -> "$sourceName · ${labels.belowSeaLevel}"
@@ -181,8 +190,24 @@ fun SportAltitudeQueryScreen(
         }
     }
 
-    LaunchedEffect(currentLocation, config.autoQueryCurrentLocationOnStart) {
-        if (config.autoQueryCurrentLocationOnStart && !autoLoaded) {
+    LaunchedEffect(initialPoint, initialAltitudeMeters, quickAction, currentLocation, config.autoQueryCurrentLocationOnStart) {
+        if (!autoLoaded && initialPoint != null) {
+            autoLoaded = true
+            selectedPoint = initialPoint
+            controller.updateCamera(MapCameraUpdate(center = initialPoint, zoom = config.focusZoom), animate = false)
+            if (initialAltitudeMeters != null && initialAltitudeMeters.isFinite()) {
+                altitudeMeters = initialAltitudeMeters
+                statusMessage = if (initialAltitudeMeters < 0.0) labels.belowSeaLevel else labels.aboveSeaLevel
+            } else if (quickAction) {
+                runQuery(
+                    target = initialPoint,
+                    sourceName = labels.altitudeLabel,
+                    centerMap = true,
+                    zoom = config.focusZoom,
+                    triggerQuotaCallback = true,
+                )
+            }
+        } else if (initialPoint == null && config.autoQueryCurrentLocationOnStart && !autoLoaded) {
             if (currentLocation != null) {
                 autoLoaded = true
                 runQuery(

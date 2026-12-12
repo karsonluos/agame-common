@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game_number24">Math 24</string>
+    <string name="game_number24_desc">¡Desafío mental!</string>
+    <string name="game_puzzle">Puzzle Lover</string>
+    <string name="game_puzzle_desc">Rompecabezas relajantes en uno</string>
+    <string name="game_1a2b">1A2B</string>
+    <string name="game_1a2b_desc">¡Gran juego de entrenamiento mental!</string>
+    <string name="game_yukon">Solitario Yukon</string>
+    <string name="game_yukon_desc">¡La colección de solitario más divertida!</string>
+    <string name="game_klotski">Klotski</string>
+    <string name="game_klotski_desc">Clásico rompecabezas deslizante</string>
+    <string name="game_number_klotski">Números deslizantes</string>
+    <string name="game_number_klotski_desc">Puzzle del 15 con pistas para principiantes</string>
+    <string name="game_mine_sweeper">Buscaminas</string>
+    <string name="game_mine_sweeper_desc">Buscaminas clásico</string>
+    <string name="game_montana">Solitario Montana</string>
+    <string name="game_montana_desc">Un clásico juego de cartas solitario</string>
+</resources>

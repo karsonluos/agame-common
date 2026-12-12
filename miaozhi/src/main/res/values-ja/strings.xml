@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="game_number24">24点パズル</string>
+    <string name="game_number24_desc">頭脳バトル！</string>
+    <string name="game_puzzle">パズルラバー</string>
+    <string name="game_puzzle_desc">癒やしのパズル大集合</string>
+    <string name="game_1a2b">1A2B</string>
+    <string name="game_1a2b_desc">楽しい脳トレ数当てゲーム！</string>
+    <string name="game_yukon">ユーコンソリティア</string>
+    <string name="game_yukon_desc">最高に楽しいソリティア集！</string>
+    <string name="game_klotski">箱入り娘</string>
+    <string name="game_klotski_desc">定番スライドパズルゲーム</string>
+    <string name="game_number_klotski">数字スライド</string>
+    <string name="game_number_klotski_desc">15パズル＆初心者ヒント付き</string>
+    <string name="game_mine_sweeper">マインスイーパー</string>
+    <string name="game_mine_sweeper_desc">定番マインスイーパー</string>
+    <string name="game_montana">モンタナソリティア</string>
+    <string name="game_montana_desc">クラシックなトランプゲーム</string>
+</resources>

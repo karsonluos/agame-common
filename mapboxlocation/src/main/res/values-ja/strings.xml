@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mapbox_location_provider_name">Mapbox Android + 融合測位</string>
+    <string name="mapbox_location_permission_missing">位置情報の権限が付与されていません。</string>
+    <string name="mapbox_location_provider_unavailable">位置情報プロバイダーを利用できません。</string>
+</resources>

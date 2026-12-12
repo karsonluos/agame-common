@@ -183,4 +183,24 @@
     <string name="sportui_track_type_car">駕車</string>
     <string name="sportui_track_type_boat">航海</string>
     <string name="sportui_track_type_airplane">飛行</string>
+
+    <string name="sportui_wm_style_none">無浮水印</string>
+    <string name="sportui_wm_style_time">時間地點</string>
+    <string name="sportui_wm_style_attend">考勤打卡</string>
+    <string name="sportui_wm_style_project">工程記錄</string>
+    <string name="sportui_wm_style_feature">特色浮水印</string>
+    <string name="sportui_wm_attend_title">考勤打卡</string>
+    <string name="sportui_wm_project_title">工程記錄</string>
+    <string name="sportui_wm_row_time">時間</string>
+    <string name="sportui_wm_row_place">地點</string>
+    <string name="sportui_wm_row_altitude">海拔</string>
+    <string name="sportui_wm_row_speed">速度</string>
+    <string name="sportui_wm_row_coord">座標</string>
+    <string name="sportui_wm_select_scene">選擇浮水印</string>
+    <string name="sportui_wm_camera_unavailable">無法使用相機</string>
+    <string name="sportui_wm_camera_permission">需要相機權限</string>
+    <string name="sportui_wm_saved">已儲存至相簿</string>
+    <string name="sportui_wm_save_failed">儲存照片失敗</string>
+    <string name="sportui_wm_locating">定位中…</string>
+    <string name="sportui_wm_flip_camera">切換鏡頭</string>
 </resources>

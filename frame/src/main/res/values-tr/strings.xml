@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dialog_cancel">İptal</string>
+    <string name="key_sound">Ses</string>
+    <string name="key_bgm">Müzik</string>
+    <string name="vibrator_feedback">Titreşim</string>
+    <string name="advise_feedback">Öneri ve geri bildirim</string>
+    <string name="privacy_policy">Gizlilik Politikası</string>
+    <string name="contact_us">Bize Ulaşın</string>
+    <string name="terms_service">Hizmet Koşulları</string>
+    <string name="more_our_game">Diğer Uygulamalar</string>
+    <string name="loading">YÜKLENİYOR</string>
+    <string name="privacy_content">Gizliliğiniz bizim için çok önemlidir. Devam etmek için lütfen Hizmet Koşulları ve Gizlilik Politikası metinlerini okuyup onaylayın.</string>
+    <string name="privacy_tips">Uygulamayı başlatmak için "Tamam"a dokunun.</string>
+    <string name="privacy_policy_keyword">Gizlilik Politikası</string>
+    <string name="privacy_terms_keyword">Hizmet Koşulları</string>
+    <string name="confirm">Onayla</string>
+    <string name="browser_not_install">Cihazda yüklü tarayıcı bulunamadı</string>
+    <string name="splash_initing_system">Başlatılıyor</string>
+    <string name="splash_initing_login">Giriş yapılıyor</string>
+    <string name="splash_initing_load_snapshot">Veriler yükleniyor</string>
+</resources>

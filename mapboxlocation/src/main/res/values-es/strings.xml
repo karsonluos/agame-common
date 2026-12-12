@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mapbox_location_provider_name">Mapbox Android + Ubicación combinada</string>
+    <string name="mapbox_location_permission_missing">No se concedió el permiso de ubicación.</string>
+    <string name="mapbox_location_provider_unavailable">Proveedor de ubicación no disponible.</string>
+</resources>
