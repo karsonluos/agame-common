@@ -7,7 +7,7 @@ import dev.chrisbanes.haze.HazeState
 
 /** Choose by the surface behind the control, independently of the current route. */
 enum class GlassScene { PAGE, FULLSCREEN_MAP }
-enum class GlassRole { CONTROL, PANEL, NAVIGATION, BANNER }
+enum class GlassRole { CONTROL, PANEL, NAVIGATION, BANNER, DIALOG }
 
 /** An explicitly styled tile layer takes precedence over a retained native map layer. */
 fun resolveMapGlassLight(
@@ -28,7 +28,21 @@ fun glassAppearance(scene: GlassScene, light: Boolean): GlassSurfaceAppearance =
     )
 
 internal val GlassRole.isPanel: Boolean
-    get() = this == GlassRole.PANEL || this == GlassRole.BANNER
+    get() = this == GlassRole.PANEL || this == GlassRole.BANNER || this == GlassRole.DIALOG
+
+/** Stronger tint for multiline text above a modal scrim. */
+fun dialogGlassAppearance(scene: GlassScene, light: Boolean): GlassSurfaceAppearance {
+    val map = scene == GlassScene.FULLSCREEN_MAP
+    return glassAppearance(scene, light).copy(
+        surfaceColor = when {
+            map && light -> Color.White
+            map -> Color(0xFF1C2430)
+            light -> Color(0xFFFFFCF5)
+            else -> Color(0xFF1E2026)
+        },
+        fillAlpha = if (map) 0.92f else 0.94f,
+    )
+}
 
 /** Use an explicit scene so a dark map can appear within a light application. */
 fun Modifier.sceneGlass(
@@ -37,7 +51,8 @@ fun Modifier.sceneGlass(
     scene: GlassScene,
     light: Boolean,
     role: GlassRole = GlassRole.CONTROL,
-    appearance: GlassSurfaceAppearance = glassAppearance(scene, light),
+    appearance: GlassSurfaceAppearance = if (role == GlassRole.DIALOG) dialogGlassAppearance(scene, light)
+        else glassAppearance(scene, light),
 ): Modifier = liquidGlassSurface(
     shape = shape,
     hazeState = hazeState,

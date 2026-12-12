@@ -5,6 +5,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GlassSceneTest {
+    @Test fun permissionDialogsAreReadableOverTheScrimInEitherScene() {
+        assertTrue(GlassRole.DIALOG.isPanel)
+        for (light in listOf(true, false)) {
+            val map = dialogGlassAppearance(GlassScene.FULLSCREEN_MAP, light)
+            val page = dialogGlassAppearance(GlassScene.PAGE, light)
+            assertNotEquals(map.surfaceColor, page.surfaceColor)
+            assertTrue(requireNotNull(map.fillAlpha) >= 0.9f)
+            assertTrue(requireNotNull(page.fillAlpha) >= 0.9f)
+            assertEquals(map.contentColor, page.contentColor)
+            assertEquals(!light, map.contentColor == Color.White)
+            assertNull(glassAppearance(GlassScene.PAGE, light).fillAlpha)
+        }
+    }
+
     @Test fun coveredMapKeepsItsPlaceWhenThemeChanges() {
         val layers = SystemBarLayers()
         val page = Any()

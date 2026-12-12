@@ -4,6 +4,28 @@
 
 ---
 
+## 从 `v2.13.0` 升级到 `v2.14.0`
+
+影响 `:sportui`，属于接口扩展、构建配置和行为变更。`GlassRole` 新增 `DIALOG`，宿主对该枚举的穷尽式 `when` 应补充分支。保留原 `SportPermissionSheet` 签名，新增 `glass` 重载。标题和说明随列表滚动，底部按钮固定，最大宽度 560dp，点击遮罩边缘不再穿透。未增加权限、依赖和初始化步骤。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.13.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportui:v2.14.0")
+```
+
+**宿主自查**
+
+- [ ] 对齐各模块版本，检查使用 `GlassRole` 的穷尽分支。已有配色可以继续使用。分场景示例见 [USAGE](USAGE.md#聚合权限面板的玻璃外观)。
+- [ ] 用普通页、浅深地图、横屏大字和无 Haze 采样的内容检查滚动、颜色、按钮与返回。弹层不要放入自身采样区。
+- [ ] 检查忙碌、普通拒绝、前台定位未授权时点击后台定位、从设置返回。取消后不得自动开始。回退时移除新参数、枚举分支及类型引用，再还原依赖。
+
 ## 从 `v2.12.0` 升级到 `v2.13.0`
 
 影响 `:sportui`，属于构建配置和行为变更。保留单权限 API，系统回调为空时不再写入已申请历史。精确定位申请自动带上粗略定位。首次仅获得大致位置不会被判为拒绝升级精度。未新增 Manifest 权限、依赖或初始化步骤。
