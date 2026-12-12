@@ -1,5 +1,5 @@
 {
-  "schema": 3,
+  "schema": 4,
   "tabs": [
     "home",
     "goals",
@@ -14,5 +14,17 @@
     "activityResets": 2,
     "freeThemes": 2
   },
-  "distanceReport": "MILESTONE_INDEX"
+  "distanceReport": "MILESTONE_INDEX",
+  "tabBar": {
+    "android": {
+      "iconSize": 20,
+      "labelSize": 9,
+      "gap": 3
+    },
+    "harmony": {
+      "iconSize": 20,
+      "labelSize": 9,
+      "gap": 3
+    }
+  }
 }

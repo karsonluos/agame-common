@@ -1,5 +1,5 @@
 {
-  "schema": 3,
+  "schema": 4,
   "tabs": [
     "speed",
     "altitude",
@@ -12,5 +12,17 @@
   "overspeedCooldownMs": 3000,
   "extendedGpx": true,
   "altitudeAccess": "PREMIUM",
-  "distanceReport": "CURRENT_DISTANCE"
+  "distanceReport": "CURRENT_DISTANCE",
+  "tabBar": {
+    "android": {
+      "iconSize": 20,
+      "labelSize": 11,
+      "gap": 2
+    },
+    "harmony": {
+      "iconSize": 22,
+      "labelSize": 10,
+      "gap": 2
+    }
+  }
 }

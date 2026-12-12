@@ -4,6 +4,52 @@
 
 ---
 
+## 从 `v2.6.0` 升级到 `v2.7.0`
+
+- 构建配置变更涉及所有库版本。`:sportcore` 新增无 UI 的 `SportNavigation`，`:sportui` 新增可选 `SportTabBar`。旧 API 保留，权限和 minSdk 不变。
+- `:miaozhi` 运动产品生成器存在破坏性配置变更。schema 3 需迁到 4。未使用生成器的宿主无需迁移 JSON。
+- 六端接入后的行为变化包括底栏等宽命中、无障碍选中状态、地图判定跟随原生路由。MyTracks Android 重建保留选择，StepToday 鸿蒙非首页启动直接挂载目标。默认顺序、首次启动页、权益与品牌配色仍由产品提供。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.6.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.6.0")
+```
+
+```kotlin
+val order = profile.tabOrder(nativeIds)
+val start = order[profile.startIndex]
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:sportcore:v2.7.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.7.0")
+```
+
+```kotlin
+val nav = com.robining.games.sportcore.SportNavigation(profile, nativeIds, mapRoute = "map")
+val order = nav.tabOrder
+val start = nav.launchTab()
+```
+
+上例要求已登记 `map`。StepToday 使用 `workout`，没有地图的应用省略第三个参数。使用产品生成器时先合入[三个 schema 4 预设](miaozhi/sport-profiles/README.md)的 `schema` 和 `tabBar` 字段，保留其他自定义值，在库根运行以下命令。鸿蒙同步切换 v1.7.0 的 HAR 和锁文件。
+
+```sh
+python3 -B miaozhi/sport-profiles/test_generate.py
+python3 -B miaozhi/sport-profiles/generate.py --write
+python3 -B miaozhi/sport-profiles/generate.py
+```
+
+**宿主自查**
+
+- [ ] 所有 Android 坐标版本一致。仅用核心可省略 sportui，底栏接入示例见 [USAGE](USAGE.md)。
+- [ ] 重排后检查首屏、通知跳转、返回、旋转与重启。无效目标回退，重复点击不重复执行切页副作用。
+- [ ] 验证主题和地图明暗相反时的系统栏、TabBar 文字、图标与选中态。核对大字体、本地化、无障碍和玻璃降级。
+- [ ] 回退时同时还原旧生成器、JSON、六份绑定和宿主版本。
+
 ## 从 `v2.5.0` 升级到 `v2.6.0`
 
 `:sportui` 新增场景、角色、系统栏和静态磨砂渲染 API。接入后普通页的系统栏与 TabBar 跟随应用主题，全屏地图使用当前底图，离开地图后恢复主题。既有入口保留。构建配置更新为 v2.6.0，无 schema、权限、数据或 minSdk 变更。Speedometer 接入后，深色全屏地图的会员横幅与底栏使用相同底色，轨迹回放跟随地图样式。MyTracks 与 StepToday 保留各自主题及边框参数。

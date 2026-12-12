@@ -1,6 +1,6 @@
 # 运动产品配置
 
-适用版本为 agame-common v2.6.0、hgame-common v1.6.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
+适用版本为 agame-common v2.7.0、hgame-common v1.7.0。三份产品 JSON 在此维护，宿主提交生成的静态 Kotlin / ArkTS 文件。两端独立编译，用户启动应用时无需读取 JSON 或访问网络。通用库不内置品牌预设。
 
 | 文件 | 默认首屏 | 新增记录的免费上限 | 海拔查询 |
 |---|---|---:|---|
@@ -36,7 +36,7 @@ python3 miaozhi/sport-profiles/generate.py --product steptoday --platform androi
 
 ## 距离播报基准及差异
 
-schema 3 保留必填字段 `distanceReport`。每个绑定生成一个无状态 `distanceReportPolicy`。宿主选择实际档位、显示比例、会员门禁和发声时机。开启播报的用户偏好不会写入预设。
+schema 4 保留必填字段 `distanceReport`。每个绑定生成一个无状态 `distanceReportPolicy`。宿主选择实际档位、显示比例、会员门禁和发声时机。开启播报的用户偏好不会写入预设。
 
 | 产品 | 基准 | 配置与验收 |
 |---|---|---|
@@ -52,9 +52,35 @@ schema 3 保留必填字段 `distanceReport`。每个绑定生成一个无状态
 - Speedometer 在已有定位流运行且未暂停时允许独立播报，不会为播报单独开启后台定位。定位过滤和持久化留在宿主。
 - StepToday 鸿蒙按需请求系统离线发声，沿用 Android 当前隐藏的设置入口。锁屏定位、离线语音包、音频焦点、复录与切换单位需真机验收。
 
+## schema 4 底栏
+
+保留 schema 3 的产品字段，`schema` 改为 4，并增加 `tabBar`。以 Speedometer 的字段为例。
+
+```json
+{
+  "schema": 4,
+  "tabBar": {
+    "android": { "iconSize": 20, "labelSize": 11, "gap": 2 },
+    "harmony": { "iconSize": 22, "labelSize": 10, "gap": 2 }
+  }
+}
+```
+
+图标边长、文字和上下间距均取整数，前两项为正，间距允许为零。Android 使用 dp、sp、dp，鸿蒙使用 vp 和各产品原字体规则。生成器检查默认字号下的内容高度，放大字体仍需设备核对。
+
+| 产品 | Android 图标 / 文字 / 间距 | 鸿蒙图标 / 文字 / 间距 | Android / 鸿蒙可用高度 | 地图路由 |
+|---|---|---|---|---|
+| MyTracks | 24 / 11 / 2 | 24 / 11 / 2，固定行高 14 | 60 / 52 | map |
+| Speedometer | 20 / 11 / 2 | 22 / 10 / 2 | 52 / 48 | map |
+| StepToday | 20 / 9 / 3 | 20 / 9 / 3 | 47 / 47 | workout |
+
+- `SportNavigation` 接受原生登记顺序和地图路由。`tabOrder` 只决定展示，`isMap`、`shouldSwitch`、`launchTab` 均使用原生编号。修改顺序时不改变地图身份或旧通知目标。新增原生页面需先在平台适配器注册。
+- `SportTabBar` 按展示顺序接收 `SportTabItem`，使用原生编号回调。共同实现图标、单行标签、选中底衬、等宽点击区域及无障碍选中状态。应用提供本地化资源、材质、安全区与行为。重复点击不重复切页、计费或触发广告，MyTracks Android 仍可提供触感。
+- MyTracks Android 在重建时恢复已选页，新跳转才优先读取新的 `tab`。StepToday 鸿蒙在首次挂载和完成引导后打开配置目的页，有路径时保留原栈。验证时可临时将 `start` 设为 `workout`，不应触发模拟点击或插屏。测试后恢复原 JSON 并重新生成绑定。
+
 ## 公共 UI 与产品边界
 
-玻璃场景随屏幕内容变化。UI 库接收场景、角色、有效亮暗和可选覆盖，产品配置只负责稳定的业务规则。颜色、系统 API 和品牌控件不能进入 sportcore。缓存中保留的卫星状态不应盖过当前 OSM 的实际瓦片样式。
+玻璃场景随屏幕内容变化。UI 库接收场景、角色、有效亮暗和可选覆盖，产品配置负责稳定的业务规则与底栏尺寸。颜色、系统 API 和品牌控件不能进入 sportcore。缓存中保留的卫星状态不应盖过当前 OSM 的实际瓦片样式。
 
 | 位置 | 规则 | 保留在宿主的选择 |
 |---|---|---|
@@ -73,4 +99,4 @@ schema 3 保留必填字段 `distanceReport`。每个绑定生成一个无状态
 
 Android 使用 MyTracks premiumRelease、Speedometer prodRelease、StepToday productRelease 的编译与合并检查，单测分别使用 freeDebug、devDebug、devDebug。鸿蒙对前两款用 prod、StepToday 用 default 验证 release，并运行各自的 default 单测。核对 Hypium 测试结果文件中的失败数。真机另测地图选点、快速改选、离开后迟到回调、会员/非会员和定位生命周期。
 
-回退本轮时将各适配提交与配置一起切回 v2.5.0 / v1.5.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。
+回退本轮时将各适配提交与配置一起切回 v2.6.0 / v1.6.0 对应版本和锁文件。发布脚本使用 --version-only 保留原有 HAR。切换前保护工作区原有未提交修改。

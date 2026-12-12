@@ -1,5 +1,5 @@
 {
-  "schema": 3,
+  "schema": 4,
   "tabs": [
     "map",
     "dashboard",
@@ -11,5 +11,17 @@
   "freeTrackLimit": 4,
   "countPlannedRoutes": true,
   "altitudeAccess": "BALANCE_OR_PREMIUM",
-  "distanceReport": "CURRENT_DISTANCE"
+  "distanceReport": "CURRENT_DISTANCE",
+  "tabBar": {
+    "android": {
+      "iconSize": 24,
+      "labelSize": 11,
+      "gap": 2
+    },
+    "harmony": {
+      "iconSize": 24,
+      "labelSize": 11,
+      "gap": 2
+    }
+  }
 }

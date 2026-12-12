@@ -4,6 +4,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SportCoreTest {
+    @Test fun navigationUsesNativeIdsAfterReordering() {
+        val profile = SportProfile(listOf("b", "c", "a"), "c", 1L, AltitudeAccess.HOST)
+        val nav = SportNavigation(profile, listOf("a", "b", "c", "hidden"), "b")
+        assertEquals(listOf(1, 2, 0), nav.tabOrder)
+        assertTrue(nav.isMap(1))
+        assertFalse(nav.isMap(0))
+        assertEquals(2, nav.launchTab())
+        assertEquals(0, nav.launchTab(0, 1))
+        assertEquals(0, nav.launchTab(-1, 0))
+        assertEquals(2, nav.launchTab(3, 99))
+        assertFalse(nav.shouldSwitch(1, 1))
+        assertFalse(nav.shouldSwitch(0, 3))
+        assertTrue(nav.shouldSwitch(0, 2))
+    }
+
+    @Test fun navigationValidatesNativeRegistration() {
+        val profile = SportProfile(listOf("a"), "a", 1L, AltitudeAccess.HOST)
+        assertFalse(SportNavigation(profile, listOf("a")).isMap(-1))
+        assertTrue(runCatching { SportNavigation(profile, listOf("a"), "b") }.isFailure)
+        assertTrue(runCatching { SportNavigation(profile, listOf("a", "b", "b")) }.isFailure)
+    }
+
     @Test fun coordinateInputUsesFiniteDecimalDegrees() {
         assertEquals(-0.25, AltitudeQueryController.parseCoordinate(" -.25 "))
         assertEquals(180.0, AltitudeQueryController.parseCoordinate("+1.8e2"))

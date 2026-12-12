@@ -14,7 +14,32 @@ class ProfileTest(unittest.TestCase):
             kt, ark = render(product, reordered)
             self.assertIn('tabs = listOf(' + json.dumps(native[::-1])[1:-1], kt)
             self.assertIn(json.dumps(native[::-1]), ark)
-            self.assertIn('tabOrder(' + json.dumps(native), ark)
+            self.assertIn('SportNavigation(sportProfile, ' + json.dumps(native), ark)
+
+    def test_tab_bar_metrics(self):
+        for product in HOSTS:
+            cfg = json.loads((ROOT / (product + '.json')).read_text())
+            for platform, output in zip(['android', 'harmony'], render(product, cfg)):
+                metrics = cfg['tabBar'][platform]
+                for key in ('iconSize', 'labelSize', 'gap'):
+                    name = 'sportTab' + key[0].upper() + key[1:]
+                    self.assertRegex(output, name + r'(?:: number)? = ' + str(metrics[key]) + r'\b')
+                for invalid in [dict(iconSize=0), dict(labelSize=True), dict(gap=-1), dict(gap=3.5),
+                                dict(missing=0), dict(iconSize=61), dict(labelSize=65), dict(gap=100)]:
+                    with self.assertRaises(ValueError):
+                        bar = dict(cfg['tabBar'])
+                        bar[platform] = dict(metrics, **invalid)
+                        render(product, dict(cfg, tabBar=bar))
+            with self.assertRaises(ValueError):
+                render(product, dict(cfg, tabBar={}))
+            with self.assertRaises(ValueError):
+                render(product, dict(cfg, schema=3))
+
+    def test_fixed_label_line(self):
+        cfg = json.loads((ROOT / 'mytracks.json').read_text())
+        cfg['tabBar']['harmony']['labelSize'] = 15
+        with self.assertRaises(ValueError):
+            render('mytracks', cfg)
 
     def test_cursor_contract(self):
         for product in HOSTS:
