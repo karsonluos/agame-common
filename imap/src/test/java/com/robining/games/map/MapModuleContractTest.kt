@@ -173,6 +173,8 @@ class MapModuleContractTest {
 
         val attribution = MapAttributionPlacement(marginBottomPx = 120, marginHorizontalPx = 48)
         assertEquals(MapAttributionAlignment.BOTTOM_END, attribution.alignment)
+        val centered = MapAttributionPlacement(alignment = MapAttributionAlignment.BOTTOM_CENTER, marginBottomPx = 80)
+        assertEquals(MapAttributionAlignment.BOTTOM_CENTER, centered.alignment)
         assertNull(attribution.infoOffsetPx)
     }
 

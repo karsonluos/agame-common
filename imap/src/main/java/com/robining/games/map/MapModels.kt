@@ -84,6 +84,7 @@ public data class MapEdgeInsets(
 /** Horizontal alignment of provider attribution ornaments (logo / legal info icon). */
 public enum class MapAttributionAlignment {
     BOTTOM_START,
+    BOTTOM_CENTER,
     BOTTOM_END,
 }
 

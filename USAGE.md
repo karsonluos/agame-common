@@ -1,6 +1,6 @@
 # `agame-common` 使用说明文档
 
-> 当前版本：`v2.24.0` · 坐标分组：`com.github.karsonluos.agame-common`
+> 当前版本：`v2.25.0` · 坐标分组：`com.github.karsonluos.agame-common`
 
 `agame-common` 是一套按能力域拆分的 Android / Kotlin 公共 SDK 集合，采用 **「契约模块（`i*`）+ 厂商实现模块 + 纯 JVM 算法模块」** 的解耦架构：
 
@@ -52,7 +52,7 @@ dependencyResolutionManagement {
 
 ## 2. 模块总览与坐标一览
 
-所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.24.0`）：
+所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.25.0`）：
 
 | 能力域 | Gradle 模块 | Maven `artifactId` | `minSdk` | 自动传递契约 (`api`) | SPI `adapterId` | 说明 |
 |---|---|---|---|---|---|---|
@@ -63,7 +63,7 @@ dependencyResolutionManagement {
 | 广告实现 | `:ads_admob` | `ads-admob` | 23 | `:iads` | — | 传统 Google Mobile Ads (AdMob) SDK 实现 |
 | 支付 | `:ipay` | `ipay` | 23 | — | — | 支付统一契约（`IPay` / `IPayManager` / `PayOffer` / `PayToken` / `NonConsumableEntitlementManager`） |
 | 支付实现 | `:gpay` | `gpay` | 23 | `:ipay` | — | Google Play Billing 实现（自动注册到 `IPayManager`） |
-| 轨迹算法 | `:trajectory` | `trajectory` | JVM | — | — | 纯 Kotlin/JVM 轨迹滤波、速度融合、后处理、几何平滑、渐变配色与多格式导出（`TrackExporter`：CSV/NMEA/GPX/KML/KMZ） |
+| 轨迹算法 | `:trajectory` | `trajectory` | JVM | — | — | 纯 Kotlin/JVM 轨迹滤波（`TrajectoryProcessor`）、固定滞后实时 RTS 纠偏窗（`FixedLagTrajectoryWindow`）、步数-GNSS 互补测距（`StepDistanceFuser`）、速度融合、后处理、几何平滑、渐变配色与多格式导出（`TrackExporter`：CSV/NMEA/GPX/KML/KMZ） |
 | 定位 | `:ilocation` | `ilocation` | 23 | — | — | 定位统一契约（`LocationModule` / `LocationProvider` / `ImuMotionSource` / `PedometerSource`） |
 | 定位实现 | `:googlelocation` | `googlelocation` | **24** | `:ilocation` | `google-fused-android-fallback` | 原生 GPS 主源 + GMS Fused 补字段/静默升主源（避开国产 ROM `LocationManager.fused`） |
 | 定位实现 | `:mapboxlocation` | `mapboxlocation` | **24** | `:ilocation` | `mapbox-android-fused-hybrid` | 可选：Mapbox Android 原生定位主源（失败回退 `LocationManager`）+ GMS Fused 补字段/静默升主源 |

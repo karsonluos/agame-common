@@ -18,12 +18,14 @@ import android.view.Surface
 import android.view.WindowManager
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationAvailability
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import com.robining.games.googlelocation.GoogleLocationAdapter
 import com.robining.games.googlelocation.R
 import com.robining.games.location.api.LastLocationStore
@@ -67,6 +69,10 @@ class GoogleHybridLocationProvider(context: Context) :
     private var listener: LocationProvider.Listener? = null
     private var activeOptions: LocationRequestOptions = LocationRequestOptions()
     private var listening = false
+    private var sessionGeneration = 0L
+    private var warmFirstFixCts: CancellationTokenSource? = null
+    private var finePermissionGranted = false
+    private val mainHandler = android.os.Handler(Looper.getMainLooper())
     private var fusedRequested = false
     private var registeredFusedIntervalMs = 0L
     private var latestFused: Location? = null
@@ -86,7 +92,8 @@ class GoogleHybridLocationProvider(context: Context) :
 
         override fun onLocationResult(result: LocationResult) {
             val location = result.lastLocation ?: return
-            if (location.ageMillis() > MAX_ACCEPTED_LOCATION_AGE_MILLIS) return
+            val maxAgeMs = if (lastPublishedFix == null) WARM_CACHE_MAX_AGE_MILLIS else MAX_ACCEPTED_LOCATION_AGE_MILLIS
+            if (location.ageMillis() > maxAgeMs) return
             val now = SystemClock.elapsedRealtime()
             latestFused = location
             latestFusedElapsedMs = now
@@ -96,12 +103,22 @@ class GoogleHybridLocationProvider(context: Context) :
                 return
             }
 
+            if (lastGpsAtElapsedMillis == 0L) {
+                val accOk = !location.hasAccuracy() ||
+                    (location.accuracy.isFinite() && location.accuracy <= MAX_FIRST_FIX_ACCURACY_METERS)
+                if (accOk) {
+                    publish(location, AndroidLocationMapper.PLAY_SERVICES_FUSED_PROVIDER, "fused-first-fix")
+                }
+                return
+            }
+
             if (gpsSilentForMs(now) >= PROMOTE_FUSED_AFTER_MILLIS) {
                 val targetInterval = activeOptions.intervalMillis.coerceAtLeast(MIN_PROMOTED_INTERVAL_MILLIS)
                 if (registeredFusedIntervalMs != targetInterval) {
                     requestFusedUpdates(activeOptions, targetInterval)
                 }
-                if (location.hasAccuracy() && location.accuracy.isFinite() && location.accuracy <= MAX_PROMOTED_FUSED_ACCURACY_METERS) {
+                val accLimit = if (lastPublishedFix == null) MAX_FIRST_FIX_ACCURACY_METERS else MAX_PROMOTED_FUSED_ACCURACY_METERS
+                if (location.hasAccuracy() && location.accuracy.isFinite() && location.accuracy <= accLimit) {
                     publish(location, AndroidLocationMapper.PLAY_SERVICES_FUSED_PROVIDER, "fused-promoted")
                 }
             } else if (registeredFusedIntervalMs != SUPPLEMENT_INTERVAL_MILLIS) {
@@ -120,6 +137,7 @@ class GoogleHybridLocationProvider(context: Context) :
         this.activeOptions = options
         val fine = appContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val coarse = appContext.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        finePermissionGranted = fine
         if (!fine && !coarse) {
             listener.onError(
                 code = LocationErrorCode.PERMISSION_DENIED,
@@ -165,11 +183,7 @@ class GoogleHybridLocationProvider(context: Context) :
         }
 
         if (playServicesAvailable) {
-            val initialFusedInterval = if (options.priority == LocationPriority.HIGH_ACCURACY && fine) {
-                SUPPLEMENT_INTERVAL_MILLIS
-            } else {
-                options.intervalMillis
-            }
+            val initialFusedInterval = options.intervalMillis.coerceAtLeast(MIN_PROMOTED_INTERVAL_MILLIS)
             requestFusedUpdates(options, initialFusedInterval)
         }
 
@@ -182,6 +196,8 @@ class GoogleHybridLocationProvider(context: Context) :
             this.listener = null
             return false
         }
+        val currentGeneration = ++sessionGeneration
+        mainHandler.post { seedWarmFirstFix(options, currentGeneration) }
         if (options.enableBearingUpdates) {
             sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)?.let {
                 sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_UI)
@@ -195,10 +211,15 @@ class GoogleHybridLocationProvider(context: Context) :
     }
 
     override fun stop() {
+        sessionGeneration++
+        warmFirstFixCts?.cancel()
+        warmFirstFixCts = null
+        mainHandler.removeCallbacksAndMessages(null)
         if (fusedRequested) runCatching { fusedClient.removeLocationUpdates(fusedCallback) }
         if (listening || registeredNativeProviders.isNotEmpty()) locationManager?.removeUpdates(this)
         sensorManager?.unregisterListener(this)
         listening = false
+        finePermissionGranted = false
         fusedRequested = false
         registeredFusedIntervalMs = 0L
         registeredNativeProviders.clear()
@@ -263,9 +284,80 @@ class GoogleHybridLocationProvider(context: Context) :
         }
     }
 
+    @SuppressLint("MissingPermission")
+    private fun seedWarmFirstFix(options: LocationRequestOptions, generation: Long) {
+        if (!listening || generation != sessionGeneration || lastPublishedFix != null) return
+
+        locationManager?.let { mgr ->
+            val candidates = buildList {
+                if (finePermissionGranted) {
+                    runCatching { mgr.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull()?.let(::add)
+                }
+                runCatching { mgr.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }.getOrNull()?.let(::add)
+            }
+                .filter { it.isValidWarmCandidate() }
+                .sortedWith(compareBy<Location> { it.ageMillis() }.thenBy { if (it.hasAccuracy()) it.accuracy else Float.MAX_VALUE })
+            candidates.firstOrNull()?.let { warm ->
+                val providerTag = if (warm.provider == LocationManager.GPS_PROVIDER) {
+                    LocationManager.GPS_PROVIDER
+                } else {
+                    LocationManager.NETWORK_PROVIDER
+                }
+                publish(warm, providerTag, "warm-cache:lm")
+            }
+        }
+
+        if (playServicesAvailable) {
+            runCatching {
+                fusedClient.lastLocation.addOnSuccessListener { loc ->
+                    if (!listening || generation != sessionGeneration || lastPublishedFix != null) return@addOnSuccessListener
+                    if (loc != null && loc.isValidWarmCandidate()) {
+                        latestFused = loc
+                        latestFusedElapsedMs = SystemClock.elapsedRealtime()
+                        publish(loc, AndroidLocationMapper.PLAY_SERVICES_FUSED_PROVIDER, "warm-cache:fused")
+                    }
+                }
+            }
+            val cts = CancellationTokenSource()
+            warmFirstFixCts?.cancel()
+            warmFirstFixCts = cts
+            val priority = when (options.priority) {
+                LocationPriority.HIGH_ACCURACY -> Priority.PRIORITY_HIGH_ACCURACY
+                LocationPriority.BALANCED_POWER -> Priority.PRIORITY_BALANCED_POWER_ACCURACY
+                LocationPriority.LOW_POWER -> Priority.PRIORITY_LOW_POWER
+            }
+            val currentReq = CurrentLocationRequest.Builder()
+                .setPriority(priority)
+                .setMaxUpdateAgeMillis(WARM_CACHE_MAX_AGE_MILLIS)
+                .setDurationMillis(WARM_CURRENT_LOCATION_TIMEOUT_MILLIS)
+                .build()
+            runCatching {
+                fusedClient.getCurrentLocation(currentReq, cts.token).addOnSuccessListener { loc ->
+                    if (!listening || generation != sessionGeneration) return@addOnSuccessListener
+                    if (loc == null || !loc.isValidWarmCandidate()) return@addOnSuccessListener
+                    latestFused = loc
+                    latestFusedElapsedMs = SystemClock.elapsedRealtime()
+                    if (lastGpsAtElapsedMillis == 0L) {
+                        publish(loc, AndroidLocationMapper.PLAY_SERVICES_FUSED_PROVIDER, "fused-current")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun Location.isValidWarmCandidate(): Boolean {
+        if (!latitude.isFinite() || !longitude.isFinite()) return false
+        if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return false
+        if (latitude == 0.0 && longitude == 0.0) return false
+        if (ageMillis() > WARM_CACHE_MAX_AGE_MILLIS) return false
+        if (hasAccuracy() && (!accuracy.isFinite() || accuracy < 0f || accuracy > MAX_FIRST_FIX_ACCURACY_METERS)) return false
+        return true
+    }
+
     override fun onLocationChanged(location: Location) {
         val now = SystemClock.elapsedRealtime()
-        if (location.ageMillis() > MAX_ACCEPTED_LOCATION_AGE_MILLIS) return
+        val maxAgeMs = if (lastPublishedFix == null) WARM_CACHE_MAX_AGE_MILLIS else MAX_ACCEPTED_LOCATION_AGE_MILLIS
+        if (location.ageMillis() > maxAgeMs) return
 
         if (location.provider == LocationManager.GPS_PROVIDER) {
             lastGpsAtElapsedMillis = now
@@ -279,7 +371,7 @@ class GoogleHybridLocationProvider(context: Context) :
             return
         }
 
-        val gpsFresh = gpsSilentForMs(now) <= GPS_STALE_AFTER_MILLIS
+        val gpsFresh = lastGpsAtElapsedMillis > 0L && (now - lastGpsAtElapsedMillis) <= GPS_STALE_AFTER_MILLIS
         val fusedFresh = latestFusedElapsedMs != 0L && now - latestFusedElapsedMs <= FUSED_STALE_AFTER_MILLIS
         val selected = location.provider == LocationManager.NETWORK_PROVIDER && !gpsFresh && !fusedFresh
         if (selected) {
@@ -400,8 +492,11 @@ class GoogleHybridLocationProvider(context: Context) :
         const val FUSED_FRESHNESS_MILLIS = 30_000L
         const val FUSED_STALE_AFTER_MILLIS = 3_500L
         const val GPS_STALE_AFTER_MILLIS = 5_000L
-        const val MAX_PROMOTED_FUSED_ACCURACY_METERS = 60f
+        const val MAX_PROMOTED_FUSED_ACCURACY_METERS = 100f
+        const val MAX_FIRST_FIX_ACCURACY_METERS = 200f
         const val MAX_ACCEPTED_LOCATION_AGE_MILLIS = 15_000L
+        const val WARM_CACHE_MAX_AGE_MILLIS = 60_000L
+        const val WARM_CURRENT_LOCATION_TIMEOUT_MILLIS = 8_000L
         const val SUPPRESSED_LOG_INTERVAL_MILLIS = 10_000L
     }
 }

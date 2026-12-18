@@ -4,6 +4,47 @@
 
 ---
 
+## 从 `v2.24.0` 升级到 `v2.25.0`
+
+`:trajectory` 兼容新增与行为增强（无破坏性接口变更、无权限/Manifest/minSdk 变更）：
+- 新增 `FixedLagTrajectoryWindow`（含 `WindowTrackSample`、`WindowPoint`、`FixedLagWindowOptions`、`WindowCommitResult`）：提供固定滞后滑动纠偏窗，支持实时零延迟预览尾线（`provisional`）、窗口内局部 4 状态 CV-KF + RTS 反向平滑（3 m/s 以上自适应放宽过程加速度噪声，兼顾步行消抖与骑行/驾车过弯不切角）、单帧往返毛刺剔除、1Hz `tick()` 超时自动定稿，以及暂停/停止/切后台时 `flush(includeTentative = true)` 所见即所得固化。
+- 新增 `StepDistanceFuser`（含 `StepDistanceFuserOptions`）：提供步数-GNSS 分段增量互补测距器，按行业通用身高步幅公式（步行 `0.415×身高`、跑步 `0.60×身高`，不做在线漂移校准）在弱信号/室内稀疏定位/原地绕圈时平滑补齐里程，强 1Hz 室外 GNSS 时完全以 GPS 距离为准，并内置对账防双计、息屏攒批步数去重、3 步防抖与 `>4.0 m/s` 车载颠簸抑制。
+- 增强 `TrajectoryProcessor`：支持室内稀疏 Wi-Fi 步行与短时盲区（`<=120s`、`<=40m`）无缝续接、IMU/计步器确认步行时放宽室内连线步长阈值至 `<=4m`、新增 `confirmPendingSparsePointIfWalking(nowNanos)`（计步器冷启动唤醒后立即补连前一个室内稀疏点）、新增电梯/出楼冷启动多径跳变重捕获门控（`pendingStepIsPlausible`），以及 `seedRecordedPosition()` / `isSparseSampling()` / `currentConfirmedGapLimitNanos()` 辅助入口。
+- `:imap` / `:mapboxmap` / `:amapmap` 兼容新增 `MapAttributionAlignment.BOTTOM_CENTER`，支持将底图 Logo 与版权信息图标整体水平居中避让底部面板。
+- `:mapboxlocation` / `:googlelocation` 行为增强（后台久放/冷启动首定加速）：启动时主动拉取 `<=60s` 热缓存并触发一次 `FusedLocationProviderClient.getCurrentLocation` 唤醒 Doze 后的定位栈；在原生主源尚未出首点前不再强行压制 Fused 10 秒或按 60m 丢弃室内首定，并修复首启前 5 秒 `nativeFresh` 误判导致 `NETWORK_PROVIDER` 被抑制的问题；原生主源出点后自动降频回 5s 补字段角色。
+
+**Before**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:trajectory:v2.24.0")
+```
+
+**After**
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:trajectory:v2.25.0")
+```
+
+接入滑动纠偏窗与步数互补测距示例：
+
+```kotlin
+import com.robining.games.trajectory.filter.FixedLagTrajectoryWindow
+import com.robining.games.trajectory.filter.StepDistanceFuser
+
+val window = FixedLagTrajectoryWindow()
+val stepFuser = StepDistanceFuser(
+    StepDistanceFuserOptions(initialStrideMeters = StepDistanceFuser.strideFromHeight(heightCm, isRunning = false))
+)
+```
+
+**宿主自查**
+
+- [ ] 同组 `agame-common` 依赖统一升级至 `v2.25.0`。
+- [ ] 使用 `FixedLagTrajectoryWindow` 渲染实时预览尾线时，在暂停、停止、无后台定位权限切后台及断档前调用 `flush(includeTentative = true)`，确保停止后落库轨迹与实时画面一致。
+- [ ] 使用 `StepDistanceFuser` 时，非步行/跑步类运动调用 `setStepComplementEnabled(false)`，并在停止录制重算轨迹指标时保留 `maxOf(recalculatedMeters, liveFusedMeters)` 避免丢失步数补齐里程。
+
+---
+
 ## 从 `v2.23.0` 升级到 `v2.24.0`
 
 `:sportui` 行为变更。`SportPermissionSettingsScreen` 中，具有非空标题、非空用途且未覆盖 `onClick` 的 `CAMERA` 行现在直接申请系统授权。已授权或系统不再允许申请时打开应用设置。授权回调和返回前台时刷新状态。未配置相机行的宿主不受影响。未新增 Manifest 权限或修改数据库。

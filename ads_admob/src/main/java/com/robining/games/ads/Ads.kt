@@ -473,7 +473,7 @@ object Ads : AdsProvider {
         val density = outMetrics.density
         val adWidth = (widthPixels / density).toInt()
         // Step 3 - Get adaptive ad size and return for setting on the ad view.
-        return AdSize.getLargeAnchoredAdaptiveBannerAdSize(mApplication, adWidth)
+        return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(mApplication, adWidth)
     }
 
     private fun initNative() {

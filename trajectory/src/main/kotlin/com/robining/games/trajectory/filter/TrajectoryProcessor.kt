@@ -74,6 +74,67 @@ public class TrajectoryProcessor(
         pendingPositions.clear()
     }
 
+    /** Seeds the committed recording anchor while keeping warm motion/filter state. */
+    @Synchronized
+    public fun seedRecordedPosition(sample: TrajectorySample) {
+        recordedPosition = sample
+        pendingPositions.clear()
+        if (lastPlausiblePosition == null) {
+            lastTimestampNanos = sample.elapsedRealtimeNanos
+            lastPlausiblePosition = sample
+            addPositionToWindow(sample)
+        }
+        if (!trackFilter.isInitialized) {
+            trackFilter.feed(sample, stationary = false)
+        }
+    }
+
+    /** Returns true when recent fixes are arriving at a consistent sparse interval (e.g. indoor Wi-Fi / low-power). */
+    @Synchronized
+    public fun isSparseSampling(): Boolean {
+        if (sparseIntervalNanos() > 0L) return true
+        val count = positionWindow.size
+        if (count >= 2) {
+            val prev = positionWindow.elementAt(count - 2)
+            val latest = positionWindow.last()
+            if (latest.elapsedRealtimeNanos - prev.elapsedRealtimeNanos > policy.reacquireAfterNanos) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /** Returns the current gap limit (nanoseconds), dynamically adapting to consistent sparse sampling. */
+    @Synchronized
+    public fun currentConfirmedGapLimitNanos(): Long = confirmedGapLimitNanos()
+
+    /**
+     * Retroactively confirms a recent pending indoor sparse fix when the hardware pedometer finishes
+     * its startup buffer and confirms walking, preventing a 15-20s lag before the first indoor line connects.
+     * Stationary jitter never triggers this method.
+     */
+    @Synchronized
+    public fun confirmPendingSparsePointIfWalking(nowNanos: Long): TrajectorySample? {
+        val recorded = recordedPosition ?: return null
+        val plausible = lastPlausiblePosition ?: return null
+        if (plausible === recorded || pendingPositions.isNotEmpty()) return null
+        val ageNanos = nowNanos - plausible.elapsedRealtimeNanos
+        if (ageNanos < 0L || ageNanos > RETRO_SPARSE_MAX_AGE_NANOS) return null
+        val dist = TrajectoryPolicy.distance(
+            recorded.latitude, recorded.longitude,
+            plausible.latitude, plausible.longitude,
+        )
+        if (!dist.isFinite() || dist < SPARSE_IMU_CONFIRM_STEP_METERS || dist > SPARSE_IMU_MAX_STEP_METERS) {
+            return null
+        }
+        motionState = MotionState.MOVING
+        stillAnchor = null
+        movingEvidenceSinceNanos = null
+        stationaryEvidenceSinceNanos = null
+        recordedPosition = plausible
+        return plausible
+    }
+
     @Synchronized
     public fun add(
         sample: TrajectorySample,
@@ -141,8 +202,33 @@ public class TrajectoryProcessor(
         }
 
         val previous = lastPlausiblePosition
-        val stale = previous != null &&
-            now - previous.elapsedRealtimeNanos > policy.reacquireAfterNanos
+        val gapLimit = confirmedGapLimitNanos()
+        val dtPrevNanos = previous?.let { now - it.elapsedRealtimeNanos } ?: -1L
+        val rawStale = previous != null && dtPrevNanos > gapLimit
+        var stale = rawStale
+        val walkingSpeedOrNoDoppler = sample.speedMetersPerSecond == null || sample.speedMetersPerSecond <= 3.5f
+        if (rawStale && dtPrevNanos > 0L) {
+            val dtSec = dtPrevNanos / 1_000_000_000.0
+            val prevAcc = previous.accuracyMeters?.toDouble()?.takeIf { it > 0.0 }
+                ?: TrajectoryPolicy.UNKNOWN_ACCURACY_METERS
+            val currAcc = sample.accuracyMeters?.toDouble()?.takeIf { it > 0.0 }
+                ?: TrajectoryPolicy.UNKNOWN_ACCURACY_METERS
+            val stepUncertainty = sqrt(square(prevAcc) + square(currAcc))
+            val distPrev = TrajectoryPolicy.distance(
+                previous.latitude, previous.longitude, sample.latitude, sample.longitude,
+            )
+            val stationaryIndoorSparse = sample.speedMetersPerSecond == null &&
+                dtPrevNanos <= MAX_SPARSE_GAP_NANOS && distPrev <= stepUncertainty
+            val walkingIndoorSparse = independentlyMoving && walkingSpeedOrNoDoppler &&
+                dtPrevNanos <= MAX_SPARSE_GAP_NANOS &&
+                distPrev <= min(SPARSE_IMU_MAX_STEP_METERS, 4.0 * dtSec + stepUncertainty)
+            val deadZoneRoomReentry = independentlyMoving && walkingSpeedOrNoDoppler &&
+                dtPrevNanos <= DEAD_ZONE_REENTRY_MAX_NANOS &&
+                distPrev <= max(DEAD_ZONE_REENTRY_MAX_METERS, stepUncertainty * 1.2)
+            if (stationaryIndoorSparse || walkingIndoorSparse || deadZoneRoomReentry) {
+                stale = false
+            }
+        }
         val speedPrior = movementSpeedPriorMetersPerSecond
             .takeIf { it.isFinite() && it > 0.0 }
             ?.coerceAtMost(policy.maxSpeedMetersPerSecond)
@@ -158,19 +244,28 @@ public class TrajectoryProcessor(
         }
 
         val pending = pendingPositions.lastOrNull()
+        val pendingLimit = if (stale) {
+            maxOf(MAX_SPARSE_GAP_NANOS, policy.reacquireAfterNanos)
+        } else {
+            maxOf(MAX_PENDING_GAP_NANOS, policy.reacquireAfterNanos)
+        }
         if (pending != null && (
-                now - pending.elapsedRealtimeNanos > maxOf(MAX_PENDING_GAP_NANOS, policy.reacquireAfterNanos) ||
-                    !positionIsPlausible(
-                        pending,
-                        sample,
-                        if (sample.speedMetersPerSecond == null) policy.maxSpeedMetersPerSecond else speedPrior,
-                    )
+                now - pending.elapsedRealtimeNanos > pendingLimit ||
+                    !pendingStepIsPlausible(pending, sample, speedPrior)
                 )
         ) {
             pendingPositions.clear()
         }
         pendingPositions.addLast(sample)
         while (pendingPositions.size > MAX_PENDING_POINTS) pendingPositions.removeFirst()
+        if (stale && pendingPositions.size == CONFIRM_POSITION_COUNT) {
+            val firstGap = pendingPositions.elementAt(1).elapsedRealtimeNanos - pendingPositions.first().elapsedRealtimeNanos
+            val lastGap = now - pendingPositions.elementAt(1).elapsedRealtimeNanos
+            if (maxOf(firstGap, lastGap) > policy.reacquireAfterNanos && sparseIntervalNanos(pendingPositions) == 0L) {
+                val dropCount = if (lastGap > policy.reacquireAfterNanos) 2 else 1
+                repeat(dropCount) { if (pendingPositions.isNotEmpty()) pendingPositions.removeFirst() }
+            }
+        }
         val first = pendingPositions.first()
         if (pendingPositions.size < CONFIRM_POSITION_COUNT ||
             now - first.elapsedRealtimeNanos < CONFIRM_POSITION_NANOS ||
@@ -213,7 +308,16 @@ public class TrajectoryProcessor(
         } ?: Observation(Evidence.AMBIGUOUS, null)
 
         val previousState = motionState
-        updateMotionState(observation.evidence, now)
+        val sparse = sparseIntervalNanos() > 0L
+        if (sparse && displacementSaysMoving && positionWindow.size >= 2) {
+            movingEvidenceSinceNanos = positionWindow.elementAt(positionWindow.size - 2).elapsedRealtimeNanos
+        }
+        if (sparse && motionState == MotionState.MOVING && observation.evidence != Evidence.MOVING &&
+            !(independentlyMoving && observation.evidence != Evidence.STATIONARY)
+        ) {
+            motionState = MotionState.UNCERTAIN
+        }
+        updateMotionState(observation.evidence, now, independentlyMoving)
         val dopplerIsStationary = doppler != null && doppler.evidence == Evidence.STATIONARY
         if (useFallback || !dopplerIsStationary) {
             stationaryDopplerStreak = 0
@@ -249,7 +353,7 @@ public class TrajectoryProcessor(
 
         displayPosition = updateStillAnchor(updateInitialDisplay(sample, smoothed, independentlyMoving))
 
-        val shouldRecord = shouldRecord(smoothed, previousState)
+        val shouldRecord = shouldRecord(smoothed, previousState, independentlyMoving)
         if (shouldRecord) recordedPosition = smoothed
         return current(positionAccepted = true, shouldRecord = shouldRecord).copy(
             trackPoints = if (shouldRecord) listOf(smoothed) else emptyList(),
@@ -389,22 +493,26 @@ public class TrajectoryProcessor(
 
     private fun displacementIsCoherent(): Boolean {
         if (positionWindow.size < 3) return false
-        if ((recentDisplacementMeters(seconds = 3.0) ?: return false) < 1.0) return false
+        val sparse = sparseIntervalNanos() > 0L
+        if (!sparse && (recentDisplacementMeters(seconds = 3.0) ?: return false) < 1.0) return false
         val latest = positionWindow.last()
         val previousFix = positionWindow.elementAt(positionWindow.size - 2)
+        val minStep = maxOf(0.25, 0.2 * (latest.elapsedRealtimeNanos - previousFix.elapsedRealtimeNanos) / 1e9)
         if (TrajectoryPolicy.distance(
                 previousFix.latitude, previousFix.longitude,
                 latest.latitude, latest.longitude,
-            ) < maxOf(0.25, 0.2 * (latest.elapsedRealtimeNanos - previousFix.elapsedRealtimeNanos) / 1e9)
+            ) < minStep
         ) return false
         var pathMeters = 0.0
         var previous = positionWindow.first()
         for (index in 1 until positionWindow.size) {
             val current = positionWindow.elementAt(index)
-            pathMeters += TrajectoryPolicy.distance(
+            val step = TrajectoryPolicy.distance(
                 previous.latitude, previous.longitude,
                 current.latitude, current.longitude,
             )
+            if (sparse && step < minStep) return false
+            pathMeters += step
             previous = current
         }
         if (pathMeters <= 0.0) return false
@@ -426,10 +534,19 @@ public class TrajectoryProcessor(
             square(first.accuracyMeters?.toDouble() ?: TrajectoryPolicy.UNKNOWN_ACCURACY_METERS) +
                 square(sample.accuracyMeters?.toDouble() ?: TrajectoryPolicy.UNKNOWN_ACCURACY_METERS),
         )
-        val speed = (distance - combinedUncertainty).coerceAtLeast(0.0) / elapsedSeconds
+        var speed = (distance - combinedUncertainty).coerceAtLeast(0.0) / elapsedSeconds
+        val coherent = displacementIsCoherent()
+        val sparseCoherentMoving = sparseIntervalNanos() > 0L && coherent &&
+            distance >= max(SPARSE_COHERENT_MIN_DIST_METERS, combinedUncertainty) &&
+            (distance / elapsedSeconds) >= SPARSE_COHERENT_MIN_SPEED_MPS
         val evidence = when {
             recentPositionsAreStable(sample) -> Evidence.STATIONARY
-            speed >= FALLBACK_MOVING_SPEED && displacementIsCoherent() -> Evidence.MOVING
+            (speed >= FALLBACK_MOVING_SPEED && coherent) || sparseCoherentMoving -> {
+                if (sparseCoherentMoving && speed < FALLBACK_MOVING_SPEED) {
+                    speed = distance / elapsedSeconds
+                }
+                Evidence.MOVING
+            }
             else -> Evidence.AMBIGUOUS
         }
         return Observation(evidence, speed)
@@ -447,7 +564,8 @@ public class TrajectoryProcessor(
         }
     }
 
-    private fun updateMotionState(evidence: Evidence, now: Long) {
+    private fun updateMotionState(evidence: Evidence, now: Long, independentlyMoving: Boolean) {
+        val startConfirmNanos = if (independentlyMoving) IMU_START_CONFIRM_NANOS else START_CONFIRM_NANOS
         when (motionState) {
             MotionState.UNCERTAIN -> when (evidence) {
                 Evidence.MOVING -> {
@@ -455,14 +573,27 @@ public class TrajectoryProcessor(
                     val since = movingEvidenceSinceNanos
                     if (since == null) {
                         movingEvidenceSinceNanos = now
-                    } else if (now - since >= START_CONFIRM_NANOS) {
+                    } else if (now - since >= startConfirmNanos) {
                         motionState = MotionState.MOVING
                         movingEvidenceSinceNanos = null
                     }
                 }
                 Evidence.AMBIGUOUS -> {
-                    movingEvidenceSinceNanos = null
                     stationaryEvidenceSinceNanos = null
+                    if (!independentlyMoving) {
+                        movingEvidenceSinceNanos = null
+                    } else if (hasSparseImuMotionStep()) {
+                        motionState = MotionState.MOVING
+                        movingEvidenceSinceNanos = null
+                    } else {
+                        val since = movingEvidenceSinceNanos
+                        if (since == null) {
+                            movingEvidenceSinceNanos = now
+                        } else if (now - since >= startConfirmNanos && hasRecentMotionStep()) {
+                            motionState = MotionState.MOVING
+                            movingEvidenceSinceNanos = null
+                        }
+                    }
                 }
                 Evidence.STATIONARY -> {
                     movingEvidenceSinceNanos = null
@@ -481,12 +612,28 @@ public class TrajectoryProcessor(
                     val since = movingEvidenceSinceNanos
                     if (since == null) {
                         movingEvidenceSinceNanos = now
-                    } else if (now - since >= START_CONFIRM_NANOS) {
+                    } else if (now - since >= startConfirmNanos) {
                         motionState = MotionState.MOVING
                         movingEvidenceSinceNanos = null
                     }
                 }
-                Evidence.STATIONARY, Evidence.AMBIGUOUS -> movingEvidenceSinceNanos = null
+                Evidence.AMBIGUOUS -> if (independentlyMoving) {
+                    if (hasSparseImuMotionStep()) {
+                        motionState = MotionState.MOVING
+                        movingEvidenceSinceNanos = null
+                    } else {
+                        val since = movingEvidenceSinceNanos
+                        if (since == null) {
+                            movingEvidenceSinceNanos = now
+                        } else if (now - since >= startConfirmNanos && hasRecentMotionStep()) {
+                            motionState = MotionState.MOVING
+                            movingEvidenceSinceNanos = null
+                        }
+                    }
+                } else {
+                    movingEvidenceSinceNanos = null
+                }
+                Evidence.STATIONARY -> movingEvidenceSinceNanos = null
             }
             MotionState.MOVING -> when (evidence) {
                 Evidence.STATIONARY -> {
@@ -504,14 +651,97 @@ public class TrajectoryProcessor(
         }
     }
 
+    private fun hasRecentMotionStep(): Boolean {
+        if (positionWindow.size < 2) return false
+        val latest = positionWindow.last()
+        val prev = positionWindow.elementAt(positionWindow.size - 2)
+        return TrajectoryPolicy.distance(
+            prev.latitude, prev.longitude, latest.latitude, latest.longitude,
+        ) >= TENTATIVE_MIN_STEP_METERS
+    }
+
+    private fun hasSparseImuMotionStep(): Boolean {
+        if (positionWindow.size < 2) return false
+        val latest = positionWindow.last()
+        val prev = positionWindow.elementAt(positionWindow.size - 2)
+        val dtNanos = latest.elapsedRealtimeNanos - prev.elapsedRealtimeNanos
+        if (dtNanos <= policy.reacquireAfterNanos || dtNanos > DEAD_ZONE_REENTRY_MAX_NANOS) return false
+        val distPrev = TrajectoryPolicy.distance(
+            prev.latitude, prev.longitude, latest.latitude, latest.longitude,
+        )
+        val distRecorded = recordedPosition?.let {
+            TrajectoryPolicy.distance(it.latitude, it.longitude, latest.latitude, latest.longitude)
+        } ?: 0.0
+        return max(distPrev, distRecorded) >= SPARSE_IMU_CONFIRM_STEP_METERS
+    }
+
+    private fun sparseIntervalNanos(samples: ArrayDeque<TrajectorySample> = positionWindow): Long {
+        val n = samples.size
+        if (n < 3) return 0L
+        val a = samples.elementAt(n - 2).elapsedRealtimeNanos - samples.elementAt(n - 3).elapsedRealtimeNanos
+        val b = samples.elementAt(n - 1).elapsedRealtimeNanos - samples.elementAt(n - 2).elapsedRealtimeNanos
+        val minGap = min(a, b)
+        val maxGap = max(a, b)
+        if (minGap <= policy.reacquireAfterNanos || maxGap > MAX_SPARSE_GAP_NANOS || maxGap > minGap * 1.8) {
+            return 0L
+        }
+        return maxGap
+    }
+
+    private fun confirmedGapLimitNanos(): Long =
+        maxOf(policy.reacquireAfterNanos, minOf(MAX_SPARSE_GAP_NANOS, (sparseIntervalNanos() * 1.25).toLong()))
+
     private fun addPositionToWindow(sample: TrajectorySample) {
         positionWindow.addLast(sample)
+        val minCount = if (sparseIntervalNanos() > 0L) 3 else 2
         while (
-            positionWindow.size > 2 &&
+            positionWindow.size > minCount &&
             sample.elapsedRealtimeNanos - positionWindow.first().elapsedRealtimeNanos > POSITION_WINDOW_MAX_NANOS
         ) {
             positionWindow.removeFirst()
         }
+    }
+
+    private fun pendingStepIsPlausible(
+        previous: TrajectorySample,
+        current: TrajectorySample,
+        speedPrior: Double,
+    ): Boolean {
+        val dtSec = (current.elapsedRealtimeNanos - previous.elapsedRealtimeNanos) / 1_000_000_000.0
+        if (!dtSec.isFinite() || dtSec <= 0.0) return false
+        val a = previous.accuracyMeters?.toDouble()?.takeIf { it > 0.0 } ?: TrajectoryPolicy.UNKNOWN_ACCURACY_METERS
+        val b = current.accuracyMeters?.toDouble()?.takeIf { it > 0.0 } ?: TrajectoryPolicy.UNKNOWN_ACCURACY_METERS
+        val pairSigma = sqrt(square(a) + square(b))
+        val dist = TrajectoryPolicy.distance(
+            previous.latitude, previous.longitude, current.latitude, current.longitude,
+        )
+        val prevHasDoppler = previous.speedMetersPerSecond != null
+        val currHasDoppler = current.speedMetersPerSecond != null
+        // Never glue an indoor network/Wi-Fi fix (no Doppler) to an outdoor cold-start GNSS teleport.
+        if (!prevHasDoppler && currHasDoppler && dist > max(40.0, 1.25 * pairSigma)) {
+            return false
+        }
+        if (prevHasDoppler && currHasDoppler) {
+            val hasSAcc = previous.speedAccuracyMetersPerSecond != null || current.speedAccuracyMetersPerSecond != null
+            if (hasSAcc) {
+                val dopplerUpper = max(
+                    3.5,
+                    max(pendingUpperSpeed(previous), pendingUpperSpeed(current)),
+                ).coerceIn(0.0, policy.maxSpeedMetersPerSecond)
+                val tightMargin = min(12.0, 0.6 * pairSigma)
+                return dist <= dopplerUpper * dtSec + tightMargin
+            }
+            return positionIsPlausible(previous, current, speedPrior)
+        }
+        val speedBound = if (currHasDoppler) speedPrior else policy.maxSpeedMetersPerSecond
+        return positionIsPlausible(previous, current, speedBound)
+    }
+
+    private fun pendingUpperSpeed(point: TrajectorySample): Double {
+        val accuracy = point.speedAccuracyMetersPerSecond?.toDouble() ?: return 0.0
+        val speed = policy.validSpeed(point)?.toDouble() ?: return 0.0
+        val cappedSAcc = min(1.5, accuracy)
+        return speed + 1.5 * cappedSAcc + 1.5
     }
 
     private fun positionIsPlausible(
@@ -555,7 +785,11 @@ public class TrajectoryProcessor(
         )
     }
 
-    private fun shouldRecord(sample: TrajectorySample, previousState: MotionState): Boolean {
+    private fun shouldRecord(
+        sample: TrajectorySample,
+        previousState: MotionState,
+        independentlyMoving: Boolean,
+    ): Boolean {
         val previous = recordedPosition ?: return true
         val distance = TrajectoryPolicy.distance(
             previous.latitude, previous.longitude, sample.latitude, sample.longitude,
@@ -570,11 +804,23 @@ public class TrajectoryProcessor(
                 policy.maxAdaptiveTrackDistanceMeters,
             ),
         )
+        val count = positionWindow.size
+        if (count >= 2 && motionState != MotionState.MOVING &&
+            positionWindow.last().elapsedRealtimeNanos - positionWindow.elementAt(count - 2).elapsedRealtimeNanos >
+            policy.reacquireAfterNanos
+        ) {
+            return false
+        }
         if (distance >= maxOf(accuracyThreshold, MOTION_STATE_OVERRIDE_METERS)) return true
         if (motionState != MotionState.MOVING && previousState != MotionState.MOVING) {
             return false
         }
-        return distance >= accuracyThreshold
+        val effectiveThreshold = if (independentlyMoving && motionState == MotionState.MOVING) {
+            min(accuracyThreshold, SPARSE_IMU_CONFIRM_STEP_METERS)
+        } else {
+            accuracyThreshold
+        }
+        return distance >= effectiveThreshold
     }
 
     private fun current(
@@ -639,17 +885,28 @@ public class TrajectoryProcessor(
         const val RECENT_FIX_MAX_AGE_NANOS = 2_000_000_000L
         const val RECENT_INTERPOLATION_MAX_GAP_NANOS = 3_000_000_000L
         const val START_CONFIRM_SECONDS = 2.0
+        const val IMU_START_CONFIRM_SECONDS = 1.0
         const val STOP_CONFIRM_SECONDS = 4.0
         const val CONFIRM_POSITION_COUNT = 3
         const val CONFIRM_POSITION_NANOS = 1_000_000_000L
         const val MAX_PENDING_POINTS = 8
         const val MAX_PENDING_GAP_NANOS = 6_000_000_000L
+        const val MAX_SPARSE_GAP_NANOS = 35_000_000_000L
+        const val DEAD_ZONE_REENTRY_MAX_NANOS = 120_000_000_000L
+        const val DEAD_ZONE_REENTRY_MAX_METERS = 40.0
+        const val RETRO_SPARSE_MAX_AGE_NANOS = 25_000_000_000L
+        const val TENTATIVE_MIN_STEP_METERS = 0.8
+        const val SPARSE_IMU_CONFIRM_STEP_METERS = 4.0
+        const val SPARSE_IMU_MAX_STEP_METERS = 80.0
+        const val SPARSE_COHERENT_MIN_DIST_METERS = 35.0
+        const val SPARSE_COHERENT_MIN_SPEED_MPS = 0.70
         const val STATIONARY_DISPLAY_STREAK = 2
         const val MOTION_STATE_OVERRIDE_METERS = 20.0
         const val ANCHOR_RELEASE_METERS = 4.0
         const val DEFAULT_MOVEMENT_SPEED_PRIOR_METERS_PER_SECOND = 12.0
         val POSITION_WINDOW_MAX_NANOS = (POSITION_WINDOW_MAX_SECONDS * 1_000_000_000L).toLong()
         val START_CONFIRM_NANOS = (START_CONFIRM_SECONDS * 1_000_000_000L).toLong()
+        val IMU_START_CONFIRM_NANOS = (IMU_START_CONFIRM_SECONDS * 1_000_000_000L).toLong()
         val STOP_CONFIRM_NANOS = (STOP_CONFIRM_SECONDS * 1_000_000_000L).toLong()
     }
 }

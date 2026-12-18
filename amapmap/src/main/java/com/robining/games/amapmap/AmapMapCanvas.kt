@@ -515,6 +515,7 @@ private class AmapRenderState(private val controller: AmapMapController) {
             if (attributionPlacement != null) {
                 activeMap.uiSettings.logoPosition = when (attributionPlacement.alignment) {
                     MapAttributionAlignment.BOTTOM_START -> AMapOptions.LOGO_POSITION_BOTTOM_LEFT
+                    MapAttributionAlignment.BOTTOM_CENTER -> AMapOptions.LOGO_POSITION_BOTTOM_CENTER
                     MapAttributionAlignment.BOTTOM_END -> AMapOptions.LOGO_POSITION_BOTTOM_RIGHT
                 }
                 if (attributionPlacement.marginBottomPx >= 0) {

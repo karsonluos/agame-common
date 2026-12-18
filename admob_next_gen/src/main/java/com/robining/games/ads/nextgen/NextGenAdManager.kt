@@ -438,7 +438,7 @@ object NextGenAdManager : AdsProvider {
     private fun bannerSize(container: FrameLayout? = null): AdSize {
         val context = container?.context ?: AdProcessObserver.topActivity ?: application
         val width = container?.width?.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
-        return AdSize.getLargeAnchoredAdaptiveBannerAdSize(context, (width / context.resources.displayMetrics.density).toInt())
+        return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, (width / context.resources.displayMetrics.density).toInt())
     }
 
     private fun bannerLayoutParams(context: Context) = FrameLayout.LayoutParams(

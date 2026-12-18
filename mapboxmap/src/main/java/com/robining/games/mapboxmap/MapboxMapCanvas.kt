@@ -571,13 +571,35 @@ internal fun MapboxMapCanvas(
                 view.logo.updateSettings {
                     enabled = true
                     position = Gravity.BOTTOM or Gravity.END
+                    marginLeft = 0f
                     marginRight = horizontalPx
                     marginBottom = bottomPx
                 }
                 view.attribution.updateSettings {
                     enabled = true
                     position = Gravity.BOTTOM or Gravity.END
+                    marginLeft = 0f
                     marginRight = horizontalPx + infoOffsetPx
+                    marginBottom = bottomPx
+                }
+            }
+            MapAttributionAlignment.BOTTOM_CENTER -> {
+                // Mapbox 词标约 88dp、信息图标约 24dp、间距 6dp（组合宽 118dp），
+                // 用 CENTER_HORIZONTAL 配合左右对称偏移让「mapbox (i)」整体严格水平居中且不重叠。
+                val logoShiftLeftPx = with(density) { 15.dp.toPx() }
+                val infoShiftRightPx = with(density) { 47.dp.toPx() }
+                view.logo.updateSettings {
+                    enabled = true
+                    position = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                    marginLeft = 0f
+                    marginRight = logoShiftLeftPx
+                    marginBottom = bottomPx
+                }
+                view.attribution.updateSettings {
+                    enabled = true
+                    position = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                    marginLeft = infoShiftRightPx
+                    marginRight = 0f
                     marginBottom = bottomPx
                 }
             }
@@ -586,12 +608,14 @@ internal fun MapboxMapCanvas(
                     enabled = true
                     position = Gravity.BOTTOM or Gravity.START
                     marginLeft = horizontalPx
+                    marginRight = 0f
                     marginBottom = bottomPx
                 }
                 view.attribution.updateSettings {
                     enabled = true
                     position = Gravity.BOTTOM or Gravity.START
                     marginLeft = horizontalPx + infoOffsetPx
+                    marginRight = 0f
                     marginBottom = bottomPx
                 }
             }

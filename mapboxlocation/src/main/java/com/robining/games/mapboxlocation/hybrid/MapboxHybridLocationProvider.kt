@@ -19,11 +19,13 @@ import android.view.Surface
 import android.view.WindowManager
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import com.mapbox.common.location.AccuracyLevel
 import com.mapbox.common.location.DeviceLocationProvider
 import com.mapbox.common.location.DeviceLocationProviderType
@@ -81,6 +83,8 @@ public class MapboxHybridLocationProvider(context: Context) :
     private var listener: LocationProvider.Listener? = null
     private var activeOptions: LocationRequestOptions = LocationRequestOptions()
     private var listening = false
+    private var sessionGeneration = 0L
+    private var warmFirstFixCts: CancellationTokenSource? = null
     private var finePermissionGranted = false
     private var fusedRequested = false
     private var registeredFusedIntervalMs = 0L
@@ -108,7 +112,8 @@ public class MapboxHybridLocationProvider(context: Context) :
                         nowUtcMillis = nowUtcMs,
                     )
                     val ageMs = ((nowNanos - fixNanos).coerceAtLeast(0L)) / 1_000_000L
-                    if (ageMs > MAX_ACCEPTED_LOCATION_AGE_MILLIS) return@post
+                    val maxAgeMs = if (lastPublishedFix == null) WARM_CACHE_MAX_AGE_MILLIS else MAX_ACCEPTED_LOCATION_AGE_MILLIS
+                    if (ageMs > maxAgeMs) return@post
 
                     lastNativeAtElapsedMillis = nowElapsedMs
                     if (activeOptions.priority == LocationPriority.HIGH_ACCURACY &&
@@ -128,7 +133,8 @@ public class MapboxHybridLocationProvider(context: Context) :
     private val fusedCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
             val location = result.lastLocation ?: return
-            if (location.ageMillis() > MAX_ACCEPTED_LOCATION_AGE_MILLIS) return
+            val maxAgeMs = if (lastPublishedFix == null) WARM_CACHE_MAX_AGE_MILLIS else MAX_ACCEPTED_LOCATION_AGE_MILLIS
+            if (location.ageMillis() > maxAgeMs) return
             val now = SystemClock.elapsedRealtime()
             latestFused = location
             latestFusedElapsedMs = now
@@ -138,12 +144,24 @@ public class MapboxHybridLocationProvider(context: Context) :
                 return
             }
 
+            // 首定破冰：原生主源尚未出过点时，不强等 10s 也不因 60m 门槛丢弃室内 Wi-Fi 首定；
+            // 一旦原生主源出点，mapboxObserver / GPS 回调会立刻把 Fused 降回 5s 补字段角色。
+            if (lastNativeAtElapsedMillis == 0L) {
+                val accOk = !location.hasAccuracy() ||
+                    (location.accuracy.isFinite() && location.accuracy <= MAX_FIRST_FIX_ACCURACY_METERS)
+                if (accOk) {
+                    publish(location, AndroidLocationMapper.PLAY_SERVICES_FUSED_PROVIDER, "fused-first-fix")
+                }
+                return
+            }
+
             if (!hasNativeSource() || nativeSilentForMs(now) >= PROMOTE_FUSED_AFTER_MILLIS) {
                 val targetInterval = activeOptions.intervalMillis.coerceAtLeast(MIN_PROMOTED_INTERVAL_MILLIS)
                 if (registeredFusedIntervalMs != targetInterval) {
                     requestFusedUpdates(activeOptions, targetInterval)
                 }
-                if (location.hasAccuracy() && location.accuracy.isFinite() && location.accuracy <= MAX_PROMOTED_FUSED_ACCURACY_METERS) {
+                val accLimit = if (lastPublishedFix == null) MAX_FIRST_FIX_ACCURACY_METERS else MAX_PROMOTED_FUSED_ACCURACY_METERS
+                if (location.hasAccuracy() && location.accuracy.isFinite() && location.accuracy <= accLimit) {
                     publish(location, AndroidLocationMapper.PLAY_SERVICES_FUSED_PROVIDER, "fused-promoted")
                 }
             } else if (registeredFusedIntervalMs != SUPPLEMENT_INTERVAL_MILLIS) {
@@ -195,17 +213,18 @@ public class MapboxHybridLocationProvider(context: Context) :
             startMapboxNative(options)
             if (!mapboxNativeActive) {
                 startFallbackLocationManager(fine, options)
+            } else {
+                // 即使 Mapbox 原生源激活，也注册 NETWORK_PROVIDER 做冷启动/无 GMS 室内兜底；
+                // 原生或 Fused 正常出点时会被 onLocationChanged 自动静默让位。
+                startFallbackLocationManager(fine = false, options = options)
             }
         } else {
             startFallbackLocationManager(fine = false, options = options)
         }
 
         if (playServicesAvailable) {
-            val initialFusedInterval = if (options.priority == LocationPriority.HIGH_ACCURACY && hasNativeSource()) {
-                SUPPLEMENT_INTERVAL_MILLIS
-            } else {
-                options.intervalMillis
-            }
+            // 首定前按主源间隔请求 Fused 加速首帧落点；原生源首点到达后自动降频回 5s 补字段。
+            val initialFusedInterval = options.intervalMillis.coerceAtLeast(MIN_PROMOTED_INTERVAL_MILLIS)
             requestFusedUpdates(options, initialFusedInterval)
         }
 
@@ -218,6 +237,9 @@ public class MapboxHybridLocationProvider(context: Context) :
             this.listener = null
             return false
         }
+
+        val currentGeneration = ++sessionGeneration
+        mainHandler.post { seedWarmFirstFix(options, currentGeneration) }
 
         if (options.enableBearingUpdates) {
             sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)?.let {
@@ -232,6 +254,9 @@ public class MapboxHybridLocationProvider(context: Context) :
     }
 
     override fun stop() {
+        sessionGeneration++
+        warmFirstFixCts?.cancel()
+        warmFirstFixCts = null
         mainHandler.removeCallbacksAndMessages(null)
         nativeMapboxProvider?.removeLocationObserver(mapboxObserver)
         nativeMapboxProvider = null
@@ -324,10 +349,107 @@ public class MapboxHybridLocationProvider(context: Context) :
         }.isSuccess
     }
 
+    @SuppressLint("MissingPermission")
+    private fun seedWarmFirstFix(options: LocationRequestOptions, generation: Long) {
+        if (!listening || generation != sessionGeneration || lastPublishedFix != null) return
+
+        // 1. 同步检查系统 LocationManager 最近 60s 内的热缓存，冷启动/久放回前台立刻破冰
+        locationManager?.let { mgr ->
+            val candidates = buildList {
+                if (finePermissionGranted) {
+                    runCatching { mgr.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull()?.let(::add)
+                }
+                runCatching { mgr.getLastKnownLocation(LocationManager.NETWORK_PROVIDER) }.getOrNull()?.let(::add)
+            }
+                .filter { it.isValidWarmCandidate() }
+                .sortedWith(compareBy<Location> { it.ageMillis() }.thenBy { if (it.hasAccuracy()) it.accuracy else Float.MAX_VALUE })
+            candidates.firstOrNull()?.let { warm ->
+                val providerTag = if (warm.provider == LocationManager.GPS_PROVIDER) {
+                    LocationManager.GPS_PROVIDER
+                } else {
+                    LocationManager.NETWORK_PROVIDER
+                }
+                publish(warm, providerTag, "warm-cache:lm")
+            }
+        }
+
+        // 2. 异步拉取 Mapbox 原生热缓存
+        if (lastPublishedFix == null) {
+            runCatching {
+                nativeMapboxProvider?.getLastLocation { native ->
+                    if (native == null) return@getLastLocation
+                    mainHandler.post {
+                        if (!listening || generation != sessionGeneration || lastPublishedFix != null) return@post
+                        val nowNanos = SystemClock.elapsedRealtimeNanos()
+                        val nowUtcMs = System.currentTimeMillis()
+                        val fixNanos = AndroidLocationMapper.sampleElapsedRealtimeNanos(
+                            sourceNanos = native.monotonicTimestamp?.takeIf { it > 0L },
+                            timestampMillis = native.timestamp.takeIf { it > 0L } ?: nowUtcMs,
+                            nowNanos = nowNanos,
+                            nowUtcMillis = nowUtcMs,
+                        )
+                        val ageMs = ((nowNanos - fixNanos).coerceAtLeast(0L)) / 1_000_000L
+                        if (ageMs <= WARM_CACHE_MAX_AGE_MILLIS) {
+                            publish(toAndroidLocation(native, fixNanos, nowUtcMs), MAPBOX_ANDROID_PROVIDER, "warm-cache:mapbox")
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. 异步拉取 GMS Fused lastLocation + 主动触发一次 getCurrentLocation 唤醒 Doze 后的定位栈
+        if (playServicesAvailable) {
+            runCatching {
+                fusedClient.lastLocation.addOnSuccessListener { loc ->
+                    if (!listening || generation != sessionGeneration || lastPublishedFix != null) return@addOnSuccessListener
+                    if (loc != null && loc.isValidWarmCandidate()) {
+                        latestFused = loc
+                        latestFusedElapsedMs = SystemClock.elapsedRealtime()
+                        publish(loc, AndroidLocationMapper.PLAY_SERVICES_FUSED_PROVIDER, "warm-cache:fused")
+                    }
+                }
+            }
+            val cts = CancellationTokenSource()
+            warmFirstFixCts?.cancel()
+            warmFirstFixCts = cts
+            val priority = when (options.priority) {
+                LocationPriority.HIGH_ACCURACY -> Priority.PRIORITY_HIGH_ACCURACY
+                LocationPriority.BALANCED_POWER -> Priority.PRIORITY_BALANCED_POWER_ACCURACY
+                LocationPriority.LOW_POWER -> Priority.PRIORITY_LOW_POWER
+            }
+            val currentReq = CurrentLocationRequest.Builder()
+                .setPriority(priority)
+                .setMaxUpdateAgeMillis(WARM_CACHE_MAX_AGE_MILLIS)
+                .setDurationMillis(WARM_CURRENT_LOCATION_TIMEOUT_MILLIS)
+                .build()
+            runCatching {
+                fusedClient.getCurrentLocation(currentReq, cts.token).addOnSuccessListener { loc ->
+                    if (!listening || generation != sessionGeneration) return@addOnSuccessListener
+                    if (loc == null || !loc.isValidWarmCandidate()) return@addOnSuccessListener
+                    latestFused = loc
+                    latestFusedElapsedMs = SystemClock.elapsedRealtime()
+                    if (lastNativeAtElapsedMillis == 0L) {
+                        publish(loc, AndroidLocationMapper.PLAY_SERVICES_FUSED_PROVIDER, "fused-current")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun Location.isValidWarmCandidate(): Boolean {
+        if (!latitude.isFinite() || !longitude.isFinite()) return false
+        if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return false
+        if (latitude == 0.0 && longitude == 0.0) return false
+        if (ageMillis() > WARM_CACHE_MAX_AGE_MILLIS) return false
+        if (hasAccuracy() && (!accuracy.isFinite() || accuracy < 0f || accuracy > MAX_FIRST_FIX_ACCURACY_METERS)) return false
+        return true
+    }
+
     override fun onLocationChanged(location: Location) {
         if (!listening) return
         val now = SystemClock.elapsedRealtime()
-        if (location.ageMillis() > MAX_ACCEPTED_LOCATION_AGE_MILLIS) return
+        val maxAgeMs = if (lastPublishedFix == null) WARM_CACHE_MAX_AGE_MILLIS else MAX_ACCEPTED_LOCATION_AGE_MILLIS
+        if (location.ageMillis() > maxAgeMs) return
         if (location.provider == LocationManager.GPS_PROVIDER) {
             lastNativeAtElapsedMillis = now
             if (activeOptions.priority == LocationPriority.HIGH_ACCURACY &&
@@ -339,7 +461,7 @@ public class MapboxHybridLocationProvider(context: Context) :
             publish(supplemented, LocationManager.GPS_PROVIDER, "fallback:gps")
             return
         }
-        val nativeFresh = nativeSilentForMs(now) <= NATIVE_STALE_AFTER_MILLIS
+        val nativeFresh = hasFreshNativeFix(now, NATIVE_STALE_AFTER_MILLIS)
         val fusedFresh = latestFusedElapsedMs != 0L && now - latestFusedElapsedMs <= FUSED_STALE_AFTER_MILLIS
         if (location.provider == LocationManager.NETWORK_PROVIDER && !nativeFresh && !fusedFresh) {
             publish(location, LocationManager.NETWORK_PROVIDER, "fallback:network")
@@ -465,6 +587,9 @@ public class MapboxHybridLocationProvider(context: Context) :
     private fun hasNativeSource(): Boolean =
         mapboxNativeActive || LocationManager.GPS_PROVIDER in registeredFallbackNativeProviders
 
+    private fun hasFreshNativeFix(nowElapsedMs: Long, windowMillis: Long): Boolean =
+        lastNativeAtElapsedMillis > 0L && (nowElapsedMs - lastNativeAtElapsedMillis) <= windowMillis
+
     private fun nativeSilentForMs(nowElapsedMs: Long): Long {
         val reference = maxOf(lastNativeAtElapsedMillis, startedAtElapsedMillis)
         if (reference <= 0L) return Long.MAX_VALUE
@@ -491,7 +616,10 @@ public class MapboxHybridLocationProvider(context: Context) :
         const val FUSED_FRESHNESS_MILLIS = 30_000L
         const val FUSED_STALE_AFTER_MILLIS = 3_500L
         const val NATIVE_STALE_AFTER_MILLIS = 5_000L
-        const val MAX_PROMOTED_FUSED_ACCURACY_METERS = 60f
+        const val MAX_PROMOTED_FUSED_ACCURACY_METERS = 100f
+        const val MAX_FIRST_FIX_ACCURACY_METERS = 200f
         const val MAX_ACCEPTED_LOCATION_AGE_MILLIS = 15_000L
+        const val WARM_CACHE_MAX_AGE_MILLIS = 60_000L
+        const val WARM_CURRENT_LOCATION_TIMEOUT_MILLIS = 8_000L
     }
 }
