@@ -4,6 +4,26 @@
 
 ---
 
+## 从 `v2.29.5` 升级到 `v2.29.6`
+
+`:sportui` 新增可选 `SportPhotoCropDialog`，引入 AndroidX ExifInterface 1.4.2 处理相片方向。已有接口保持兼容，权限不变。
+
+**升级前**
+
+```toml
+kframe = "v2.29.5"
+```
+
+**升级后**
+
+```toml
+kframe = "v2.29.6"
+```
+
+- [ ] 本地运行 `./gradlew publishToMavenLocal` 并统一宿主各模块版本。
+- [ ] 需要裁剪时按 [使用说明](USAGE.md#头像和背景裁剪) 接入，确认后再更新资料。
+- [ ] 核对相机方向、头像圆形预览、头图比例、边缘拖动和取消后保留原图。
+
 ## 从 `v2.29.4` 升级到 `v2.29.5`
 
 行为修复（兼容新增可选默认参数 `accuracyMeters: Double = -1.0`，无破坏性 API / 权限 / 构建配置变更），影响模块 `:trajectory`：

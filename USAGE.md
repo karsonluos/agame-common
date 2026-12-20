@@ -1,6 +1,6 @@
 # `agame-common` 使用说明文档
 
-> 当前版本：`v2.29.5` · 坐标分组：`com.github.karsonluos.agame-common`
+> 当前版本：`v2.29.6` · 坐标分组：`com.github.karsonluos.agame-common`
 
 `agame-common` 是一套按能力域拆分的 Android / Kotlin 公共 SDK 集合，采用 **「契约模块（`i*`）+ 厂商实现模块 + 纯 JVM 算法模块」** 的解耦架构：
 
@@ -52,7 +52,7 @@ dependencyResolutionManagement {
 
 ## 2. 模块总览与坐标一览
 
-所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.29.5`）：
+所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.29.6`）：
 
 | 能力域 | Gradle 模块 | Maven `artifactId` | `minSdk` | 自动传递契约 (`api`) | SPI `adapterId` | 说明 |
 |---|---|---|---|---|---|---|
@@ -85,13 +85,28 @@ dependencyResolutionManagement {
 
 ## 3. 各能力域快速上手
 
-### v2.29.5 接入
+### 头像和背景裁剪
+
+`:sportui` 的 `com.robining.games.sportui.settings.SportPhotoCropDialog` 接受系统相册或相机返回的可读 URI。用 `Modifier.onSizeChanged` 测量背景图容器，把宽除以高作为 `aspectRatio`。头像固定为正方形，取景框为圆形。
+
+```kotlin
+SportPhotoCropDialog(
+    source = uri, avatar = avatar, aspectRatio = headerRatio, directory = photoDirectory,
+    title = title, cancel = cancelText, done = doneText, failure = errorText,
+    onDismiss = { selectedUri = null },
+    onCropped = { file -> updateProfile(file) }
+)
+```
+
+选择图片和管理临时拍照文件由宿主负责。确认后组件在指定目录写入新 JPEG，头像最长边 512 像素，背景 1600 像素。主线程回调 `onCropped` 成功后由宿主管理文件，再调用 `onDismiss`。取消时只调用 `onDismiss`。
+
+### v2.29.6 接入
 
 本地联调先运行 `./gradlew publishToMavenLocal`，应用启用 `mavenLocal()`。选择需要的模块，所有模块使用同一版本。远端发布前须在本地生成这些产物。
 
 ```kotlin
 val common = "com.github.karsonluos.agame-common"
-val version = "v2.29.5"
+val version = "v2.29.6"
 dependencies {
     implementation("$common:adsui:$version")
     implementation("$common:admob-next-gen:$version")

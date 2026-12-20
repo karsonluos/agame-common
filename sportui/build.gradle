@@ -24,6 +24,7 @@ dependencies {
     api libs.androidx.compose.material.icons.extended
     api libs.haze
     implementation libs.androidx.core.ktx
+    implementation "androidx.exifinterface:exifinterface:1.4.2"
     implementation libs.androidx.activity.compose
     implementation libs.androidx.lifecycle.runtime.compose
     implementation libs.androidx.camera.camera2
