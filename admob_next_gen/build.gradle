@@ -13,5 +13,6 @@ android {
 
 dependencies {
     api project(":iads")
+    testImplementation libs.junit
     implementation libs.ads.mobile.sdk.next
 }

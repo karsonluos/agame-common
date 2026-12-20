@@ -57,8 +57,10 @@ public class StepDistanceFuser(
 
     /** Step-estimated meters already credited since the previous GNSS reconciliation. */
     private var intervalStepCreditMeters: Double = 0.0
-    /** Net GNSS meters added since the previous pedometer event (used to deduplicate screen-off step bursts). */
+    /** Net GNSS meters added since the previous pedometer event (preserved across segment boundaries to deduplicate screen-off step bursts). */
     private var gnssMetersSinceLastStep: Double = 0.0
+    /** Cumulative strong outdoor GNSS coverage duration (ms) since the previous pedometer event. */
+    private var strongGnssCoveredSinceLastStepMs: Long = 0L
     private var lastStepMonoMs: Long = -1L
     private var lastGnssCommitMonoMs: Long = -1L
     private var lastStrongGnssMonoMs: Long = -1L
@@ -87,6 +89,9 @@ public class StepDistanceFuser(
             strideMeters = clampStride(initialStrideMeters)
         }
         resetIntervalState()
+        gnssMetersSinceLastStep = 0.0
+        strongGnssCoveredSinceLastStepMs = 0L
+        lastStepMonoMs = -1L
         lastStrongGnssMonoMs = -1L
         lastStrongGnssCommitMonoMs = -1L
         lastHighSpeedGnssMonoMs = -1L
@@ -123,6 +128,12 @@ public class StepDistanceFuser(
             walkingConfirmedUntilMs = -1L
         }
         if (!isNetworkSource && accuracyMeters.isFinite() && accuracyMeters > 0.0 && accuracyMeters <= strongGnssMaxAcc) {
+            if (lastStrongGnssMonoMs >= 0L && monoMs > lastStrongGnssMonoMs) {
+                val dtMs = monoMs - lastStrongGnssMonoMs
+                if (dtMs <= STRONG_GNSS_FRESH_MS) {
+                    strongGnssCoveredSinceLastStepMs += dtMs
+                }
+            }
             lastStrongGnssMonoMs = monoMs
         }
     }
@@ -141,6 +152,7 @@ public class StepDistanceFuser(
         ) {
             lastStepMonoMs = monoMs
             gnssMetersSinceLastStep = 0.0
+            strongGnssCoveredSinceLastStepMs = 0L
             return 0.0
         }
 
@@ -174,7 +186,9 @@ public class StepDistanceFuser(
         }
 
         val gnssDuringSilence = gnssMetersSinceLastStep
+        val strongCoveredDuringSilenceMs = strongGnssCoveredSinceLastStepMs
         gnssMetersSinceLastStep = 0.0
+        strongGnssCoveredSinceLastStepMs = 0L
         lastStepMonoMs = monoMs
 
         val strongGnssFresh = lastStrongGnssMonoMs >= 0L &&
@@ -182,6 +196,12 @@ public class StepDistanceFuser(
         val strongGnssAdvancing = lastStrongGnssCommitMonoMs >= 0L &&
             monoMs - lastStrongGnssCommitMonoMs <= STRONG_GNSS_ACTIVE_COMMIT_MS
         if (strongGnssFresh && strongGnssAdvancing && !isBatchedBurst) {
+            return 0.0
+        }
+
+        if (isBatchedBurst && silentSincePrevStepMs > 0L && gnssDuringSilence > 0.0 &&
+            strongCoveredDuringSilenceMs >= (silentSincePrevStepMs * BATCHED_STRONG_GNSS_COVERAGE_RATIO).toLong()
+        ) {
             return 0.0
         }
 
@@ -248,8 +268,6 @@ public class StepDistanceFuser(
 
     private fun resetIntervalState() {
         intervalStepCreditMeters = 0.0
-        gnssMetersSinceLastStep = 0.0
-        lastStepMonoMs = -1L
         lastGnssCommitMonoMs = -1L
         pendingJitterSteps = 0
         pendingJitterStartMs = -1L
@@ -272,6 +290,7 @@ public class StepDistanceFuser(
         private const val SPARSE_GNSS_GAP_MS: Long = 5_000L
         private const val BATCHED_STEP_MIN_DELTA: Int = 20
         private const val BATCHED_STEP_MIN_SILENT_MS: Long = 15_000L
+        private const val BATCHED_STRONG_GNSS_COVERAGE_RATIO: Double = 0.70
         private const val MAX_PLAUSIBLE_STEP_DELTA: Int = 5_000
 
         /**

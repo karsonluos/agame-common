@@ -1,0 +1,6 @@
+<resources>
+    <string name="sportui_paywall_failed">Purchase failed. Please try again.</string>
+    <string name="sportui_paywall_restored">Purchase restored.</string>
+    <string name="sportui_paywall_empty">No purchases to restore.</string>
+    <string name="sportui_paywall_restore_failed">Could not restore purchases. Please try again.</string>
+</resources>

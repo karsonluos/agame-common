@@ -1,5 +1,15 @@
 # Payment offers and discounts
 
+## Optional Compose binding in v2.29.0
+
+Add `com.github.karsonluos.agame-common:paywallui:v2.29.0` for `com.robining.games.paywallui.BoundPaywallDialog`. It exports `:ipay` and `:sportui`. Keep the billing provider in the app. Remember one `PaywallSession` per dialog and pass the entitlement flow, benefits, strings, price format resources and dismissal callback. The binding loads prices, handles purchases and distinguishes restored access, empty results and failures. Use a `FragmentActivity` for checkout. Only pass `true` to the gate on explicit dismissal.
+
+## PaywallSession in v2.28.0
+
+Create a session for each screen with `PaywallSession(manager, preferDiscount = true)`. Call `load()` once, render `state.value.price` and disable conflicting actions while `state.value.busy`. Use `buy(activity, notify)` to send the displayed offer token and `restore(notify)` to refresh purchases. A successful restore query may return no purchases. Read the manager’s entitlement before showing a success message.
+
+Only a confirmed order emits `PURCHASED`. The optional `onPurchaseConfirmed` callback may run after screen disposal. Avoid strong Activity references. Use the manager’s entitlement flow for access. `PaywallPrice.originalPrice()` requires a valid percentage and currency amount. A missing discount returns null.
+
 `sportcore` (v2.3.0) accepts the host's entitlement and counter for access decisions.
 Continue to use `ipay` for purchases and restoration. `SportProfile` neither verifies orders nor stores grants.
 

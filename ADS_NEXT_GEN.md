@@ -1,5 +1,15 @@
 # Google Ad Manager Next-Gen SDK
 
+## Paywall dismissal in v2.29.0
+
+`SportPremiumGateHost` calls `afterManualClose` once when an unpaid user explicitly dismisses a visible paywall. Pass `false` for automatic dismissal. Opening the gate interrupts pending review prompts. The app still checks ad eligibility, cooldown and foreground state before showing an interstitial.
+
+## Compose banners and foreground events in v2.28.0
+
+Add `adsui` for Compose slots. Pass the host’s eligibility decision to `BannerAdPageHost`. Its bottom padding already includes the navigation bar. `InlineBanner` waits for a measured width. Mount the inline slot only when eligible.
+
+Register `com.robining.games.ads.nextgen.AdActivityTracker` once per application. `onAdVisibility` receives start and stop events for Google full-screen ad activities. Use it to interrupt pending review prompts. Set `countAdActivities = false` to exclude ad windows from foreground counting. `onForeground` receives elapsed background milliseconds or null for initial start and configuration changes. The observer does not initiate requests or grant consent.
+
 `iads` provides the provider-neutral ad interface. Both `ads_admob` (legacy) and
 `admob_next_gen` (GMA Next-Gen) implement it. The Next-Gen implementation requires
 Android `minSdk 24`.

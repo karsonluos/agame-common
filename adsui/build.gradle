@@ -1,0 +1,18 @@
+plugins {
+    alias(libs.plugins.kotlin.compose)
+}
+
+apply from: rootProject.file("gradle/android-library-common.gradle")
+
+android {
+    namespace = 'com.robining.games.adsui'
+    buildFeatures { compose = true }
+    kotlin { explicitApi() }
+}
+
+dependencies {
+    implementation project(":iads")
+    api platform(libs.androidx.compose.bom)
+    api libs.androidx.compose.ui
+    api libs.androidx.compose.foundation
+}

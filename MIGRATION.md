@@ -4,6 +4,275 @@
 
 ---
 
+## 从 `v2.29.4` 升级到 `v2.29.5`
+
+行为修复（兼容新增可选默认参数 `accuracyMeters: Double = -1.0`，无破坏性 API / 权限 / 构建配置变更），影响模块 `:trajectory`：
+
+1. **`:trajectory` `CoreSpeedProcessor` & `SpeedFusionEngine`（出地库/平稳行车防卡零与防掉零）**：
+   - `CoreSpeedProcessor.onLocation(...)` 新增可选参数 `accuracyMeters: Double = -1.0`（由 `SpeedFusionEngine.onLocation` 透传）；
+   - 当定位精度已高（`acc <= 6.5m`）、坐标位移与多普勒测速严格 1:1 吻合（`0.80~1.35x` 且 `>= 2.2m`）且非持续静置（`!quiet`）时，即使 Fused `sAcc` 偏保守（`1.5~2.9 m/s`）也允许进入 `weakStart` 次帧确认解锁，修复出地下车库/隧道后平稳行驶卡零长达 20 秒的问题；室内窗边/桌放多径（`acc > 6.5m` 或 `quiet` 或位移不匹配）保持严格拦截；
+   - 已在运动中（`!stationary`）且坐标位移与测速 1:1 吻合（`measured >= 1.5 m/s`）的平稳行车不再被 `longQuiet` 强行归零。
+2. **`:trajectory` `CoreSpeedProcessor`（拦截运动中的孤立芯片假 `0.0` 速毛刺）**：
+   - 当处于运动态（`speed >= 1.8 m/s`）却收到单帧 `measured < 0.2 m/s` 且本秒坐标仍前进 `>= max(1.8m, 0.45 * speed * dt)` 时，暂缓单帧假零速更新（需次帧确认），修复骑行/行驶时芯片周期性吐 `0.0` 导致的表盘速度骤降；真实刹停（次帧位移骤降或连续零速）仍立即归零。
+
+**Before**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.4"
+```
+
+**After**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.5"
+```
+
+**宿主自查**
+
+- [ ] 升级版本号 `v2.29.4 -> v2.29.5`，无需修改业务调用代码。
+- [ ] 验证出地库起步跟速流畅、平稳跟车不掉零、骑行不出现周期性砸坑，同时室内桌放与洗车静止保持 `0.0 km/h`。
+
+## 从 `v2.29.3` 升级到 `v2.29.4`
+
+诊断日志容量优化（无破坏性 API / 权限 / 构建配置变更；默认仍关闭，仅 Debug 显式开启 `enableTraceLog = true` 时生效），影响模块 `:ilocation`：
+
+1. **`:ilocation` `LocationTraceLog`**：将 `location-trace.log` 单文件轮转上限由 `512 KB` 提升至 `20 MB`，历史备份份数由 `1` 份（`.1`）扩展至 `4` 份（`.1`～`.4`，合计最高 `100 MB`），避免长时间户外实测（超过 20 分钟）滚动覆盖前半程定位诊断日志。
+
+**Before**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.3"
+```
+
+**After**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.4"
+```
+
+**宿主自查**
+
+- [ ] 升级版本号 `v2.29.3 -> v2.29.4`，无需修改业务调用代码。
+- [ ] Release 构建保持 `enableTraceLog = false`（不写入磁盘日志）。
+
+## 从 `v2.29.2` 升级到 `v2.29.3`
+
+行为优化（无破坏性 API / 权限 / 构建配置变更），影响模块 `:trajectory`：
+
+1. **`:trajectory` `CoreSpeedProcessor`**：新增低速（`< 2.5 m/s`，约 `9 km/h`）GPS 断流快速归零逻辑（`LOW_SPEED_LOST_STOP_MS = 3000ms`），当既无新 GNSS 更新又无垂直步态刷新持续 `>= 3.0s` 时立即归零并进入静止态（在 `onMotion` 与 `speedForDisplay` 双处兜底）。修复用户站在电梯口/门厅等 GPS 断流场景手持看手机（IMU 非静置）时，残留低速死扛 `HOLD_MS = 8s` 才归零的拖尾问题；中高速（`>= 2.5 m/s`）短隧道维持 `8s` 保持，室内持续步行垂直步态会持续刷新 `estimateMs` 不受影响。
+
+**Before**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.2"
+```
+
+**After**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.3"
+```
+
+**宿主自查**
+
+- [ ] 升级版本号 `v2.29.2 -> v2.29.3`，无需修改业务调用代码。
+- [ ] 在电梯口/建筑门厅停步手持看手机场景验证断流后约 3 秒内速度归零，同时确认室内正常步行与车行短隧道显速正常。
+
+## 从 `v2.29.1` 升级到 `v2.29.2`
+
+行为修复（无破坏性 API / 权限 / 构建配置变更），影响模块 `:trajectory`：
+
+1. **`:trajectory` `FusedSpeedTrackPipeline`**：当设备/芯片未上报 `speedAccuracyMetersPerSecond`（缺失或为 `0`，解析为 `< 0`）且处于室外高精度定位（`!isNetwork && acc <= 10m`）并出现真实空间位移（`preStepDist >= 0.60m`）时，默认速度标准差由 `1.0 m/s` 调整为 `0.45 m/s`，修复此类设备从静止开始户外步行（`< 2.0 m/s`）时因踩中室内噪声门槛（`sd >= 0.85`）被永久锁死在 `0 km/h`、`0 m` 的问题；冷启动首帧（`preStepDist == null`）与室内弱精度（`acc > 10m`）仍保持 `1.0 m/s` 保守拦截，不影响室内防漂移表现。
+
+**Before**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.1"
+```
+
+**After**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.2"
+```
+
+**宿主自查**
+
+- [ ] 升级版本号 `v2.29.1 -> v2.29.2`，无需修改业务调用代码。
+- [ ] 在不报 `speedAccuracy`（或 `speedAccuracy == 0`）的设备上验证户外步行正常显速与计程，冷启动室内静止仍为 `0 km/h`、`0 m`。
+
+## 从 `v2.29.0` 升级到 `v2.29.1`
+
+行为变更（无破坏性 API / 权限 / 构建配置变更），影响模块 `:trajectory`、`:ilocation`：
+
+1. **`:trajectory` `FusedSpeedTrackPipeline`**：室外高精度 GNSS（`acc <= 10m`、非网络定位、`rawSpeed >= 0.20 m/s` 且 `sAcc <= 0.65`）持续到达时，不再因步行步态 `isEstimatingWalk` 或 `needsNewAnchor` 清空距离锚点而吞掉正常室外 GPS 轨迹点与里程，仅在 GPS 断流/弱信号/室内时由步态接管计程。
+2. **`:trajectory` `FusedSpeedTrackPipeline` & `CoreSpeedProcessor`**：吸收静止锚点守卫与低速零位移假多普勒过滤——长静止（`>= 10s`）后低速解除（`< 1.5 m/s`）须相对静止锚点真实位移 `>= 3.5~6m` 才恢复里程落点，拦截休息期短暂假多普勒漂移偷加里程。
+3. **`:trajectory` `StepDistanceFuser`**：跨分段边界（`onSegmentBoundary`）保留后台计步静默期已累计的 GNSS 里程与室外强 GNSS 覆盖时长；息屏攒批步数突发在室外强 GNSS 覆盖 `>= 70%` 且已有 GNSS 推进时不再重复累加步幅余量。
+
+**Before**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.0"
+```
+
+**After**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.1"
+```
+
+**宿主自查**
+
+- [ ] 升级版本号 `v2.29.0 -> v2.29.1`，无需修改业务调用代码。
+- [ ] 步行录制模式下核对室外慢走轨迹点密度（不应再拉直线）与休息静止期里程为 `0.0 m`。
+- [ ] 使用 `StepDistanceFuser` 的宿主核对息屏切回前台时总里程不因计步攒批虚增。
+
+## 从 `v2.28.0` 升级到 `v2.29.0`
+
+兼容新增与依赖变更。`:sportui` 内部依赖 `:trajectory`，共用回放索引及坐标投影。`:sportcore` 增加单位换算与评价事件，`:frame` 增加桌面图标切换，`:sportui` 增加基础标题栏和会员弹窗控制。可选 `:paywallui` 通过 `api` 传递 `:ipay` 和 `:sportui`。各模块原有 API、权限和最低系统版本不变。
+
+**Before**
+
+```kotlin
+dependencies {
+    implementation("com.github.karsonluos.agame-common:gpay:v2.28.0")
+    implementation("com.github.karsonluos.agame-common:sportui:v2.28.0")
+}
+```
+
+**After**
+
+```kotlin
+dependencies {
+    val common = "com.github.karsonluos.agame-common"
+    val version = "v2.29.0"
+    implementation("$common:gpay:$version")
+    implementation("$common:sportui:$version")
+    implementation("$common:paywallui:$version") // 使用 BoundPaywallDialog 时添加
+    implementation("$common:sportcore:$version") // 直接调用换算或评价 API 时添加
+    implementation("$common:trajectory:$version") // 直接调用 RouteGeometry 时添加
+}
+```
+
+**宿主自查**
+
+- [ ] 对齐所有模块版本。接入 `BoundPaywallDialog` 后删除页面重复的价格加载和操作提示，保留权益同步及商品选择。切换账号、恢复为空和失败均要验证。
+- [ ] 使用 `SportPremiumGateHost` 时，只有未解锁且主动关闭才请求一次插屏。自动关闭传 `false`。展示前复查广告和评价互斥。
+- [ ] 保留分段判定、总时长限制和测距函数，核对暂停段与拖动回放。检查速度阈值使用的精度和表盘舍入方式。
+- [ ] 切换桌面图标时先验证新别名启用成功，再清理旧别名。验证旋转屏幕和快速返回前台的行为。
+
+## 从 `v2.27.0` 升级到 `v2.28.0`
+
+兼容新增和构建配置变更。新增可选的 `:adsui`，`:ipay` 公开传递 Coroutines Android。新增 `:admob_next_gen` 全屏广告窗口监听、`:frame` 语音及天气、`:imap` 缩略图缓存、`:sportui` 付费页容器。已有接口、权限、minSdk 和定位算法不变。
+
+**Before**
+
+```kotlin
+dependencies {
+    implementation("com.github.karsonluos.agame-common:admob-next-gen:v2.27.0")
+    implementation("com.github.karsonluos.agame-common:gpay:v2.27.0")
+}
+```
+
+**After**
+
+```kotlin
+dependencies {
+    implementation("com.github.karsonluos.agame-common:admob-next-gen:v2.28.0")
+    implementation("com.github.karsonluos.agame-common:gpay:v2.28.0")
+    implementation("com.github.karsonluos.agame-common:adsui:v2.28.0")
+}
+```
+
+升级自查
+
+- [ ] 对齐其余模块版本。采用新横幅的 Compose 宿主删除原底部双重留白。每个应用只注册一次广告窗口监听，保留广告同意、冷却和评价避让策略。
+- [ ] 展示价格与下单使用同一报价。仅在收到已确认权益后解锁。验证未上架、取消、等待付款、确认失败、恢复空结果与页面销毁。
+- [ ] 对照原有缩略图目录、版本和文件名，缓存缺失时重建。释放 TTS。保留天气服务类型、密钥、请求线程和限流策略。
+- [ ] 按 [USAGE](USAGE.md) 复跑实际数据，核对未跳过、里程、速度和启停延迟。
+
+## 从 `v2.26.0` 升级到 `v2.27.0`
+
+`:sportcore`、`:frame` 与 `:trajectory` 兼容新增（无破坏性接口变更、无权限/Manifest/minSdk 变更）：
+- `:sportcore` 新增 `InAppReviewPolicy`（`InAppReviewTrigger`、`InAppReviewContext`），`:frame` 新增 `PlayInAppReviewCoordinator`：将长周期频控/冷却/版本锁/年上限 100% 交由 Google Play In-App Review SDK 内部托管，应用侧仅守隐私/安全（`<= 6 km/h` 且非录制中）/防叠窗（广告/付费墙 30s 短冷却，不再永久锁死整次会话）/好时机（完赛 `>=300m || >=60s` 与正向操作首启即允许；回访第 2 次启动起；停用纯切 Tab 触发）/单会话最多尝试 1 次防 IPC 空转。
+- `:trajectory` 对齐 `hgame-common:trajectory`，补充纯 JVM 坐标投影与天文工具：`UtmProjection`、`MgrsProjection`、`CoordinateFormatter`、`SolarTimes`（含 `SolarTwilightStandard`）。
+- `:trajectory` 行为加固（对齐 `hgame-common v1.24.3`）：
+  - `CoreSpeedProcessor` 新增 `isSpeculativeLaunch()`、`isQuiet(nowMs)`，在室内高不确定度多径（`sAcc >= 0.85`）、零位移假多普勒与弱信号水平 IMU 盲推抢跑场景下严格防误动；低速步行段（`< 2.6 m/s`）收窄水平 IMU 开环漂移包络并关闭摆臂延迟前推，消除 3 km/h 步行摆臂虚飙 9 km/h 与低速掉零，同时在非静置单步位移 `>= 1.2m` 时保护低速步行不被芯片低报 `< 0.2 m/s` 多普勒误杀。
+  - `FusedSpeedTrackPipeline` 静止态不再用漂移更新 IMU 航向，静止期累计漂移超 `max(minStep * 1.5, 10m)` 静默刷新锚点防止误增首页里程；短时断流/进出室内恢复距离 `<= 35m` 保持连续实线不断段（仅静默重锚不虚增里程），`> 35m` 或手动暂停恢复保留 `startsSegment = true`；室外低速步行连续 `>= 3` 帧稳步直线推进（`0.65~4.5m/s`、`acc <= 12.5m`、`sAcc <= 0.75`、非静置）时允许位移速度辅助解锁，避免芯片低报多普勒导致长时间锁零。
+- `:mapboxmap`：`MapboxMapCanvas` 的 `AndroidView.update` 仅在 `interactive` 变化时刷新手势配置，避免 60Hz 罗盘重组干扰用户自由模式拖拽地图。
+
+**Before**
+
+```kotlin
+// 宿主自行维护 240+ 行 AppReviewManager（60天冷却/版本锁/年3次/sessionBusy）与本地 UTM/MGRS/SolarTimes 数学计算
+```
+
+**After**
+
+```kotlin
+// 宿主委托 :frame PlayInAppReviewCoordinator + :sportcore InAppReviewPolicy，坐标/日出日落委托 :trajectory
+private val coordinator = PlayInAppReviewCoordinator()
+val utm = UtmProjection.format(lat, lon)
+val sunrise = SolarTimes.format(lat, lon, calendar, rising = true)
+```
+
+**升级自查清单**：
+- 将 `libs.versions.toml` 中的 `agame-common` 版本升至 `v2.27.0`；
+- 移除宿主重复的评分冷却/版本锁状态和本地 UTM/MGRS/日出日落实现，改由薄门面委托公共库。
+
+---
+
+## 从 `v2.25.0` 升级到 `v2.26.0`
+
+`:trajectory` 与 `:ilocation` 兼容新增与依赖增强（无破坏性接口变更、无权限/Manifest/minSdk 变更）：
+- `:trajectory` 新增纯 Kotlin/JVM 组合测速与融合定位管线（与 HarmonyOS `hgame-common v1.24.0` 1:1 算法对齐）：
+  - `CoreSpeedProcessor`：GNSS 多普勒 + IMU 延迟补偿、横向离心抑制、高动态急刹/加速放行与停机假高速毛刺拦截；
+  - `PositionSpeedEstimator`：无多普勒 2–3s 原始坐标质心静态聚类红灯归零与直线性低速蠕行保护；
+  - `LocationTierRouter`：精准/常规/弱档/粗定位独立多普勒测速分层路由；
+  - `VerticalGaitDetector`：四元数姿态无关垂直步态估速、高频震动频谱门控与室外高置信 GNSS 压制原地高抬腿；
+  - `SpeedFusionEngine`、`FusedSpeedTrackPipeline`（全链路测速/卡尔曼/运动学放行/分级计程/`>25m` 空间断段/冷启动双帧确认纯 JVM 管线）与 `HybridLiveSpeedController`（面向多精度省电+计步互补类应用的混合测速控制器）。
+- `:ilocation` 新增 `api project(":trajectory")` 传递依赖，扩展 `ImuMotionSource.Listener` 可选默认方法 `onRotationVector` / `onLinearAcceleration`（并新增 `resetDirection()` 与过期航向清理），并新增一站式 Android 适配包装器 `FusedSpeedTracker`，宿主无需再自维护卡尔曼、传感器投影与测速算法。
+
+**Before**
+
+```kotlin
+// 宿主自行组装 TrajectoryProcessor + LiveSpeedProcessor + ImuMotionSource + GeomagneticField + 距离锚点
+private val trajectoryProcessor = TrajectoryProcessor(policy)
+private val liveSpeedProcessor = LiveSpeedProcessor(maxSpeedMetersPerSecond = 150.0)
+```
+
+**After**
+
+```kotlin
+// 码表类全链路一站式接入（:ilocation）
+private val fusedTracker = FusedSpeedTracker(
+    context = appContext,
+    callbacks = trackerCallbacks,
+    maxSpeedMetersPerSecond = 150.0,
+    enableVerticalGait = true,
+)
+
+// 或足迹/省电/计步类择优替换实时测速核（:trajectory）
+private val liveSpeedController = HybridLiveSpeedController(maxSpeedMetersPerSecond = 150.0)
+```
+
+**升级自查清单**：
+- 将 `libs.versions.toml` 中的 `agame-common` 版本升至 `v2.26.0`；
+- 如改用 `FusedSpeedTracker`，移除宿主侧重复的 `ImuMotionSource` / `TrajectoryProcessor` / `LiveSpeedProcessor` 与距离锚点样板；
+- 独立粗定位超速报警建议在 `onIndependentSpeed` 中采用 2 帧连续确认防止边界毛刺。
+
+---
+
 ## 从 `v2.24.0` 升级到 `v2.25.0`
 
 `:trajectory` 兼容新增与行为增强（无破坏性接口变更、无权限/Manifest/minSdk 变更）：

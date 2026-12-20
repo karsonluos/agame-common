@@ -1,0 +1,6 @@
+<resources>
+    <string name="sportui_paywall_failed">Kauf fehlgeschlagen. Bitte erneut versuchen.</string>
+    <string name="sportui_paywall_restored">Kauf wiederhergestellt.</string>
+    <string name="sportui_paywall_empty">Keine Käufe zum Wiederherstellen.</string>
+    <string name="sportui_paywall_restore_failed">Wiederherstellung fehlgeschlagen.</string>
+</resources>

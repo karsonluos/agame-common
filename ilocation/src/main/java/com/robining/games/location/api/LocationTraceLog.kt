@@ -11,7 +11,8 @@ public object LocationTraceLog {
     private const val TAG = "LocationTrace"
     private const val DIRECTORY = "diagnostics"
     private const val FILE_NAME = "location-trace.log"
-    private const val MAX_BYTES = 512 * 1024L
+    private const val MAX_BYTES = 20 * 1024 * 1024L
+    private const val MAX_BACKUP_FILES = 4
     private val writer = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "location-trace-writer").apply { isDaemon = true }
     }
@@ -38,9 +39,18 @@ public object LocationTraceLog {
                 val file = path(appContext)
                 file.parentFile?.mkdirs()
                 if (file.length() >= MAX_BYTES) {
-                    val previous = File(file.parentFile, "$FILE_NAME.1")
-                    if (previous.exists()) previous.delete()
-                    file.renameTo(previous)
+                    val parent = file.parentFile
+                    for (index in MAX_BACKUP_FILES downTo 1) {
+                        val target = File(parent, "$FILE_NAME.$index")
+                        if (index == MAX_BACKUP_FILES) {
+                            if (target.exists()) target.delete()
+                        }
+                        val source = if (index == 1) file else File(parent, "$FILE_NAME.${index - 1}")
+                        if (source.exists()) {
+                            if (target.exists()) target.delete()
+                            source.renameTo(target)
+                        }
+                    }
                 }
                 FileWriter(file, true).use { output ->
                     output.append(System.currentTimeMillis().toString())

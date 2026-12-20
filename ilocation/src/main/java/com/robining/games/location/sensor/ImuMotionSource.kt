@@ -13,7 +13,9 @@ import androidx.core.content.ContextCompat
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Optional diagnostic trace sink injected into motion sensor sources. */
 public fun interface MotionTracer {
@@ -46,6 +48,10 @@ public class ImuMotionSource(
         public fun onStep(elapsedRealtimeNanos: Long)
 
         public fun onStepBatch(count: Int, startNanos: Long, endNanos: Long)
+
+        public fun onRotationVector(elapsedRealtimeNanos: Long, x: Float, y: Float, z: Float, w: Float) {}
+
+        public fun onLinearAcceleration(elapsedRealtimeNanos: Long, x: Float, y: Float, z: Float) {}
     }
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -194,6 +200,18 @@ public class ImuMotionSource(
         }
     }
 
+    /** Clears cached travel and provisional directions (e.g. on GNSS loss). */
+    public fun resetDirection() {
+        synchronized(directionLock) {
+            travelDirectionRadians = null
+            travelDirectionNanos = 0L
+            provisionalDirectionRadians = null
+            provisionalDirectionNanos = 0L
+            emaEast = 0.0
+            emaNorth = 0.0
+        }
+    }
+
     private fun updateRotation(event: SensorEvent) {
         if (event.values.size < 3 || !rotationReliable || event.timestamp <= rotationTimestampNanos ||
             event.values.any { !it.isFinite() }
@@ -201,6 +219,17 @@ public class ImuMotionSource(
         val ok = runCatching { SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values) }.isSuccess
         hasRotation = ok
         rotationTimestampNanos = event.timestamp
+        if (ok) {
+            val x = event.values[0]
+            val y = event.values[1]
+            val z = event.values[2]
+            val w = if (event.values.size >= 4 && event.values[3].isFinite()) {
+                event.values[3]
+            } else {
+                sqrt(max(0f, 1f - x * x - y * y - z * z))
+            }
+            listener.onRotationVector(event.timestamp, x, y, z, w)
+        }
     }
 
     private fun emitMotion(event: SensorEvent, linear: Boolean) {
@@ -234,6 +263,7 @@ public class ImuMotionSource(
             linearZ = az - gravity[2]
         }
 
+        listener.onLinearAcceleration(event.timestamp, linearX, linearY, linearZ)
         val projection = projectAlongMotion(linearX, linearY, linearZ, event.timestamp)
         if (projection.reason != lastProjectionTraceReason ||
             event.timestamp - lastProjectionTraceNanos >= 1_000_000_000L
@@ -262,26 +292,30 @@ public class ImuMotionSource(
         if (magnitude > MAX_PLAUSIBLE_ACCELERATION) return Projection(null, null, "implausible_acceleration")
 
         val (direction, reason) = synchronized(directionLock) {
+            if (travelDirectionRadians != null && sampleNanos - travelDirectionNanos !in 0L..DIRECTION_STALE_NANOS) {
+                travelDirectionRadians = null
+                travelDirectionNanos = 0L
+            }
             val travelDir = travelDirectionRadians
             if (travelDir != null) {
-                val active = travelDir.takeIf { sampleNanos - travelDirectionNanos in 0L..DIRECTION_STALE_NANOS }
-                active to if (active != null) "travel_direction" else "travel_direction_not_current"
+                travelDir to "travel_direction"
             } else {
+                if (provisionalDirectionRadians != null &&
+                    sampleNanos - provisionalDirectionNanos !in 0L..PROVISIONAL_DIRECTION_NANOS
+                ) {
+                    provisionalDirectionRadians = null
+                    provisionalDirectionNanos = 0L
+                    emaEast = 0.0
+                    emaNorth = 0.0
+                }
                 if (provisionalDirectionRadians == null) {
                     inferredDirection(east, north)?.let {
                         provisionalDirectionRadians = it
                         provisionalDirectionNanos = sampleNanos
                     }
                 }
-                val provisional = provisionalDirectionRadians
-                val active = provisional?.takeIf {
-                    sampleNanos - provisionalDirectionNanos in 0L..PROVISIONAL_DIRECTION_NANOS
-                }
-                active to when {
-                    active != null -> "provisional_direction"
-                    provisional != null -> "provisional_direction_not_current"
-                    else -> "no_direction"
-                }
+                val active = provisionalDirectionRadians
+                active to if (active != null) "provisional_direction" else "no_direction"
             }
         }
         if (direction == null) return Projection(null, magnitude, reason)

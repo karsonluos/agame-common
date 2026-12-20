@@ -1,6 +1,7 @@
 package com.robining.games.sportui.tracks
 
 import com.robining.games.map.MapCoordinate
+import com.robining.games.trajectory.geom.RouteGeometry
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -25,7 +26,6 @@ data class SportGuidanceGeometry(
  */
 object SportTrackGeometry {
     private const val EARTH_RADIUS_METERS = 6_371_008.8
-    private const val MAX_PLAYBACK_PAUSE_SECONDS = 10.0
 
     fun geographicDistanceMeters(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
         val a1 = Math.toRadians(lat1)
@@ -78,36 +78,13 @@ object SportTrackGeometry {
     fun playbackTimeline(
         timestampsMillis: List<Long>,
         segmentStarts: List<Boolean> = emptyList(),
-        maxPauseSeconds: Double = MAX_PLAYBACK_PAUSE_SECONDS,
-    ): DoubleArray {
-        if (timestampsMillis.isEmpty()) return DoubleArray(0)
-        val timeline = DoubleArray(timestampsMillis.size)
-        for (index in 1 until timestampsMillis.size) {
-            val raw = (timestampsMillis[index] - timestampsMillis[index - 1]) / 1_000.0
-            val startsSegment = segmentStarts.getOrNull(index) == true
-            val step = if (startsSegment) raw.coerceIn(0.0, maxPauseSeconds) else raw.coerceAtLeast(0.0)
-            timeline[index] = timeline[index - 1] + step
-        }
-        return timeline
-    }
+        maxPauseSeconds: Double = RouteGeometry.MAX_PLAYBACK_PAUSE_SECONDS,
+    ): DoubleArray = RouteGeometry.playbackTimelineSeconds(
+        timestampsMillis.size, { timestampsMillis[it] }, { segmentStarts.getOrNull(it) == true }, maxPauseSeconds,
+    )
 
-    /** Maps elapsed playback seconds onto a floating-point sample index. */
-    fun playbackIndexAt(timeline: DoubleArray, seconds: Double): Float {
-        if (timeline.size < 2) return 0f
-        val total = timeline.last()
-        if (total <= 0.0) return 0f
-        val target = seconds.coerceIn(0.0, total)
-        var low = 0
-        var high = timeline.lastIndex
-        while (low < high) {
-            val mid = (low + high) / 2
-            if (timeline[mid] < target) low = mid + 1 else high = mid
-        }
-        val upper = low.coerceAtLeast(1)
-        val span = timeline[upper] - timeline[upper - 1]
-        val fraction = if (span <= 0.0) 0.0 else (target - timeline[upper - 1]) / span
-        return (upper - 1 + fraction).toFloat().coerceIn(0f, timeline.lastIndex.toFloat())
-    }
+    fun playbackIndexAt(timeline: DoubleArray, seconds: Double): Float =
+        RouteGeometry.playbackIndexAt(timeline, seconds)
 
     /**
      * Computes nearest route point and remaining distance along the route for retrace navigation.

@@ -1,0 +1,6 @@
+<resources>
+    <string name="sportui_paywall_failed">구매하지 못했습니다. 다시 시도해 주세요.</string>
+    <string name="sportui_paywall_restored">구매 내역을 복원했습니다.</string>
+    <string name="sportui_paywall_empty">복원할 구매 내역이 없습니다.</string>
+    <string name="sportui_paywall_restore_failed">구매 내역을 복원하지 못했습니다.</string>
+</resources>

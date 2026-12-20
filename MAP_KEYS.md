@@ -1,5 +1,13 @@
 # Map provider keys
 
+## Playback and grid coordinates in v2.29.0
+
+`:sportui` uses `:trajectory` internally for UTM and MGRS display and playback indexing. No map key changes are required. When calling `RouteGeometry` directly, add `:trajectory` to the app. Supply timestamps in milliseconds, identify segment starts, and use seconds for seeks. Keep the app's distance calculation and gap rules in the callback to `cumulativeDistances`.
+
+## Route thumbnail cache in v2.28.0
+
+Create one `com.robining.games.map.RouteThumbnailCache("route_thumbnails", version = 1)` per app-private directory. Call `file(context, id)` to look up a PNG and `save(context, id, bitmap)` to encode it asynchronously. Keep the bitmap valid until the writer callback. Dispatch UI work to the main thread. Use `remove` or `removeAll` when deleting routes. Version changes invalidate lookups, so regenerate missing thumbnails from the original recording.
+
 As of `v2.3.0`, `sportcore` validates coordinate ranges and coordinates altitude requests without a map SDK.
 The host still supplies the map adapter, credentials and coordinate conversion. Move quota and marker writes
 to `onAltitudeResolved` as described in [the upgrade guide](MIGRATION.md).

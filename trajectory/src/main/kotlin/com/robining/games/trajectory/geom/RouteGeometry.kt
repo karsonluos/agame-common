@@ -63,7 +63,7 @@ public object RouteGeometry {
     public const val DEFAULT_SIMPLIFY_TOLERANCE_METERS: Double = 2.0
     public const val DEFAULT_SAMPLE_SPACING_METERS: Double = 2.5
     private const val MIN_SMOOTH_LENGTH_METERS = 6.0
-    private const val MAX_PLAYBACK_PAUSE_SECONDS = 10.0
+    public const val MAX_PLAYBACK_PAUSE_SECONDS: Double = 10.0
     private const val ARROW_MAX_COUNT = 36
     private const val ARROW_MIN_SPACING_PX = 64.0
     private const val ARROW_SKIP_TURN_DEGREES = 60.0
@@ -326,12 +326,21 @@ public object RouteGeometry {
     public fun playbackTimelineSeconds(
         points: List<TrajectoryPoint>,
         maxSegmentPauseSeconds: Double = MAX_PLAYBACK_PAUSE_SECONDS,
+    ): DoubleArray = playbackTimelineSeconds(
+        points.size, { points[it].timestampMillis }, { points[it].startsSegment }, maxSegmentPauseSeconds,
+    )
+
+    /** Indexed access supports both native point lists and parallel timestamp/segment arrays. */
+    public fun playbackTimelineSeconds(
+        size: Int,
+        timestampMillis: (Int) -> Long,
+        startsSegment: (Int) -> Boolean,
+        maxSegmentPauseSeconds: Double = MAX_PLAYBACK_PAUSE_SECONDS,
     ): DoubleArray {
-        if (points.isEmpty()) return DoubleArray(0)
-        val timeline = DoubleArray(points.size)
-        for (index in 1 until points.size) {
-            val raw = (points[index].timestampMillis - points[index - 1].timestampMillis) / 1_000.0
-            val step = if (points[index].startsSegment) {
+        val timeline = DoubleArray(size)
+        for (index in 1 until size) {
+            val raw = (timestampMillis(index) - timestampMillis(index - 1)) / 1_000.0
+            val step = if (startsSegment(index)) {
                 raw.coerceIn(0.0, maxSegmentPauseSeconds)
             } else {
                 raw.coerceAtLeast(0.0)
@@ -339,6 +348,30 @@ public object RouteGeometry {
             timeline[index] = timeline[index - 1] + step
         }
         return timeline
+    }
+
+    /** Prefix distances for a replay or a segment. The caller chooses the distance model and gaps. */
+    public fun <T> cumulativeDistances(
+        points: List<T>,
+        distance: (previous: T, next: T) -> Double,
+    ): DoubleArray {
+        val result = DoubleArray(points.size)
+        for (index in 1 until points.size) {
+            result[index] = result[index - 1] + distance(points[index - 1], points[index])
+        }
+        return result
+    }
+
+    /** Rescale elapsed seconds for preview, distributing equal timestamps evenly when all are zero. */
+    public fun scalePlaybackTimeline(timeline: DoubleArray, durationSeconds: Double): DoubleArray {
+        require(durationSeconds.isFinite() && durationSeconds >= 0)
+        if (timeline.size < 2) return DoubleArray(timeline.size)
+        val total = timeline.last()
+        if (total > 0.0) {
+            val scale = durationSeconds / total
+            return DoubleArray(timeline.size) { timeline[it] * scale }
+        }
+        return DoubleArray(timeline.size) { it / timeline.lastIndex.toDouble() * durationSeconds }
     }
 
     /** Binary-searches a [timeline] for the fractional point index at [seconds]. */

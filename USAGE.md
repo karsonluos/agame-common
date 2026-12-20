@@ -1,6 +1,6 @@
 # `agame-common` 使用说明文档
 
-> 当前版本：`v2.25.0` · 坐标分组：`com.github.karsonluos.agame-common`
+> 当前版本：`v2.29.5` · 坐标分组：`com.github.karsonluos.agame-common`
 
 `agame-common` 是一套按能力域拆分的 Android / Kotlin 公共 SDK 集合，采用 **「契约模块（`i*`）+ 厂商实现模块 + 纯 JVM 算法模块」** 的解耦架构：
 
@@ -52,19 +52,20 @@ dependencyResolutionManagement {
 
 ## 2. 模块总览与坐标一览
 
-所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.25.0`）：
+所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.29.5`）：
 
 | 能力域 | Gradle 模块 | Maven `artifactId` | `minSdk` | 自动传递契约 (`api`) | SPI `adapterId` | 说明 |
 |---|---|---|---|---|---|---|
-| 基础框架 | `:frame` | `frame` | 23 | — | — | 通用隐私管理、UMP GDPR、应用内评价、通用设置页壳 |
+| 基础框架 | `:frame` | `frame` | 23 | — | — | 通用隐私管理、UMP GDPR、应用内评价调度器（`PlayInAppReviewCoordinator`）、通用设置页壳 |
 | 妙智品牌 | `:miaozhi` | `miaozhi` | 23 | `:frame` | — | 妙智 8 款游戏目录、Logo、品牌链接与 `<queries>`（仅妙智游戏引入） |
 | 广告 | `:iads` | `iads` | 23 | — | — | 广告统一契约（`IAds` / `AdsProvider` / `AdProcessObserver`） |
+| 广告 UI | `:adsui` | `adsui` | 23 | Compose UI、Foundation | — | `BannerAdPageHost`、`InlineBanner`、`bannerHeightDp` |
 | 广告实现 | `:admob_next_gen` | `admob-next-gen` | **24** | `:iads` | — | Google GMA Next-Gen SDK 实现（推荐新项目使用） |
 | 广告实现 | `:ads_admob` | `ads-admob` | 23 | `:iads` | — | 传统 Google Mobile Ads (AdMob) SDK 实现 |
-| 支付 | `:ipay` | `ipay` | 23 | — | — | 支付统一契约（`IPay` / `IPayManager` / `PayOffer` / `PayToken` / `NonConsumableEntitlementManager`） |
+| 支付 | `:ipay` | `ipay` | 23 | AppCompat、Lifecycle、Coroutines Android | — | PaywallSession、PaywallPrice、支付统一契约（`IPay` / `IPayManager` / `PayOffer` / `PayToken` / `NonConsumableEntitlementManager`） |
 | 支付实现 | `:gpay` | `gpay` | 23 | `:ipay` | — | Google Play Billing 实现（自动注册到 `IPayManager`） |
-| 轨迹算法 | `:trajectory` | `trajectory` | JVM | — | — | 纯 Kotlin/JVM 轨迹滤波（`TrajectoryProcessor`）、固定滞后实时 RTS 纠偏窗（`FixedLagTrajectoryWindow`）、步数-GNSS 互补测距（`StepDistanceFuser`）、速度融合、后处理、几何平滑、渐变配色与多格式导出（`TrackExporter`：CSV/NMEA/GPX/KML/KMZ） |
-| 定位 | `:ilocation` | `ilocation` | 23 | — | — | 定位统一契约（`LocationModule` / `LocationProvider` / `ImuMotionSource` / `PedometerSource`） |
+| 轨迹算法 | `:trajectory` | `trajectory` | JVM | — | — | 纯 Kotlin/JVM 轨迹滤波（`TrajectoryProcessor`）、固定滞后实时 RTS 纠偏窗（`FixedLagTrajectoryWindow`）、步数-GNSS 互补测距（`StepDistanceFuser`）、全链路融合管线（`FusedSpeedTrackPipeline`）、混合测速控制器（`HybridLiveSpeedController`）、组合测速核（`SpeedFusionEngine` / `CoreSpeedProcessor` / `PositionSpeedEstimator` / `LocationTierRouter` / `VerticalGaitDetector`）、`LiveSpeedProcessor`、后处理、几何平滑、坐标投影与格式化（`UtmProjection` / `MgrsProjection` / `CoordinateFormatter`）、日出日落（`SolarTimes`）、渐变配色与多格式导出（`TrackExporter`：CSV/NMEA/GPX/KML/KMZ） |
+| 定位 | `:ilocation` | `ilocation` | 23 | `:trajectory` | — | 定位统一契约（`LocationModule` / `LocationProvider` / `FusedSpeedTracker` / `ImuMotionSource` / `PedometerSource`） |
 | 定位实现 | `:googlelocation` | `googlelocation` | **24** | `:ilocation` | `google-fused-android-fallback` | 原生 GPS 主源 + GMS Fused 补字段/静默升主源（避开国产 ROM `LocationManager.fused`） |
 | 定位实现 | `:mapboxlocation` | `mapboxlocation` | **24** | `:ilocation` | `mapbox-android-fused-hybrid` | 可选：Mapbox Android 原生定位主源（失败回退 `LocationManager`）+ GMS Fused 补字段/静默升主源 |
 | 定位实现 | `:amaplocation` | `amaplocation` | 23 | `:ilocation` | `amap-location` | 高德定位实现（输出自动转 WGS-84；需宿主显式上报隐私同意） |
@@ -74,7 +75,8 @@ dependencyResolutionManagement {
 | 地图实现 | `:osmmap` | `osmmap` | 23 | `:imap` | `osm` | OpenStreetMap 栅格底图（内置离线优先本地代理，支持 OpenStreetMap / OpenSeaMap 及宿主注入 Thunderforest Key） |
 | 地图实现 | `:googlemap` | `googlemap` | **24** | `:imap` | `google` | Google Maps SDK 矢量实现（中国区自动做 GCJ-02 边界投影） |
 | 地图实现 | `:amapmap` | `amapmap` | 23 | `:imap` | `amap` | 高德 3D 地图实现（自动 GCJ-02 投影；需宿主显式上报隐私同意） |
-| 运动业务 | `:sportcore` | `sportcore` | JVM | — | — | 无 UI 的 SportProfile、SportNavigation、SportMenu、RecordingMarker、RecordingAccess、权限动作决策、免费额度、定位归属、海拔请求协调与距离播报 |
+| 运动业务 | `:sportcore` | `sportcore` | JVM | — | — | 无 UI 的 SportProfile、SportNavigation、SportMenu、RecordingMarker、RecordingAccess、权限动作决策、免费额度、定位归属、海拔请求协调、距离播报与应用内评价门控策略（`InAppReviewPolicy`） |
+| 付费 UI | `:paywallui` | `paywallui` | 23 | `:ipay`、`:sportui` | — | 可选的 Compose 绑定，负责价格、购买、恢复与操作反馈 |
 | 运动 UI | `:sportui` | `sportui` | 23 | `:imap` | — | 可组合深浅色运动 UI 库（SportTabBar、权限用途说明、聚合面板、分组菜单、液态玻璃、G-Force、方向卡尺、俯仰角、加速度、音乐、趋势图、地图/设置/引擎选择/离线地图/海拔查询含初始点、地点搜索/收藏点/方向引导、行程记录/列表/详情/三模式回放/循迹返航/多格式导出、语音播报、权限、关于、拍照打卡与多语言资源） |
 | 排行榜 | `:iranking` | `iranking` | 23 | — | — | 排行榜统一契约（`RankingModule` / `LeaderboardAdapter`） |
 | 排行榜实现 | `:gpgsranking` | `gpgsranking` | **24** | `:iranking` | `google-play-games` | Google Play Games Services v2 排行榜实现 |
@@ -83,9 +85,47 @@ dependencyResolutionManagement {
 
 ## 3. 各能力域快速上手
 
+### v2.29.5 接入
+
+本地联调先运行 `./gradlew publishToMavenLocal`，应用启用 `mavenLocal()`。选择需要的模块，所有模块使用同一版本。远端发布前须在本地生成这些产物。
+
+```kotlin
+val common = "com.github.karsonluos.agame-common"
+val version = "v2.29.5"
+dependencies {
+    implementation("$common:adsui:$version")
+    implementation("$common:admob-next-gen:$version")
+    implementation("$common:gpay:$version")
+    implementation("$common:frame:$version")
+    implementation("$common:sportui:$version")
+    implementation("$common:sportcore:$version")
+    implementation("$common:trajectory:$version")
+    implementation("$common:paywallui:$version") // 可选
+}
+```
+
+在四个应用与库位于同一父目录的工作区，运行 `python3 scripts/sync-hosts.py` 检查版本目录及应用实际声明的依赖。加 `--write` 同步 `gradle.properties` 中的 `LIB_VERSION` 到四个 `kframe`。脚本不会添加缺失的模块。修改后仍需构建各应用。
+
+- `:trajectory` 的 `RouteGeometry.playbackTimelineSeconds` 支持按索引读取毫秒时间戳和分段标记，`MAX_PLAYBACK_PAUSE_SECONDS` 默认为 10 秒。用 `scalePlaybackTimeline` 调整总时长，再用 `playbackIndexAt` 定位。`cumulativeDistances` 由宿主传入相邻两点的距离函数。`:sportui` 通过 `implementation` 引用 `:trajectory` 进行回放和 UTM/MGRS 投影，直接调用轨迹 API 时需单独声明依赖。
+- `com.robining.games.sportcore.SportUnits.paceSeconds(meters, seconds, unitMeters)` 默认按每公里计算，非法输入返回 0，宿主决定取整方式。`SportSpeedScale` 提供 `KPH`、`MPH`、`KNOTS`、`MPS`。速度阈值使用 `fromKph` 或 `exactRatio`，表盘按原精度使用 `displayValue` 或 `displayRatio`，符号可取 `symbol`。
+- `SportReviewEvents<T>` 将 `completed`、`positive`、`returning` 事件交给宿主调度。实际展示前再次检查页面、广告与购买状态。`com.robining.games.sportui.paywall.SportPremiumGate` 接收权益检查和打断评价的回调。用 `SportPremiumGateHost` 承载弹窗，`dismiss(true)` 仅用于用户主动关闭。可选 `com.robining.games.paywallui.BoundPaywallDialog` 见 [购买接入](PAY_OFFERS.md)。
+- `com.robining.games.frame.launcher` 提供 `AppIconSelectionPolicy`、`LauncherAliases` 和 `Application.onLauncherBackground(delayMillis, cleanup)`。宿主声明别名，启用新图标成功后再停用旧图标。后台清理仅注册一次，配置变化不触发清理。
+- `com.robining.games.sportui.navigation.SportBasicTopBar` 处理状态栏、标题和图标对齐，传入 `button` 插槽提供宿主的按钮样式。
+- `com.robining.games.adsui.BannerAdPageHost(bannerId, enabled) { bottom -> … }` 的底部预留已经包含导航栏。行内横幅用 `InlineBanner`。广告位、隐私同意、展示时机及会员条件由应用提供。`com.robining.games.ads.nextgen.AdActivityTracker` 只监听窗口切换，见 [广告接入](ADS_NEXT_GEN.md)。
+- `com.robining.games.ipay.PaywallSession` 每个付费页创建一个，在页面协程内调用 `load()`、`buy(activity, notify)`、`restore(notify)`。`state` 是 `StateFlow<PaywallState>`。运动应用可将价格、权益和回调传给 `com.robining.games.sportui.paywall.SportPaywallDialog`。见 [购买回调](PAY_OFFERS.md)。
+- `com.robining.games.frame.voice.CoreTtsSpeaker(context)` 可用 `prepare()` 预热或在 `speak(text, id, flush)` 时初始化。宿主选择语言、备用语言、音频属性和启动期队列策略，在生命周期结束时调用 `release()`。
+- `com.robining.games.frame.weather.OpenWeatherClient(apiKey).current(lat, lon, language)` 按开尔文读取并返回摄氏温度。默认检查温度和图标，`strict = false` 允许不完整的数据，温度缺失时返回 NaN。`todayRange` 使用目的地时区。`OpenMeteoClient.fetch(lat, lon)` 返回可缓存的响应，交给 `OpenMeteoClient.parse(body)` 校验。同步网络调用须由宿主在 IO 线程发起，密钥、定位授权、缓存和 HTTP 429 重试由应用管理。
+- `com.robining.games.map.RouteThumbnailCache` 缓存展示图，见 [地图接入](MAP_KEYS.md)。录制期间的服务和唤醒锁策略见各宿主的 `AppForegroundService` 子类。
+
+真实输入回归使用相邻 Speedometer 目录的 `验证产物/speed-datasets` 和 `SpeedometerHarmony/.local-recordings`。独立构建缺少这些输入时回放可跳过。验收必须显式指定数据目录并强制运行，输入缺失会失败。检查 `SpeedDatasetBenchmarkTest` 的 XML，要求未跳过且包含 78 条 `REPLAY_METRICS`。
+
+```sh
+SPEED_DATASETS_DIR="$PWD/../Speedometer/验证产物/speed-datasets" ./gradlew :trajectory:test :ilocation:testDebugUnitTest --rerun-tasks
+```
+
 ### 设置页标题与行内数字编辑
 
-引入 `com.github.karsonluos.agame-common:sportui:v2.24.0`，在 `SportUiTheme` 内使用。`SportSettingsHeader` 接收标题和返回动作，宿主控制安全区和外间距。默认返回图标自动镜像，传入 `backIcon` 时使用向左的 Painter。标题、按钮和输入框取 `LocalSportPalette`。`settingsCard` 和 `settingsField` 是 `SportUiPalette` 的扩展属性，位于 `com.robining.games.sportui.settings`。
+引入 `com.github.karsonluos.agame-common:sportui:v2.29.2`，在 `SportUiTheme` 内使用。`SportSettingsHeader` 接收标题和返回动作，宿主控制安全区和外间距。默认返回图标自动镜像，传入 `backIcon` 时使用向左的 Painter。标题、按钮和输入框取 `LocalSportPalette`。`settingsCard` 和 `settingsField` 是 `SportUiPalette` 的扩展属性，位于 `com.robining.games.sportui.settings`。
 
 ```kotlin
 @androidx.compose.runtime.Composable
@@ -271,9 +311,9 @@ val lightControlsBackground = appearance == MapAppearance.LIGHT // 浅色瓦片�
 可单独使用 `sportcore`。`sportui` 通过 implementation 引入该模块，在宿主源码中直接使用类型时显式声明依赖。`sportcore` 使用 JVM 17，无 Compose、Android SDK、定位或商业 SDK 依赖。
 
 ```kotlin
-implementation("com.github.karsonluos.agame-common:sportcore:v2.24.0")
+implementation("com.github.karsonluos.agame-common:sportcore:v2.29.2")
 // 需要 Compose 页面时才添加
-implementation("com.github.karsonluos.agame-common:sportui:v2.24.0")
+implementation("com.github.karsonluos.agame-common:sportui:v2.29.2")
 ```
 
 ```kotlin
@@ -549,7 +589,7 @@ val ordinal = milestones.next(1_800.0, interval = 500, previous = 0.0, baselineM
 
 `AltitudeQueryController.parseCoordinate` 校验十进制度数的格式，`validPoint` 判断经纬度范围。`AltitudeSource` 定义视角和额度提示。`AUTOMATIC` 首次定位缩放 13.5，额度不足只显示状态。`MAP` 保持视角，`INPUT`、`CURRENT`、`MARKER` 聚焦 15.5，手动查询可弹升级提示。
 
-只需网络能力时可单独依赖 `implementation("com.github.karsonluos.agame-common:frame:v2.24.0")`。由宿主核对用户授权、网络权限、第三方坐标传输告知和权益，传入 WGS84 经纬度。请求先访问 OpenTopoData SRTM30m，再尝试 Open-Meteo，最多三轮。无效输入或失败返回 null，取消向调用方传播。
+只需网络能力时可单独依赖 `implementation("com.github.karsonluos.agame-common:frame:v2.29.2")`。由宿主核对用户授权、网络权限、第三方坐标传输告知和权益，传入 WGS84 经纬度。请求先访问 OpenTopoData SRTM30m，再尝试 Open-Meteo，最多三轮。无效输入或失败返回 null，取消向调用方传播。
 
 ```kotlin
 import com.robining.games.frame.network.queryElevationMeters
@@ -585,10 +625,10 @@ fun navigationGlass(map: Boolean, light: Boolean, haze: HazeState?): Modifier {
 
 ```kotlin
 // 通用项目（仅需隐私/UMP 等基础能力，不含妙智游戏资产）
-implementation("com.github.karsonluos.agame-common:frame:v2.24.0")
+implementation("com.github.karsonluos.agame-common:frame:v2.29.2")
 
 // 妙智自有游戏项目（自动传递 :frame，并在启动时自动注入妙智品牌链接、推荐列表与 <queries>）
-implementation("com.github.karsonluos.agame-common:miaozhi:v2.24.0")
+implementation("com.github.karsonluos.agame-common:miaozhi:v2.29.2")
 ```
 
 **通用项目自定义品牌链接与推荐列表（可选）**：
@@ -641,10 +681,10 @@ UmpGdprManager.request(activity) { canRequestAds ->
 
 ```kotlin
 // 推荐：GMA Next-Gen（minSdk >= 24，自动传递 :iads）
-implementation("com.github.karsonluos.agame-common:admob-next-gen:v2.24.0")
+implementation("com.github.karsonluos.agame-common:admob-next-gen:v2.29.2")
 
 // 或传统 AdMob（minSdk >= 23，自动传递 :iads）
-// implementation("com.github.karsonluos.agame-common:ads-admob:v2.24.0")
+// implementation("com.github.karsonluos.agame-common:ads-admob:v2.29.2")
 ```
 
 **Manifest 配置**：
@@ -705,7 +745,7 @@ IAds.showBannerAdIn(bannerContainer, BuildConfig.ADVERT_ID_BANNER)
 
 ```kotlin
 // 自动传递 :ipay，无需额外依赖 :frame
-implementation("com.github.karsonluos.agame-common:gpay:v2.24.0")
+implementation("com.github.karsonluos.agame-common:gpay:v2.29.2")
 // IPay.startPay 需要 FragmentActivity
 implementation("androidx.fragment:fragment-ktx:1.8.9")
 ```
@@ -750,13 +790,13 @@ Key 配置与隐私细则详见 [MAP_KEYS.md](./MAP_KEYS.md)。
 
 ```kotlin
 // Google 混合定位（推荐海外/通用，minSdk >= 24，自动传递 :ilocation，不绑带 :trajectory）
-implementation("com.github.karsonluos.agame-common:googlelocation:v2.24.0")
+implementation("com.github.karsonluos.agame-common:googlelocation:v2.29.2")
 
 // 可选：Mapbox Android 原生 + Fused 混合定位（minSdk >= 24，自动传递 :ilocation，需配置 Mapbox 私有仓库）
-implementation("com.github.karsonluos.agame-common:mapboxlocation:v2.24.0")
+implementation("com.github.karsonluos.agame-common:mapboxlocation:v2.29.2")
 
 // 高德定位（国内场景可选，自动传递 :ilocation，不绑带 :trajectory）
-implementation("com.github.karsonluos.agame-common:amaplocation:v2.24.0")
+implementation("com.github.karsonluos.agame-common:amaplocation:v2.29.2")
 ```
 
 **核心用法**：
@@ -832,7 +872,7 @@ imu.start()
 零 Android 依赖、可直接跑 JVM 单元测试，与 `:ilocation` 相互独立（需要轨迹滤波/测速时显式引入）：
 
 ```kotlin
-implementation("com.github.karsonluos.agame-common:trajectory:v2.24.0")
+implementation("com.github.karsonluos.agame-common:trajectory:v2.29.2")
 ```
 
 **核心能力与调用链路**：
@@ -900,11 +940,11 @@ Key 与隐私配置详见 [MAP_KEYS.md](./MAP_KEYS.md)。
 
 ```kotlin
 // 按需引入一个或多个地图引擎（均通过 api 传递 :imap），支持运行时无缝切换
-implementation("com.github.karsonluos.agame-common:mapboxmap:v2.24.0")
-implementation("com.github.karsonluos.agame-common:openfreemap:v2.24.0")
-implementation("com.github.karsonluos.agame-common:osmmap:v2.24.0")
-implementation("com.github.karsonluos.agame-common:googlemap:v2.24.0") // minSdk >= 24
-implementation("com.github.karsonluos.agame-common:amapmap:v2.24.0")
+implementation("com.github.karsonluos.agame-common:mapboxmap:v2.29.2")
+implementation("com.github.karsonluos.agame-common:openfreemap:v2.29.2")
+implementation("com.github.karsonluos.agame-common:osmmap:v2.29.2")
+implementation("com.github.karsonluos.agame-common:googlemap:v2.29.2") // minSdk >= 24
+implementation("com.github.karsonluos.agame-common:amapmap:v2.29.2")
 ```
 
 **初始化与多引擎 Compose 渲染**：
@@ -1026,7 +1066,7 @@ val osmStyle = OsmMapStyles.styleSpec(context, sourceKey = OsmTileSources.KEY_OS
 
 ```kotlin
 // minSdk >= 24，自动传递 :iranking
-implementation("com.github.karsonluos.agame-common:gpgsranking:v2.24.0")
+implementation("com.github.karsonluos.agame-common:gpgsranking:v2.29.2")
 ```
 
 ```kotlin

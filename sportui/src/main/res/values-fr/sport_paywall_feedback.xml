@@ -1,0 +1,6 @@
+<resources>
+    <string name="sportui_paywall_failed">Échec de l’achat. Veuillez réessayer.</string>
+    <string name="sportui_paywall_restored">Achat restauré.</string>
+    <string name="sportui_paywall_empty">Aucun achat à restaurer.</string>
+    <string name="sportui_paywall_restore_failed">Échec de la restauration des achats.</string>
+</resources>

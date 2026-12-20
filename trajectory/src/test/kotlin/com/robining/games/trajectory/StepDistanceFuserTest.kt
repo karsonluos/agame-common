@@ -97,4 +97,35 @@ class StepDistanceFuserTest {
         assertEquals(50.0, gps, 1e-6)
         assertTrue(fuser.getDistanceMeters() == 50.0)
     }
+
+    @Test
+    fun outdoorScreenOffBatchAcrossSegmentBoundaryDoesNotInflateDistance() {
+        val fuser = StepDistanceFuser(StepDistanceFuserOptions(initialStrideMeters = 0.7055))
+        // Seed initial foreground step
+        fuser.onSteps(4, 1_000L)
+        fuser.onGnssFixMeta(1_000L, accuracyMeters = 5.0, speedMps = 1.0, isNetworkSource = false)
+        fuser.onGnssDistance(3.0, 1_000L, accuracyMeters = 5.0, isNetworkSource = false)
+        val baseDist = fuser.getDistanceMeters()
+
+        // Screen off for 120s: continuous 1Hz strong outdoor GPS walks 110m (leisurely 0.55m real stride),
+        // with a segment boundary in the middle.
+        for (s in 2L..121L) {
+            val mono = s * 1_000L
+            fuser.onGnssFixMeta(mono, accuracyMeters = 4.9, speedMps = 0.9, isNetworkSource = false)
+            if (s == 60L) {
+                fuser.onSegmentBoundary()
+            }
+            if (s % 5L == 0L) {
+                fuser.onGnssDistance(5.0, mono, accuracyMeters = 4.9, isNetworkSource = false)
+            }
+        }
+        val distBeforeForeground = fuser.getDistanceMeters()
+        assertEquals(baseDist + 120.0, distBeforeForeground, 1e-3)
+
+        // Return to foreground: pedometer dumps 220 batched steps (155.2m at 0.7055m stride vs 120m GPS).
+        // Because >=70% of the silent window had strong outdoor GNSS coverage, no phantom stride surplus is added.
+        val burstAdd = fuser.onSteps(220, 122_000L)
+        assertEquals(0.0, burstAdd, 1e-6)
+        assertEquals(distBeforeForeground, fuser.getDistanceMeters(), 1e-6)
+    }
 }

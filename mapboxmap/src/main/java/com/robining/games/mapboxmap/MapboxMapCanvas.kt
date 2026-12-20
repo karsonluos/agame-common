@@ -325,6 +325,7 @@ internal fun MapboxMapCanvas(
     var pendingStyleUri by remember(controller) { mutableStateOf<String?>(null) }
     var activeStyle by remember(controller) { mutableStateOf<Style?>(null) }
     var styleVersion by remember(controller) { mutableIntStateOf(0) }
+    var lastInteractive by remember(controller) { mutableStateOf<Boolean?>(null) }
     var zoomBucket by remember(controller) { mutableIntStateOf(33) }
     var cameraPoseTick by remember(controller) { mutableIntStateOf(0) }
     var pointManager by remember(controller) { mutableStateOf<PointAnnotationManager?>(null) }
@@ -417,13 +418,16 @@ internal fun MapboxMapCanvas(
                 }
             },
             update = { view ->
-                view.gestures.updateSettings {
-                    scrollEnabled = interactive
-                    pinchToZoomEnabled = interactive
-                    rotateEnabled = interactive
-                    pitchEnabled = interactive
-                    doubleTapToZoomInEnabled = interactive
-                    quickZoomEnabled = interactive
+                if (lastInteractive != interactive) {
+                    lastInteractive = interactive
+                    view.gestures.updateSettings {
+                        scrollEnabled = interactive
+                        pinchToZoomEnabled = interactive
+                        rotateEnabled = interactive
+                        pitchEnabled = interactive
+                        doubleTapToZoomInEnabled = interactive
+                        quickZoomEnabled = interactive
+                    }
                 }
             },
             onRelease = { view ->
@@ -438,6 +442,7 @@ internal fun MapboxMapCanvas(
                 pointManager = null
                 activeStyle = null
                 loadedStyleUri = null
+                lastInteractive = null
                 mapView = null
             },
         )
