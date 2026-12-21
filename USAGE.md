@@ -1,6 +1,6 @@
 # `agame-common` 使用说明文档
 
-> 当前版本：`v2.29.7` · 坐标分组：`com.github.karsonluos.agame-common`
+> 当前版本：`v2.29.8` · 坐标分组：`com.github.karsonluos.agame-common`
 
 `agame-common` 是一套按能力域拆分的 Android / Kotlin 公共 SDK 集合，采用 **「契约模块（`i*`）+ 厂商实现模块 + 纯 JVM 算法模块」** 的解耦架构：
 
@@ -52,7 +52,7 @@ dependencyResolutionManagement {
 
 ## 2. 模块总览与坐标一览
 
-所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.29.7`）：
+所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.29.8`）：
 
 | 能力域 | Gradle 模块 | Maven `artifactId` | `minSdk` | 自动传递契约 (`api`) | SPI `adapterId` | 说明 |
 |---|---|---|---|---|---|---|
@@ -100,7 +100,9 @@ SportPhotoCropDialog(
 
 选择图片和管理临时拍照文件由宿主负责。确认后组件在指定目录写入新 JPEG，头像最长边 512 像素，背景 1600 像素。主线程回调 `onCropped` 成功后由宿主管理文件，再调用 `onDismiss`。取消时只调用 `onDismiss`。
 
-### v2.29.7 接入
+### v2.29.8 接入
+
+轨迹断点连线使用主线宽度的 80%，最小 2.5 dp。Mapbox 支持用矢量 drawable 作为资源标记。定位方向、定位点与选中点的默认层级分别为 10、11、11。
 
 `SportTrackRetraceScreen` 用实时速度显示当前值，静止显示零，无法测速时显示占位符。速度低于 0.3 m/s 或缺失时，仅预计到达时间与剩余时间使用历史均速估算。
 
@@ -108,7 +110,7 @@ SportPhotoCropDialog(
 
 ```kotlin
 val common = "com.github.karsonluos.agame-common"
-val version = "v2.29.7"
+val version = "v2.29.8"
 dependencies {
     implementation("$common:adsui:$version")
     implementation("$common:admob-next-gen:$version")

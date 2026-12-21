@@ -1,6 +1,6 @@
 [![](https://jitpack.io/v/karsonluos/agame-common.svg)](https://jitpack.io/#karsonluos/agame-common)
 
-本地版本 **v2.29.7** 提供可拖动、缩放的头像和背景裁剪组件，同时统一轨迹回放、坐标投影、运动单位、评价事件、会员弹窗、基础标题栏和桌面图标切换。可选的 `:paywallui` 提供 Compose 购买与恢复反馈。参阅 [接入与实测回归](USAGE.md) 和 [升级步骤](MIGRATION.md)。
+本地版本 **v2.29.8** 提供可拖动、缩放的头像和背景裁剪组件，同时统一轨迹回放、坐标投影、运动单位、评价事件、会员弹窗、基础标题栏和桌面图标切换。可选的 `:paywallui` 提供 Compose 购买与恢复反馈。参阅 [接入与实测回归](USAGE.md) 和 [升级步骤](MIGRATION.md)。
 
 ## 文档索引
 

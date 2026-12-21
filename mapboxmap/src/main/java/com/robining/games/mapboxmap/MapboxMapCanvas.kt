@@ -3,6 +3,8 @@ package com.robining.games.mapboxmap
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
 import android.view.Gravity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -826,9 +828,26 @@ private fun resolveMarkerBitmap(
     is MapMarkerIcon.Resource -> {
         if (icon.resId == 0) null
         else cache.getOrPut(icon.resId) {
-            BitmapFactory.decodeResource(context.resources, icon.resId) ?: return null
+            decodeDrawableToBitmap(context, icon.resId) ?: return null
         }
     }
+}
+
+private fun decodeDrawableToBitmap(context: Context, resId: Int): Bitmap? {
+    BitmapFactory.decodeResource(context.resources, resId)?.let { return it }
+    val drawable = context.getDrawable(resId) ?: return null
+    if (drawable is BitmapDrawable && drawable.bitmap != null) {
+        return drawable.bitmap
+    }
+    val width = drawable.intrinsicWidth.takeIf { it > 0 }
+        ?: (48 * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+    val height = drawable.intrinsicHeight.takeIf { it > 0 }
+        ?: (48 * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    drawable.setBounds(0, 0, canvas.width, canvas.height)
+    drawable.draw(canvas)
+    return bitmap
 }
 
 private fun iconAnchorFor(x: Float, y: Float): IconAnchor = when {

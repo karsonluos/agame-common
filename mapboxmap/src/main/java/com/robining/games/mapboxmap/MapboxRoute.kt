@@ -146,10 +146,14 @@ internal class MapboxStyleOverlayPainter {
                     listOf(gap.from.toMapboxPoint(datum), gap.to.toMapboxPoint(datum))
                 }
                 val gapIds = layerIds("${AGAME_ROUTE_PREFIX}${route.id}-gaps")
+                val gapArgb = PreparedMapRoute.gapColorArgb(colorArgb)
+                val gapAlpha = ((gapArgb ushr 24) and 0xFF) / 255.0
                 if (upsertLineLayer(style, gapIds, MultiLineString.fromLngLats(gapLines), lineMetrics = false) {
-                        lineColor(PreparedMapRoute.gapColorArgb(colorArgb))
+                        lineColor(gapArgb or 0xFF000000.toInt())
+                        lineOpacity(gapAlpha)
                         lineWidth(PreparedMapRoute.gapWidthDp(route.widthDp).toDouble())
-                        lineDasharray(listOf(2.0, 1.5))
+                        lineCap(LineCap.BUTT)
+                        lineDasharray(listOf(2.2, 2.0))
                         preserveAppColors()
                     }
                 ) {

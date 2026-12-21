@@ -196,10 +196,10 @@ public data class PreparedMapRoute(
         }
 
         public fun gapColorArgb(routeColorArgb: Int): Int =
-            (routeColorArgb and 0x00FFFFFF) or 0x99000000.toInt()
+            (routeColorArgb and 0x00FFFFFF) or 0xD9000000.toInt()
 
         public fun gapWidthDp(routeWidthDp: Float): Float =
-            (routeWidthDp * 0.65f).coerceAtLeast(2f)
+            (routeWidthDp * 0.8f).coerceAtLeast(2.5f)
 
         public fun prepare(route: MapRoute): PreparedMapRoute {
             val cacheKey = route.copy(playbackProgress = null)

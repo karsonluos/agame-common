@@ -90,7 +90,7 @@ object SportLocationPuck {
                             icon = MapMarkerIcon.BitmapImage(bmp),
                             rotationDegrees = screenRotation,
                             mapBearingDegrees = normalizedHeading,
-                            zIndex = 1f,
+                            zIndex = 10f,
                         ),
                     )
                 }
@@ -101,7 +101,7 @@ object SportLocationPuck {
                         id = ID_PUCK,
                         coordinate = coordinate,
                         icon = MapMarkerIcon.BitmapImage(bmp),
-                        zIndex = 2f,
+                        zIndex = 11f,
                     ),
                 )
             }
@@ -114,7 +114,7 @@ object SportLocationPuck {
         coordinate: MapCoordinate,
         id: String = "selected-point",
         iconScale: Float = DEFAULT_ICON_SCALE,
-        zIndex: Float = 2f,
+        zIndex: Float = 11f,
     ): MapMarker? = rasterizeDrawable(context, R.drawable.sportui_map_location_dot, iconScale)?.let { bmp ->
         MapMarker(
             id = id,
