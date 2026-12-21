@@ -21,6 +21,9 @@ import com.robining.games.sportui.theme.SportLightPalette
 import com.robining.games.sportui.tracks.SportExportFormatOption
 import com.robining.games.sportui.tracks.SportReplayMode
 import com.robining.games.sportui.tracks.SportTrackGeometry
+import com.robining.games.sportui.tracks.SportRetraceLocation
+import com.robining.games.sportui.tracks.liveSpeedMps
+import com.robining.games.sportui.tracks.retraceSecondsLeft
 import com.robining.games.sportui.tracks.SportTrackReplayConfig
 import com.robining.games.sportui.tracks.SportTrackRetraceConfig
 import org.junit.Assert.assertEquals
@@ -31,6 +34,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SportUiModelsTest {
+
+    @Test
+    fun retraceUsesLiveSpeedAndRecomputesTimeInEachDirection() {
+        val route = listOf(0.0, 0.001, 0.004).map { MapCoordinate(it, 1.0) }
+        val fix = SportRetraceLocation(route[1], 0.0)
+        fun seconds(toEnd: Boolean, location: SportRetraceLocation): Long? {
+            val progress = SportTrackGeometry.retraceProgress(route, listOf(true, false, false), 0.001, 1.0, toEnd)
+            return retraceSecondsLeft(progress?.remainingMeters, location.liveSpeedMps(), 1.0)
+        }
+        assertEquals(0.0, fix.liveSpeedMps()!!, 0.0)
+        assertEquals(111L, seconds(false, fix))
+        assertEquals(333L, seconds(true, fix))
+        assertEquals(166L, seconds(true, fix.copy(speedMetersPerSecond = 2.0)))
+        assertNull(fix.copy(speedMetersPerSecond = Double.NaN).liveSpeedMps())
+        assertNull(retraceSecondsLeft(100.0, 0.0, null))
+        assertNull(retraceSecondsLeft(null, 2.0, 1.0))
+    }
 
     @Test
     fun darkAndLightPalettesExposeExpectedPolarity() {

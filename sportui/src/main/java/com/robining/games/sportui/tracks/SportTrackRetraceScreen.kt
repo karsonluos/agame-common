@@ -74,6 +74,16 @@ data class SportRetraceLocation(
     val timestampMillis: Long = System.currentTimeMillis(),
 )
 
+internal fun SportRetraceLocation.liveSpeedMps(): Double? =
+    speedMetersPerSecond?.takeIf { it.isFinite() && it >= 0.0 }
+
+// Historical speed can estimate travel time, but is never a current speed reading.
+internal fun retraceSecondsLeft(remainingMeters: Double?, liveSpeedMps: Double?, averageSpeedMps: Double?): Long? {
+    val estimate = liveSpeedMps?.takeIf { it >= 0.3 } ?: averageSpeedMps ?: return null
+    if (remainingMeters == null || !estimate.isFinite() || estimate <= 0.05) return null
+    return (remainingMeters / estimate).toLong().coerceAtMost(7L * 24L * 3600L).takeIf { it > 0L }
+}
+
 data class SportTrackRetraceConfig(
     val allowDirectionSwitch: Boolean = true,
     val initialToEnd: Boolean = true,
@@ -178,14 +188,8 @@ fun SportTrackRetraceScreen(
         (totalMeters / durationSec).takeIf { durationSec > 0.0 && it.isFinite() && it > 0.05 }
     }
 
-    val speedMps = freshFix?.let { fix ->
-        fix.speedMetersPerSecond?.takeIf { it.isFinite() && it >= 0.3 } ?: averageSpeedMps
-    }
-    val remainingSeconds = if (progress != null && speedMps != null && speedMps > 0.05) {
-        (progress.remainingMeters / speedMps).toLong().coerceAtMost(7L * 24L * 3600L).takeIf { it > 0L }
-    } else {
-        null
-    }
+    val speedMps = freshFix?.liveSpeedMps()
+    val remainingSeconds = retraceSecondsLeft(progress?.remainingMeters, speedMps, averageSpeedMps)
     val etaText = remainingSeconds?.let {
         DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(nowMillis + it * 1_000L))
     } ?: "—"
