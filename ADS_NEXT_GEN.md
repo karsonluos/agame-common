@@ -67,3 +67,10 @@ ignore-count controls, and custom inline-banner targeting through
 
 Failed loads are retried after network recovery or when the app returns to the
 foreground. Business callbacks are dispatched on the Android main thread.
+
+## Native & banner sizing compliance
+
+- Anchored adaptive banners use standard `AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize` (capped at ≤ 15% of device screen height, minimum 50 dp).
+- Native ads include a visible `"Ad"` attribution badge, `AdChoicesView`, and bordered card outline:
+  - `IAds.NativeAdSize.Small` renders as a compact horizontal card (~72–88 dp, no large vertical `MediaView`) suitable for result/pass screens with `wrap_content` height.
+  - `IAds.NativeAdSize.Medium` caps `MediaView` height at `min(120 dp, 16% screen height)`.

@@ -4,12 +4,16 @@ import android.app.Application
 import android.app.Activity
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.TextUtils
 import android.util.Log
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -24,6 +28,7 @@ import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdRequest
 import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdEventCallback
 import com.google.android.libraries.ads.mobile.sdk.MobileAds
 import com.google.android.libraries.ads.mobile.sdk.appopen.AppOpenAd
+import com.google.android.libraries.ads.mobile.sdk.common.AdChoicesView
 import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
 import com.google.android.libraries.ads.mobile.sdk.common.AdRequest
 import com.google.android.libraries.ads.mobile.sdk.common.RequestConfiguration
@@ -639,25 +644,163 @@ object NextGenAdManager : AdsProvider {
     override fun isWatchingAd() = isShowingInterstitial || isShowingReward || isShowingOpen
 
     private fun createNativeAdView(context: Context, ad: NativeAd, size: IAds.NativeAdSize): NativeAdView {
-        val root = NativeAdView(context).apply { setBackgroundColor(Color.WHITE) }
         val density = context.resources.displayMetrics.density
+        val screenHeightPx = context.resources.displayMetrics.heightPixels
         fun dp(value: Int) = (value * density).toInt()
-        val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
-        val headline = TextView(context).apply { text = ad.headline; textSize = 17f }
-        val media = MediaView(context).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, if (size == IAds.NativeAdSize.Medium) dp(180) else dp(80)); mediaContent = ad.mediaContent }
-        val body = TextView(context).apply { text = ad.body; visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE }
-        val icon = ImageView(context).apply { setImageDrawable(ad.icon?.drawable); layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)) }
-        val cta = Button(context).apply { text = ad.callToAction; visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE }
-        content.addView(headline)
-        content.addView(media)
-        content.addView(body)
-        content.addView(icon)
-        content.addView(cta)
-        root.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val cardBackground = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = dp(8).toFloat()
+            setStroke(dp(1).coerceAtLeast(1), Color.parseColor("#E0E0E0"))
+        }
+        val adBadgeBackground = GradientDrawable().apply {
+            setColor(Color.parseColor("#E8F5E9"))
+            cornerRadius = dp(3).toFloat()
+            setStroke(dp(1).coerceAtLeast(1), Color.parseColor("#2E7D32"))
+        }
+        val ctaBackground = GradientDrawable().apply {
+            setColor(Color.parseColor("#1A73E8"))
+            cornerRadius = dp(6).toFloat()
+        }
+
+        val root = NativeAdView(context).apply {
+            background = cardBackground
+            clipToOutline = true
+        }
+        val adBadge = TextView(context).apply {
+            text = "Ad"
+            textSize = 10f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#2E7D32"))
+            background = adBadgeBackground
+            setPadding(dp(4), dp(1), dp(4), dp(1))
+        }
+        val adChoices = AdChoicesView(context)
+        val iconDrawable = ad.icon?.drawable
+        val iconSize = if (size == IAds.NativeAdSize.Small) dp(44) else dp(40)
+        val icon = ImageView(context).apply {
+            setImageDrawable(iconDrawable)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            visibility = if (iconDrawable == null) View.GONE else View.VISIBLE
+            layoutParams = LinearLayout.LayoutParams(iconSize, iconSize).apply {
+                marginEnd = dp(8)
+            }
+        }
+        val headline = TextView(context).apply {
+            text = ad.headline
+            textSize = if (size == IAds.NativeAdSize.Small) 14f else 15f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#1F1F1F"))
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val body = TextView(context).apply {
+            text = ad.body
+            textSize = 12f
+            setTextColor(Color.parseColor("#5F6368"))
+            maxLines = if (size == IAds.NativeAdSize.Small) 1 else 2
+            ellipsize = TextUtils.TruncateAt.END
+            visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+        val cta = Button(context).apply {
+            text = ad.callToAction
+            textSize = if (size == IAds.NativeAdSize.Small) 12f else 13f
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = ctaBackground
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            visibility = if (text.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+
+        val media: MediaView?
+        if (size == IAds.NativeAdSize.Small) {
+            media = null
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+            }
+            val textColumn = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = dp(8)
+                }
+            }
+            val titleRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            titleRow.addView(adBadge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = dp(6)
+            })
+            titleRow.addView(headline, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            titleRow.addView(adChoices, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(4)
+            })
+            textColumn.addView(titleRow)
+            textColumn.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(2)
+            })
+            row.addView(icon)
+            row.addView(textColumn)
+            row.addView(cta, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)))
+            root.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        } else {
+            val maxMediaHeight = (screenHeightPx * 0.16f).toInt().coerceIn(dp(80), dp(120))
+            media = MediaView(context).apply {
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxMediaHeight).apply {
+                    topMargin = dp(8)
+                }
+                mediaContent = ad.mediaContent
+            }
+            val content = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+            }
+            val headerRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val textColumn = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val titleRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            titleRow.addView(adBadge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = dp(6)
+            })
+            titleRow.addView(headline, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            titleRow.addView(adChoices, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(4)
+            })
+            textColumn.addView(titleRow)
+            textColumn.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(2)
+            })
+            headerRow.addView(icon)
+            headerRow.addView(textColumn)
+            content.addView(headerRow)
+            content.addView(media)
+            content.addView(cta, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)).apply {
+                topMargin = dp(8)
+            })
+            root.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+
         root.headlineView = headline
         root.bodyView = body
         root.iconView = icon
         root.callToActionView = cta
+        root.adChoicesView = adChoices
         ad.adEventCallback = object : com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdEventCallback {
             override fun onAdImpression() { Log.d(TAG, "[Native] impression") }
             override fun onAdClicked() { Log.d(TAG, "[Native] clicked") }
