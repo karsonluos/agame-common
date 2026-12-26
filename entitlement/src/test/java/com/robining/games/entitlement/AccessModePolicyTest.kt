@@ -1,17 +1,36 @@
 package com.robining.games.entitlement
 
+import com.robining.games.ads.IAds
+import com.robining.games.ipay.IPayManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class AccessModePolicyTest {
+
+    @Before
+    fun setUp() {
+        IAds.reset()
+        IPayManager.reset()
+        AccessModeManager.resetForTest()
+    }
+
+    @After
+    fun tearDown() {
+        AccessModeManager.resetForTest()
+        IAds.reset()
+        IPayManager.reset()
+    }
 
     @Test
     fun standardModeStrictlyFollowsPurchaseStateAndIgnoresCustomFlags() {
@@ -274,5 +293,104 @@ class AccessModePolicyTest {
         assertFalse(AccessModeManager.isAdFree)
 
         AccessModeManager.resetForTest()
+    }
+
+    @Test
+    fun autoBridgeLinksIPayProductMappingsAndIAdsGateWithoutAppBoilerplate() {
+        val controller = AccessModeController(
+            store = InMemoryAccessModeStore(),
+            vipProductIds = setOf("vip_monthly", "vip_lifetime"),
+            adFreeProductIds = setOf("vip_monthly", "vip_lifetime", "remove_ads"),
+            autoSyncIAds = true,
+            autoSyncIPay = true,
+            grantRewardWhenAdFree = false,
+        )
+        try {
+            assertTrue(IAds.adsEnabled)
+            assertEquals(IAds.RewardAdSuppressionPolicy.PASS_THROUGH, IAds.rewardAdSuppressionPolicy)
+            assertNull(IPayManager.vipOverride.value)
+            assertEquals(setOf("vip_monthly", "vip_lifetime"), IPayManager.vipProductIds.value)
+
+            // Non-VIP / non-ad-free product must NEVER count as VIP or ad-free
+            IPayManager.reportLocalPurchaseState("skin_pack", true)
+            assertFalse(controller.hasVip)
+            assertFalse(controller.isAdFree)
+            assertTrue(IAds.adsEnabled)
+
+            // Standalone remove_ads SKU disables ads without granting VIP
+            IPayManager.reportLocalPurchaseState("remove_ads", true)
+            assertFalse(controller.hasVip)
+            assertTrue(controller.isAdFree)
+            assertFalse(IAds.adsEnabled)
+            assertEquals(IAds.RewardAdSuppressionPolicy.PASS_THROUGH, IAds.rewardAdSuppressionPolicy)
+
+            // VIP SKU grants both VIP and ad-free in STANDARD mode
+            IPayManager.reportLocalPurchaseState("remove_ads", false)
+            IPayManager.reportLocalPurchaseState("vip_monthly", true)
+            assertTrue(controller.hasVip)
+            assertTrue(controller.isAdFree)
+            assertFalse(IAds.adsEnabled)
+
+            // CUSTOM: vipFree=false, adFree=false overrides even a purchased VIP account for testing,
+            // while purchased non-VIP products ("skin_pack") remain untouched
+            controller.setCustomMode(vipFree = false, adFree = false)
+            assertEquals(false, IPayManager.vipOverride.value)
+            assertFalse(IPayManager.isEffectiveEntitled("vip_monthly"))
+            assertTrue(IPayManager.isEffectiveEntitled("skin_pack"))
+            assertTrue(IAds.adsEnabled)
+
+            // Back to STANDARD -> clears override (null) and restores purchased VIP + ad-free
+            controller.setStandardMode()
+            assertNull(IPayManager.vipOverride.value)
+            assertTrue(IPayManager.isEffectiveEntitled("vip_monthly"))
+            assertFalse(IAds.adsEnabled)
+
+            // Revoking VIP restores ads in standard mode
+            IPayManager.reportLocalPurchaseState("vip_monthly", false)
+            assertFalse(controller.hasVip)
+            assertFalse(controller.isAdFree)
+            assertTrue(IAds.adsEnabled)
+
+            // CUSTOM: vipFree=true, adFree=false -> unlocks VIP SKUs only, does NOT unlock unpurchased non-VIP SKUs
+            controller.setCustomMode(vipFree = true, adFree = false)
+            assertEquals(true, IPayManager.vipOverride.value)
+            assertTrue(IPayManager.isEffectiveEntitled("vip_monthly"))
+            assertFalse(IPayManager.isEffectiveEntitled("unpurchased_theme_pack"))
+            assertTrue(IAds.adsEnabled)
+
+            // CUSTOM: adFree=true -> suppresses passive ads while keeping reward ads PASS_THROUGH
+            controller.setAdFree(true)
+            assertFalse(IAds.adsEnabled)
+            assertEquals(IAds.RewardAdSuppressionPolicy.PASS_THROUGH, IAds.rewardAdSuppressionPolicy)
+
+            // Back to STANDARD -> clears VIP override and restores ads
+            controller.setStandardMode()
+            assertNull(IPayManager.vipOverride.value)
+            assertTrue(IAds.adsEnabled)
+        } finally {
+            controller.close()
+        }
+    }
+
+    @Test
+    fun externalUpdatePurchasedDrivesIAdsGateEvenWithoutIPayMappings() {
+        val controller = AccessModeController(
+            store = InMemoryAccessModeStore(),
+            autoSyncIAds = true,
+            autoSyncIPay = true,
+        )
+        try {
+            assertTrue(IAds.adsEnabled)
+            controller.updatePurchased(vip = true, adFree = true)
+            assertTrue(controller.hasVip)
+            assertTrue(controller.isAdFree)
+            assertFalse(IAds.adsEnabled)
+
+            controller.updatePurchased(vip = false, adFree = false)
+            assertFalse(controller.hasVip)
+            assertTrue(IAds.adsEnabled)
+        } finally {
+            controller.close()
+        }
     }
 }

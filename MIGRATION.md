@@ -34,9 +34,10 @@
    - 提供用户手动触发的诊断日志开关、24 小时自动关闭、自动脱敏（Token/密钥/手机号等）、本地有界滚动文件缓存、本进程 `logcat` + 设备信息 + 崩溃栈打包 ZIP 与邮件发送（自动回退系统分享），并内置开箱即用的 `DiagLogPanel` / `DiagLogDialog`。
    - 内置 `DiagLogFileProvider`（authority 为 `${applicationId}.diaglog.fileprovider`），不声明额外存储权限，不依赖 `:frame`。
 
-6. **新增独立会员与广告模式组件 `:entitlement`**：
-   - 提供 `AccessModePolicy` / `AccessModeController` / `AccessModeManager` 与开箱即用的 Compose `AccessModePanel` / `AccessModeDialog`。
-   - 支持在「标准模式（跟随购买）」与「非标准模式（独立开关免会员 / 免广告）」之间动态切换，自动持久化到 `SharedPreferences` 并通过 `StateFlow` 实时生效，可通过 `bindPurchasedFlow` 直接对接 `:ipay` 或任意计费实现。
+6. **新增独立会员与广告模式组件 `:entitlement`，并内置 `:iads` / `:adsui` / `:ipay` 零耦合自动联动**：
+   - `:iads` 新增全局广告总闸 `IAds.adsEnabled` / `IAds.setAdsEnabled(enabled, rewardPolicy)`（默认激励视频保持 `PASS_THROUGH` 正常播放），`:adsui` 的 `BannerAdPageHost`（`enabled` 默认 `true`）与 `InlineBanner` 自动响应总闸即时隐藏/恢复。
+   - `:ipay` 的 `IPayManager` 新增 `ownedProductIds`、`setVipProductIds`、`setVipOverride` 与 `isEffectiveEntitled`；`NonConsumableEntitlementManager` 拆出真实购买 `isPurchased` 与生效权益 `isEntitled`（仅对属于 `vipProductIds` 或显式 `isVipProduct = true` 的商品响应免会员覆写，绝不污染本地真实购买缓存，也不误伤非会员商品）。
+   - `:entitlement` 提供 `AccessModePolicy` / `AccessModeController` / `AccessModeManager` 与 Compose `AccessModePanel` / `AccessModeDialog`，通过 `compileOnly` 可选桥接自动联动 `:iads` 与 `:ipay`（POM 零额外传递依赖），既支持传入 `vipProductIds` / `adFreeProductIds` 自动对接 `:ipay`，也保留外部 `updatePurchased` / `bindPurchasedFlow` 显式上报。
 
 **升级前（Before）**
 

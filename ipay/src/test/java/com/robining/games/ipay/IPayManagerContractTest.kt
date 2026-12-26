@@ -83,6 +83,37 @@ class IPayManagerContractTest {
         assertEquals(1, fakePay.restoreCount)
     }
 
+    @Test
+    fun vipProductIdsAndOverrideOnlyAffectDesignatedVipProductsAndNeverPolluteOwnedProductIds() {
+        IPayManager.setVipProductIds(setOf("vip_yearly", "vip_lifetime"))
+        IPayManager.setVipOverride(true)
+
+        assertTrue(IPayManager.isVipProduct("vip_yearly"))
+        assertFalse(IPayManager.isVipProduct("skin_pack"))
+        assertTrue(IPayManager.isEffectiveEntitled("vip_yearly"))
+        assertTrue(IPayManager.isEffectiveEntitled("vip_lifetime"))
+        assertFalse(IPayManager.isEffectiveEntitled("skin_pack"))
+        // True owned product set must never be polluted by vipOverride
+        assertEquals(emptySet<String>(), IPayManager.ownedProductIds.value)
+
+        // Offline local purchase reported for vip_lifetime survives clearing vipOverride (standard mode)
+        IPayManager.reportLocalPurchaseState("vip_lifetime", true)
+        assertEquals(setOf("vip_lifetime"), IPayManager.ownedProductIds.value)
+
+        // Custom mode with vipFree=false forces non-VIP even when purchased, without touching ownedProductIds
+        IPayManager.setVipOverride(false)
+        assertFalse(IPayManager.isEffectiveEntitled("vip_lifetime"))
+        assertEquals(setOf("vip_lifetime"), IPayManager.ownedProductIds.value)
+
+        // Clearing override (null = standard mode) restores true purchased status
+        IPayManager.setVipOverride(null)
+        assertTrue(IPayManager.isEffectiveEntitled("vip_lifetime"))
+        assertFalse(IPayManager.isEffectiveEntitled("vip_yearly"))
+
+        IPayManager.reportLocalPurchaseState("vip_lifetime", false)
+        assertFalse(IPayManager.isEffectiveEntitled("vip_lifetime"))
+    }
+
     private fun <T> runSuspend(block: suspend () -> T): T {
         var outcome: Result<T>? = null
         block.startCoroutine(object : Continuation<T> {

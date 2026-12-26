@@ -3,7 +3,10 @@ package com.robining.games.entitlement
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +24,7 @@ public interface AccessModeStore {
 }
 
 /**
- * 基于 [SharedPreferences] 的默认持久化实现。
+ * 基于 [SharedPreferences] 的默认持久化实现（容错 Direct Boot 未解锁与异常存储）。
  */
 public class SharedPreferencesAccessModeStore(
     context: Context,
@@ -102,14 +105,22 @@ public class InMemoryAccessModeStore(
  *
  * - 支持在「标准模式（跟随购买）」与「非标准模式（独立开关免会员 / 免广告）」之间实时切换；
  * - 任何修改都会立即持久化到 [AccessModeStore] 并同步刷新 [config] / [state]；
- * - 可通过 [updatePurchased] 或 [bindPurchasedFlow] 接入任意计费模块（如 `:ipay` 的 `NonConsumableEntitlementManager`）；
- * - 也提供 [addListener] 方便非 Compose / View / 广告管理器监听实时变化。
+ * - 支持两种真实购买来源（可单用或混用）：
+ *   1. 配置 [vipProductIds] / [adFreeProductIds] 并开启 [autoSyncIPay]，自动关联 `:ipay` 的已购商品集合；
+ *   2. 外部通过 [updatePurchased] 或 [bindPurchasedFlow] 显式上报（适合自建服务端会员等场景）；
+ * - 开启 [autoSyncIAds] 时自动将 `shouldShowAds` 同步到 `:iads`（及 `:adsui`），免广告开启时默认保留激励视频
+ *   正常播放（可通过 [grantRewardWhenAdFree] 切换为免广告直接发奖励）。
  */
 public class AccessModeController(
     private val store: AccessModeStore,
     defaultConfig: AccessModeConfig = AccessModeConfig(),
     initialPurchasedVip: Boolean = false,
     initialPurchasedAdFree: Boolean = initialPurchasedVip,
+    vipProductIds: Set<String> = emptySet(),
+    adFreeProductIds: Set<String> = vipProductIds,
+    private val autoSyncIAds: Boolean = false,
+    private val autoSyncIPay: Boolean = false,
+    grantRewardWhenAdFree: Boolean = false,
 ) {
     public constructor(
         context: Context,
@@ -117,25 +128,51 @@ public class AccessModeController(
         defaultConfig: AccessModeConfig = AccessModeConfig(),
         initialPurchasedVip: Boolean = false,
         initialPurchasedAdFree: Boolean = initialPurchasedVip,
+        vipProductIds: Set<String> = emptySet(),
+        adFreeProductIds: Set<String> = vipProductIds,
+        autoSyncIAds: Boolean = false,
+        autoSyncIPay: Boolean = false,
+        grantRewardWhenAdFree: Boolean = false,
     ) : this(
         store = SharedPreferencesAccessModeStore(context, preferencesName),
         defaultConfig = defaultConfig,
         initialPurchasedVip = initialPurchasedVip,
         initialPurchasedAdFree = initialPurchasedAdFree,
+        vipProductIds = vipProductIds,
+        adFreeProductIds = adFreeProductIds,
+        autoSyncIAds = autoSyncIAds,
+        autoSyncIPay = autoSyncIPay,
+        grantRewardWhenAdFree = grantRewardWhenAdFree,
     )
 
     private val lock = Any()
-    private var purchasedVip: Boolean = initialPurchasedVip
-    private var purchasedAdFree: Boolean = initialPurchasedAdFree
+    private val internalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+
+    private var manualPurchasedVip: Boolean = initialPurchasedVip
+    private var manualPurchasedAdFree: Boolean = initialPurchasedAdFree
+    private var ipayVipProductIds: Set<String> = vipProductIds.toSet()
+    private var ipayAdFreeProductIds: Set<String> = adFreeProductIds.toSet()
+    private var ipayOwnedProductIds: Set<String> = if (autoSyncIPay) {
+        EntitlementBridge.currentIPayOwnedProducts()
+    } else {
+        emptySet()
+    }
+    private var ipayPurchasedVip: Boolean = ipayOwnedProductIds.any { it in ipayVipProductIds }
+    private var ipayPurchasedAdFree: Boolean = ipayOwnedProductIds.any { it in ipayAdFreeProductIds }
+
+    @Volatile
+    private var grantRewardWhenAdFreeFlag: Boolean = grantRewardWhenAdFree
+
     private var boundPurchasedJob: Job? = null
+    private var ipayObserverJob: Job? = null
     private val listeners = CopyOnWriteArraySet<(EffectiveAccessState) -> Unit>()
 
     private val _config = MutableStateFlow(store.load(defaultConfig))
     private val _state = MutableStateFlow(
         AccessModePolicy.resolve(
             config = _config.value,
-            purchasedVip = purchasedVip,
-            purchasedAdFree = purchasedAdFree,
+            purchasedVip = manualPurchasedVip || ipayPurchasedVip,
+            purchasedAdFree = manualPurchasedAdFree || ipayPurchasedAdFree,
         ),
     )
 
@@ -156,6 +193,65 @@ public class AccessModeController(
 
     public val shouldShowAds: Boolean
         get() = _state.value.shouldShowAds
+
+    init {
+        if (autoSyncIPay) {
+            EntitlementBridge.syncIPayVipProducts(ipayVipProductIds)
+            ipayObserverJob = EntitlementBridge.observeIPayOwnedProducts(internalScope) { owned ->
+                onIPayOwnedProductsChanged(owned)
+            }
+        }
+        syncBridges(_state.value)
+    }
+
+    /**
+     * 运行时更新代表「会员」与「免广告」的商品 ID 集合（仅在使用 `:ipay` 自动关联时需要）。
+     */
+    public fun setProductMappings(
+        vipProductIds: Set<String>,
+        adFreeProductIds: Set<String> = vipProductIds,
+    ) {
+        val nextVipIds = vipProductIds.toSet()
+        val nextAdFreeIds = adFreeProductIds.toSet()
+        if (autoSyncIPay) {
+            EntitlementBridge.syncIPayVipProducts(nextVipIds)
+        }
+        updateAndNotify {
+            ipayVipProductIds = nextVipIds
+            ipayAdFreeProductIds = nextAdFreeIds
+            ipayPurchasedVip = ipayOwnedProductIds.any { it in ipayVipProductIds }
+            ipayPurchasedAdFree = ipayOwnedProductIds.any { it in ipayAdFreeProductIds }
+            recomputeStateLocked()
+        }
+    }
+
+    /**
+     * 设置免广告生效时激励视频的处理策略：`false`（默认）保留让用户照常观看激励视频；`true` 直接发奖励。
+     */
+    public fun setGrantRewardWhenAdFree(grant: Boolean) {
+        grantRewardWhenAdFreeFlag = grant
+        syncBridges(_state.value)
+    }
+
+    /**
+     * 手动将当前生效状态同步到可选桥接目标（`:iads` / `:ipay`）。
+     */
+    public fun syncBridges() {
+        syncBridges(_state.value)
+    }
+
+    /**
+     * 释放内部自动观察协程（主要供测试或重建控制器时调用）。
+     */
+    public fun close() {
+        synchronized(lock) {
+            boundPurchasedJob?.cancel()
+            boundPurchasedJob = null
+            ipayObserverJob?.cancel()
+            ipayObserverJob = null
+        }
+        internalScope.cancel()
+    }
 
     /**
      * 注册生效状态变化监听器，返回取消注册函数。
@@ -243,22 +339,22 @@ public class AccessModeController(
     }
 
     /**
-     * 更新来自计费系统的真实购买状态。
+     * 外部显式上报真实购买状态（与 `:ipay` 商品列表映射互补，任一命中即视为已购买）。
      */
     public fun updatePurchased(
         vip: Boolean,
         adFree: Boolean = vip,
     ) {
         updateAndNotify {
-            if (purchasedVip == vip && purchasedAdFree == adFree) return@updateAndNotify null
-            purchasedVip = vip
-            purchasedAdFree = adFree
+            if (manualPurchasedVip == vip && manualPurchasedAdFree == adFree) return@updateAndNotify null
+            manualPurchasedVip = vip
+            manualPurchasedAdFree = adFree
             recomputeStateLocked()
         }
     }
 
     /**
-     * 绑定外部购买状态流（例如 `:ipay` 的 `NonConsumableEntitlementManager.isEntitled`）。
+     * 绑定外部购买状态流（例如自建服务端会员状态或自定义计费流）。
      * 默认 [replaceExisting] 为 `true`，重复调用会自动取消上一次绑定，避免重复订阅。
      */
     public fun bindPurchasedFlow(
@@ -294,10 +390,38 @@ public class AccessModeController(
         return job
     }
 
+    private fun onIPayOwnedProductsChanged(owned: Set<String>) {
+        updateAndNotify {
+            ipayOwnedProductIds = owned
+            val nextVip = owned.any { it in ipayVipProductIds }
+            val nextAdFree = owned.any { it in ipayAdFreeProductIds }
+            if (ipayPurchasedVip == nextVip && ipayPurchasedAdFree == nextAdFree) {
+                return@updateAndNotify null
+            }
+            ipayPurchasedVip = nextVip
+            ipayPurchasedAdFree = nextAdFree
+            recomputeStateLocked()
+        }
+    }
+
     private inline fun updateAndNotify(block: () -> EffectiveAccessState?) {
         val updatedState = synchronized(lock) { block() } ?: return
+        syncBridges(updatedState)
         for (listener in listeners) {
             runCatching { listener(updatedState) }
+        }
+    }
+
+    private fun syncBridges(effective: EffectiveAccessState) {
+        if (autoSyncIAds) {
+            EntitlementBridge.syncIAds(
+                adsEnabled = effective.shouldShowAds,
+                grantRewardWhenAdFree = grantRewardWhenAdFreeFlag,
+            )
+        }
+        if (autoSyncIPay) {
+            val vipOverride = if (effective.isCustomMode) effective.config.vipFree else null
+            EntitlementBridge.syncIPayVipOverride(vipOverride)
         }
     }
 
@@ -311,8 +435,8 @@ public class AccessModeController(
     private fun recomputeStateLocked(): EffectiveAccessState? {
         val next = AccessModePolicy.resolve(
             config = _config.value,
-            purchasedVip = purchasedVip,
-            purchasedAdFree = purchasedAdFree,
+            purchasedVip = manualPurchasedVip || ipayPurchasedVip,
+            purchasedAdFree = manualPurchasedAdFree || ipayPurchasedAdFree,
         )
         if (_state.value == next) return null
         _state.value = next
@@ -321,7 +445,7 @@ public class AccessModeController(
 }
 
 /**
- * 应用级全局入口，方便各宿主在 `Application.onCreate` 初始化后随处读取或绑定面板。
+ * 应用级全局入口，方便各宿主在 `Application.onCreate` 初始化后自动联动 `:iads` 与 `:ipay`。
  */
 public object AccessModeManager {
 
@@ -334,7 +458,8 @@ public object AccessModeManager {
         get() = instance != null
 
     /**
-     * 初始化全局控制器；若已初始化则默认复用原实例，传入 `forceRecreate = true` 可重新构建。
+     * 初始化全局控制器；默认自动桥接 `:iads`（免广告全局生效，激励视频照常播放）与 `:ipay`（按
+     * [vipProductIds] / [adFreeProductIds] 自动识别会员与免广告购买状态并下发免会员覆写）。
      */
     public fun init(
         context: Context,
@@ -342,19 +467,34 @@ public object AccessModeManager {
         defaultConfig: AccessModeConfig = AccessModeConfig(),
         initialPurchasedVip: Boolean = false,
         initialPurchasedAdFree: Boolean = initialPurchasedVip,
+        vipProductIds: Set<String> = emptySet(),
+        adFreeProductIds: Set<String> = vipProductIds,
+        autoSyncIAds: Boolean = true,
+        autoSyncIPay: Boolean = true,
+        grantRewardWhenAdFree: Boolean = false,
         forceRecreate: Boolean = false,
     ): AccessModeController {
         synchronized(lock) {
             val existing = instance
             if (existing != null && !forceRecreate) {
+                if (vipProductIds.isNotEmpty() || adFreeProductIds.isNotEmpty()) {
+                    existing.setProductMappings(vipProductIds = vipProductIds, adFreeProductIds = adFreeProductIds)
+                }
+                existing.setGrantRewardWhenAdFree(grantRewardWhenAdFree)
                 return existing
             }
+            existing?.close()
             val created = AccessModeController(
                 context = context.applicationContext,
                 preferencesName = preferencesName,
                 defaultConfig = defaultConfig,
                 initialPurchasedVip = initialPurchasedVip,
                 initialPurchasedAdFree = initialPurchasedAdFree,
+                vipProductIds = vipProductIds,
+                adFreeProductIds = adFreeProductIds,
+                autoSyncIAds = autoSyncIAds,
+                autoSyncIPay = autoSyncIPay,
+                grantRewardWhenAdFree = grantRewardWhenAdFree,
             )
             instance = created
             return created
@@ -362,7 +502,7 @@ public object AccessModeManager {
     }
 
     /**
-     * 获取已初始化的全局控制器；若尚未初始化则自动以 [context] 初始化并返回。
+     * 获取已初始化的全局控制器；若尚未初始化则自动以 [context] 初始化（默认开启 `:iads`/`:ipay` 自动桥接）。
      */
     public fun getOrInit(
         context: Context,
@@ -382,6 +522,7 @@ public object AccessModeManager {
      */
     public fun install(controller: AccessModeController) {
         synchronized(lock) {
+            instance?.close()
             instance = controller
         }
     }
@@ -391,6 +532,7 @@ public object AccessModeManager {
      */
     public fun resetForTest() {
         synchronized(lock) {
+            instance?.close()
             instance = null
         }
     }
@@ -415,6 +557,21 @@ public object AccessModeManager {
 
     public val shouldShowAds: Boolean
         get() = requireController().shouldShowAds
+
+    public fun setProductMappings(
+        vipProductIds: Set<String>,
+        adFreeProductIds: Set<String> = vipProductIds,
+    ) {
+        requireController().setProductMappings(vipProductIds = vipProductIds, adFreeProductIds = adFreeProductIds)
+    }
+
+    public fun setGrantRewardWhenAdFree(grant: Boolean) {
+        requireController().setGrantRewardWhenAdFree(grant)
+    }
+
+    public fun syncBridges() {
+        requireController().syncBridges()
+    }
 
     public fun addListener(
         emitCurrent: Boolean = false,

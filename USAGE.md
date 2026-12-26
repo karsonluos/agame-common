@@ -59,7 +59,7 @@ dependencyResolutionManagement {
 | 基础框架 | `:frame` | `frame` | 23 | — | — | 通用隐私管理、UMP GDPR、应用内评价调度器（`PlayInAppReviewCoordinator`）、通用设置页壳 |
 | 妙智品牌 | `:miaozhi` | `miaozhi` | 23 | `:frame` | — | 妙智 8 款游戏目录、Logo、品牌链接与 `<queries>`（仅妙智游戏引入） |
 | 广告 | `:iads` | `iads` | 23 | — | — | 广告统一契约（`IAds` / `AdsProvider` / `AdProcessObserver`） |
-| 广告 UI | `:adsui` | `adsui` | 23 | Compose UI、Foundation | — | `BannerAdPageHost`、`InlineBanner`、`bannerHeightDp` |
+| 广告 UI | `:adsui` | `adsui` | 23 | Compose UI、Foundation | — | `BannerAdPageHost`、`InlineBanner`、`bannerHeightDp`、`rememberAdsEnabled` |
 | 广告实现 | `:admob_next_gen` | `admob-next-gen` | **24** | `:iads` | — | Google GMA Next-Gen SDK 实现（推荐新项目使用） |
 | 广告实现 | `:ads_admob` | `ads-admob` | 23 | `:iads` | — | 传统 Google Mobile Ads (AdMob) SDK 实现 |
 | 广告实现 | `:ads_gromore` | `ads-gromore` | **24** | `:iads` | — | 穿山甲融合 SDK（GroMore `7.9.2.3`，支持聚合与两段式合规初始化；需配字节 Maven 仓） |
@@ -1220,11 +1220,15 @@ DiagLogPanel()
 
 ### 3.9 会员与广告动态模式（`:entitlement`）
 
-用于在「标准模式（跟随购买）」与「非标准模式（免会员 / 免广告独立开关）」之间动态切换，立即持久化到 `SharedPreferences` 并通过 `StateFlow` 实时生效。模块不依赖 `:frame`、`:ipay` 或 `:iads`，可被任意应用直接集成。
+用于在「标准模式（跟随购买）」与「非标准模式（免会员 / 免广告独立开关）」之间动态切换，立即持久化到 `SharedPreferences` 并通过 `StateFlow` 实时生效。模块不依赖 `:frame`，对 `:iads` 与 `:ipay` 仅做 `compileOnly` 可选桥接（不污染 POM，独立引入时零强制传递依赖；同工程引入时自动双向联动，宿主无需手写广告与 IAP 胶水代码）：
+
+- **自动联动 `:iads` + `:adsui`**：免广告生效时自动通过 `IAds.setAdsEnabled(false)` 拦截所有 Banner / 原生信息流 / 插屏 / 开屏，`BannerAdPageHost` 与 `InlineBanner` 实时隐藏并把底部安全间距归零；**默认保留激励视频（`showRewardAd`）照常播放**（也可通过 `grantRewardWhenAdFree = true` 切换为免广告直接发奖励）。
+- **自动联动 `:ipay`（按商品 ID 精准识别，不误伤非会员商品）**：传入 `vipProductIds` / `adFreeProductIds` 后，自动订阅 `IPayManager.ownedProductIds`（含商店实时持有与本地离线缓存）并下发 `IPayManager.setVipOverride(...)`；只有命中 `vipProductIds` 的 `NonConsumableEntitlementManager` 会随「免会员」动态切换 `isEntitled`，真实购买 `isPurchased` 绝不被污染；非会员商品（如皮肤、道具）完全隔离。
+- **支持外部显式上报**：若会员来自自建服务端或非 `:ipay` 计费，不传商品 ID 列表，直接调用 `AccessModeManager.updatePurchased(vip, adFree)` 或 `bindPurchasedFlow(...)` 即可。
 
 生效真值规则：
 - **标准模式（`AccessMode.STANDARD`）**：`hasVip = purchasedVip`，`isAdFree = purchasedAdFree`（严格跟随购买，忽略非标准开关）。
-- **非标准模式（`AccessMode.CUSTOM`）**：`hasVip = purchasedVip || vipFree`，`isAdFree = purchasedAdFree || adFree`（两项独立开关，关闭某项时仍保留真实购买权益）。
+- **非标准模式（`AccessMode.CUSTOM`）**：`hasVip = vipFree`，`isAdFree = adFree`（两项独立开关，完全覆盖真实购买状态，方便在已购真机上也能随时测试未购/有广告场景）。
 
 ```kotlin
 implementation("com.github.karsonluos.agame-common:entitlement:v2.29.10")
@@ -1235,20 +1239,25 @@ import com.robining.games.entitlement.AccessModeDialog
 import com.robining.games.entitlement.AccessModeManager
 import com.robining.games.entitlement.AccessModePanel
 
-// 1. 在 Application.onCreate 初始化并绑定真实购买状态流（例如 :ipay 的 NonConsumableEntitlementManager）
-//    （即使未提前 init，挂载 AccessModePanel/AccessModeDialog 时也会通过 AccessModeManager.getOrInit 自动初始化）
-AccessModeManager.init(this)
-AccessModeManager.bindPurchasedFlow(
-    scope = appScope,
-    purchasedVip = entitlementManager.isEntitled,
+// 1. 在 Application.onCreate 初始化（方式 A：按商品 ID 自动关联 :ipay 与 :iads）
+AccessModeManager.init(
+    context = this,
+    vipProductIds = setOf("vip_monthly", "vip_yearly", "vip_lifetime"),
+    // 默认等同 vipProductIds；若存在独立去广告商品则单独列出
+    adFreeProductIds = setOf("vip_monthly", "vip_yearly", "vip_lifetime", "remove_ads"),
 )
 
-// 2. 在业务与广告入口统一读取生效状态（非 Compose 场景可用 AccessModeManager.addListener 监听）
+// （方式 B：若使用自建服务端会员，外部拿到状态后显式上报，可与方式 A 独立使用或并存）
+// AccessModeManager.updatePurchased(vip = user.isVip, adFree = user.isAdFree)
+
+// 2. 广告入口无需额外判断（BannerAdPageHost 默认 enabled = true，自动响应全局免广告总闸）
+BannerAdPageHost(bannerId = BANNER_ID) { bottom -> /* ... */ }
+
+// 3. 会员判断：使用 :ipay 时照旧读 entitlementManager.isEntitled，或直接读 AccessModeManager.state
 val state by AccessModeManager.state.collectAsState()
 val hasVip = state.hasVip
-BannerAdPageHost(bannerId = BANNER_ID, enabled = state.shouldShowAds) { bottom -> /* ... */ }
 
-// 3. 在设置页或调试菜单直接嵌入组件
+// 4. 在设置页或调试菜单直接嵌入组件
 AccessModePanel()
 // 或弹窗形式：
 // AccessModeDialog(onDismissRequest = { showModeDialog = false })

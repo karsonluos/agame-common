@@ -17,5 +17,9 @@ dependencies {
     api libs.androidx.compose.ui
     api libs.androidx.compose.foundation
     api libs.androidx.compose.material3
+    compileOnly project(":iads")
+    compileOnly project(":ipay")
+    testImplementation project(":iads")
+    testImplementation project(":ipay")
     testImplementation libs.junit
 }

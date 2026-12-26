@@ -1,6 +1,7 @@
 package com.robining.games.adsui
 
 import android.graphics.Color
+import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -11,9 +12,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -21,21 +26,41 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.robining.games.ads.IAds
-import android.view.View
-import androidx.compose.runtime.key
-import androidx.compose.runtime.rememberUpdatedState
 
-/** The content receives the full bottom reservation, including the navigation bar when enabled. */
+/**
+ * Observes the global [IAds.adsEnabled] gate as Compose state.
+ * Useful for custom banner containers that reserve space before an ad fills.
+ */
+@Composable
+public fun rememberAdsEnabled(): Boolean {
+    var enabled by remember { mutableStateOf(IAds.adsEnabled) }
+    DisposableEffect(Unit) {
+        val unsubscribe = IAds.addAdsEnabledListener(emitCurrent = true) { latest ->
+            enabled = latest
+        }
+        onDispose { unsubscribe() }
+    }
+    return enabled
+}
+
+/**
+ * The content receives the full bottom reservation, including the navigation bar when enabled.
+ *
+ * Automatically honors the global [IAds.adsEnabled] gate so toggling ad-free mode immediately
+ * hides the banner and reclaims bottom padding without per-screen wiring.
+ */
 @Composable
 public fun BannerAdPageHost(
     bannerId: String,
-    enabled: Boolean,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier,
     content: @Composable (bannerSafePadding: Dp) -> Unit,
 ) {
+    val globalAdsEnabled = rememberAdsEnabled()
+    val effectiveEnabled = enabled && globalAdsEnabled
     val navigationBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(modifier = modifier.fillMaxSize()) {
-        if (!enabled || bannerId.isBlank()) {
+        if (!effectiveEnabled || bannerId.isBlank()) {
             content(0.dp)
         } else {
             content(bannerHeightDp() + navigationBarHeight)
@@ -80,15 +105,22 @@ private fun SecondaryPageBannerAd(bannerId: String) {
     )
 }
 
-/** Request only after actual width is known, allowing an initially collapsed slot with insets. */
+/**
+ * Request only after actual width is known, allowing an initially collapsed slot with insets.
+ *
+ * Automatically honors the global [IAds.adsEnabled] gate and hides itself immediately when
+ * ad-free mode is active.
+ */
 @Composable
 public fun InlineBanner(
     bannerId: String,
     modifier: Modifier = Modifier,
     transparent: Boolean = false,
+    enabled: Boolean = true,
     onFilled: () -> Unit,
 ) {
-    if (bannerId.isBlank()) return
+    val globalAdsEnabled = rememberAdsEnabled()
+    if (!enabled || !globalAdsEnabled || bannerId.isBlank()) return
     val filled by rememberUpdatedState(onFilled)
     key(bannerId) {
         AndroidView(

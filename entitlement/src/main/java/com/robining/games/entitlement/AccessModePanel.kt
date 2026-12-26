@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
@@ -56,6 +57,7 @@ public data class AccessModePanelStrings(
     public val adFreeActivePurchased: String = "广告：已关闭（已购买）",
     public val adsVisible: String = "广告：正常展示",
     public val closeButton: String = "完成",
+    public val customSectionHintWhenEnabled: String = "非标准模式已启用，以下两项开关独立生效",
 )
 
 /**
@@ -138,13 +140,17 @@ public fun AccessModePanel(
                     .alpha(if (isCustom) 1f else 0.55f),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (!isCustom) {
-                    Text(
-                        text = strings.customSectionHintWhenDisabled,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text(
+                    text = if (isCustom) {
+                        strings.customSectionHintWhenEnabled
+                    } else {
+                        strings.customSectionHintWhenDisabled
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
 
                 ToggleOptionRow(
                     title = strings.vipFreeTitle,
@@ -357,19 +363,19 @@ private fun EffectiveStatusSection(
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             StatusBadge(
                 text = vipText,
                 highlighted = state.hasVip,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
             )
             StatusBadge(
                 text = adText,
                 highlighted = state.isAdFree,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         Spacer(modifier = Modifier.height(2.dp))
@@ -402,6 +408,8 @@ private fun StatusBadge(
             text = text,
             style = MaterialTheme.typography.labelSmall,
             color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
         )
     }

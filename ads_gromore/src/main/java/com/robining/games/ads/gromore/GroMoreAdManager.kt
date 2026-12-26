@@ -237,6 +237,7 @@ object GroMoreAdManager : AdsProvider {
                     Log.i(TAG, "GroMore SDK started successfully")
                     notifyInitCompleted()
                     loadAll()
+                    flushPendingInlineBanners()
                 }
             }
 
@@ -279,9 +280,44 @@ object GroMoreAdManager : AdsProvider {
             container.post { showBannerAdIn(container, adUnitId, request) }
             return
         }
-        if (!canRequestAds("BannerInline")) return
+        if (!preInited || !config.isPrivacyAgreed()) {
+            Log.w(TAG, "[BannerInline] request blocked: privacy not agreed")
+            return
+        }
         val pending = InlineBannerRequest(adUnitId, request, ++inlineBannerSequence)
+        // Fast path: reuse warm preloaded banner when same unitId is already rendered and ready.
+        if (adUnitId == config.bannerId && isReadyBannerAd()) {
+            val cachedAd = bannerAd
+            val cachedView = bannerRenderedView
+            if (cachedAd != null && cachedView != null) {
+                bannerAd = null
+                bannerRenderedView = null
+                pendingInlineBanners.remove(container)
+                loadingInlineBannerTokens.remove(container)
+                val activity = (container.context as? Activity) ?: AdProcessObserver.topActivity
+                if (activity != null) {
+                    runCatching {
+                        cachedAd.setDislikeCallback(activity, object : TTAdDislike.DislikeInteractionCallback {
+                            override fun onShow() = Unit
+                            override fun onSelected(position: Int, value: String?, enforce: Boolean) = onMain {
+                                container.removeAllViews()
+                                container.visibility = View.GONE
+                                inlineBannerAds.remove(container)?.destroy()
+                            }
+                            override fun onCancel() = Unit
+                        })
+                    }
+                }
+                inlineBannerAds.put(container, cachedAd)?.destroy()
+                attachView(container, cachedView)
+                container.visibility = View.VISIBLE
+                Log.d(TAG, "[BannerInline] attached preloaded banner immediately | unitId=$adUnitId")
+                loadBanner()
+                return
+            }
+        }
         pendingInlineBanners[container] = pending
+        if (!canRequestAds("BannerInline")) return
         loadInlineBanner(container, pending)
     }
 
@@ -653,6 +689,10 @@ object GroMoreAdManager : AdsProvider {
         rewardRetryCount = 0
         openRetryCount = 0
         loadAll()
+        flushPendingInlineBanners()
+    }
+
+    private fun flushPendingInlineBanners() {
         pendingInlineBanners.toMap().forEach { (container, request) ->
             if (container.isAttachedToWindow) loadInlineBanner(container, request)
         }
