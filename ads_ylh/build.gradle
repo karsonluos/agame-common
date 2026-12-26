@@ -1,0 +1,13 @@
+apply from: rootProject.file("gradle/android-library-common.gradle")
+
+ext.publishArtifactId = 'ads-ylh'
+
+android {
+    namespace = 'com.robining.games.ads.ylh'
+}
+
+dependencies {
+    api project(":iads")
+    implementation libs.ylh.union
+    testImplementation libs.junit
+}

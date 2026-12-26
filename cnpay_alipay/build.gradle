@@ -1,0 +1,12 @@
+apply from: rootProject.file("gradle/android-library-common.gradle")
+
+android {
+    namespace = 'com.robining.games.cnpay.alipay'
+}
+
+dependencies {
+    api project(":cnpay")
+    implementation libs.androidx.startup.runtime
+    implementation libs.kotlinx.coroutines.android
+    implementation libs.alipay.sdk
+}

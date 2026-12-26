@@ -20,6 +20,10 @@ android {
             providers.gradleProperty("AMAP_API_KEY").orElse("sample-amap-key").get()
         manifestPlaceholders["GOOGLE_MAPS_API_KEY"] =
             providers.gradleProperty("GOOGLE_MAPS_API_KEY").orElse("").get()
+        manifestPlaceholders["MI_IAP_APP_ID"] =
+            providers.gradleProperty("MI_IAP_APP_ID").orElse("mi_0000000000").get()
+        manifestPlaceholders["MI_IAP_APP_KEY"] =
+            providers.gradleProperty("MI_IAP_APP_KEY").orElse("mi_0000000000").get()
         resValue(
             "string",
             "mapbox_access_token",
@@ -57,7 +61,14 @@ dependencies {
     // to verify transitive contract `api` exposure, dual-provider SPI merging,
     // AndroidX Startup manifest merging, and R8 consumer ProGuard rules.
     implementation(project(":admob_next_gen"))
+    implementation(project(":ads_gromore"))
+    implementation(project(":ads_ylh"))
     implementation(project(":gpay"))
+    implementation(project(":mipay"))
+    implementation(project(":honorpay"))
+    implementation(project(":cnpay"))
+    implementation(project(":cnpay_alipay"))
+    implementation(project(":cnpay_wechat"))
     implementation(project(":amapmap"))
     implementation(project(":mapboxmap"))
     implementation(project(":googlemap"))
@@ -70,6 +81,8 @@ dependencies {
     implementation(project(":sportui"))
     implementation(project(":gpgsranking"))
     implementation(project(":miaozhi"))
+    implementation(project(":diaglog"))
+    implementation(project(":entitlement"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

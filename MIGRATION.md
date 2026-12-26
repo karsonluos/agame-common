@@ -4,6 +4,81 @@
 
 ---
 
+## 从 `v2.29.9` 升级到 `v2.29.10`
+
+行为与能力增强（向后兼容，新增可选默认参数与只读状态字段，无破坏性 API / 权限 / 构建配置变更），影响模块 `:trajectory`、`:ilocation`：
+
+1. **`:trajectory` 新增 `NetworkTrackFilter` 与 `FusedSpeedTrackPipeline` 网络定位辅助记录（默认关闭）**：
+   - 新增纯 JVM `NetworkTrackFilter` 与 `NetworkTrackUpdate`，与鸿蒙 `hgame-common v1.26.13` 算法对齐：
+     - `(0, 30m]` 完整支持开录前 `<=15m` 新鲜单帧预览、低频静置保活、连续位移测速计程与步态辅助绘图（正常点步态容差 `slack = min(10, acc * 0.4)` 吸收起步建窗滞后与两点误差叠加）；
+     - `(30m, 40m]` 弱网络点仅允许在已有步态锚点且满足严格 `slack <= 5m` 校验时推进几何点（`speedMps = 0`、`advanceMeters = 0`、`walkingPathAdvanced = true`），绝不覆写普通网络通道 `samples/last/anchor`，且不独立确认起点、不独立测速计程；
+     - `>40m` 网络点仅更新地图蓝点，不进入轨迹。
+   - `FusedSpeedTrackPipeline` 新增可选构造参数 `enableNetworkTracking: Boolean = false`、`allowNetworkStartPreview: () -> Boolean = { false }`；收到网络定位前自动刷新待入账步态里程缓冲，网络定位超时为 `30s`（仅超时保留 75s 步行重连锚点）。
+   - `FusedTrackFix` 新增默认字段 `isNetworkSource`、`networkPathAdvanced`、`weakNetworkSignal`；`FusedFixResult` / `FusedMotionResult` / `FusedInvalidationResult` 新增默认字段 `isNetworkSpeedEstimate`（供宿主跳过更新全局最高速与超速告警）。
+2. **`:ilocation` `FusedSpeedTracker` 与 `FusedSpeedTrackerCallbacks` 透传网络定位开关与估速标记**：
+   - `FusedSpeedTracker` 新增可选默认参数 `enableNetworkTracking: Boolean = false`、`allowNetworkStartPreview: () -> Boolean = { false }`；
+   - `FusedSpeedTrackerCallbacks` 新增默认实现重载 `onSpeedUpdate(speedMetersPerSecond: Double, isNetworkEstimate: Boolean)`（未覆写的旧宿主仍自动转发至单参 `onSpeedUpdate(Double)`）。
+
+3. **新增国内支付实现模块 `:mipay`（小米）、`:honorpay`（荣耀）及 `:cnpay` / `:cnpay_alipay` / `:cnpay_wechat`（支付宝/微信直付）**：
+   - 均实现 `:ipay` 统一契约 `IPay` 并通过 `androidx.startup` 自动注册至 `IPayManager`（宿主按渠道 `productFlavor` 按需隔离引入单一支付实现模块，禁止在单个渠道 APK 中同时混入多个支付实现模块）。
+   - `:mipay` 依赖小米官方 Maven `com.xiaomi.ecosys:iap:1.6.0`（支持消耗型与非消耗型），需宿主在 `manifestPlaceholders` 配置 `MI_IAP_APP_ID` / `MI_IAP_APP_KEY`（均带 `mi_` 前缀），并在用户真实同意隐私政策后显式调用 `MiPay.onUserAgreed(context)`。
+   - `:honorpay` 依赖荣耀官方 Maven `com.hihonor.mcs:iap-sdk:8.1.6.300`（支持消耗型、非消耗型与订阅，恢复时校验 `subscription.subscriptionState == 1`），可通过 `HonorPay.configure(appId, cpId)` 或 Manifest `meta-data`（`com.hihonor.iap.sdk.appid` / `com.hihonor.iap.sdk.cpid`）注入凭证。
+   - `:cnpay` + `:cnpay_alipay`（`15.8.43`）+ `:cnpay_wechat`（`6.8.44`）面向自有支付服务端 `pay-server` 提供支付宝/微信 App 直付；引入 `:cnpay_wechat` 的宿主需创建 `<applicationId>.wxapi.WXPayEntryActivity : BaseWXPayEntryActivity()` 并在 Manifest 声明 `android:exported="true"` 且不配 `<intent-filter>`。
+
+4. **新增中国区广告实现模块 `:ads_gromore`（穿山甲融合 SDK）与 `:ads_ylh`（优量汇 / GDT）**：
+   - 均独立实现 `:iads` 契约 `AdsProvider`，严格采用两段式隐私合规初始化（`preInit` 仅预配置 / `initWithoutStart`，`ready` 在 `isPrivacyAgreed()` 返回 `true` 后才调用 `start()`）。
+   - `:ads_gromore` 依赖 `com.pangle.cn:mediation-sdk:7.9.2.3` + `okhttp`（`minSdk = 24`），信息流统一使用 GroMore `loadFeedAd`（`TTFeedAd`），需宿主仓库配置 `https://artifact.bytedance.com/repository/pangle`。
+   - `:ads_ylh` 依赖 Maven Central `com.qq.e.union:union:4.701.1571`（`minSdk = 23`），内置 `GDTFileProvider` 与 `ylh_gdt_file_path.xml`；若宿主清单启用了 `android:allowBackup="true"`，需添加 `tools:replace="android:allowBackup"`。
+
+5. **新增独立诊断日志采集模块 `:diaglog`**：
+   - 提供用户手动触发的诊断日志开关、24 小时自动关闭、自动脱敏（Token/密钥/手机号等）、本地有界滚动文件缓存、本进程 `logcat` + 设备信息 + 崩溃栈打包 ZIP 与邮件发送（自动回退系统分享），并内置开箱即用的 `DiagLogPanel` / `DiagLogDialog`。
+   - 内置 `DiagLogFileProvider`（authority 为 `${applicationId}.diaglog.fileprovider`），不声明额外存储权限，不依赖 `:frame`。
+
+6. **新增独立会员与广告模式组件 `:entitlement`**：
+   - 提供 `AccessModePolicy` / `AccessModeController` / `AccessModeManager` 与开箱即用的 Compose `AccessModePanel` / `AccessModeDialog`。
+   - 支持在「标准模式（跟随购买）」与「非标准模式（独立开关免会员 / 免广告）」之间动态切换，自动持久化到 `SharedPreferences` 并通过 `StateFlow` 实时生效，可通过 `bindPurchasedFlow` 直接对接 `:ipay` 或任意计费实现。
+
+**升级前（Before）**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.9"
+```
+
+```kotlin
+FusedSpeedTracker(
+    context = appContext,
+    callbacks = callbacks,
+    maxSpeedMetersPerSecond = MAX_SPEED_MPS,
+    enableVerticalGait = true,
+)
+```
+
+**升级后（After）**
+
+```toml
+# gradle/libs.versions.toml
+kframe = "v2.29.10"
+```
+
+```kotlin
+// 需要室内/网络定位辅助记录的宿主显式开启；未开启的宿主行为完全不变
+FusedSpeedTracker(
+    context = appContext,
+    callbacks = callbacks,
+    maxSpeedMetersPerSecond = MAX_SPEED_MPS,
+    enableVerticalGait = true,
+    enableNetworkTracking = true,
+    allowNetworkStartPreview = { !isRecording },
+)
+```
+
+**宿主自查清单**
+
+- [ ] 本地运行 `./gradlew publishToMavenLocal` 并同步更新宿主 `kframe = "v2.29.10"`。
+- [ ] 开启 `enableNetworkTracking = true` 的宿主：在 `onSpeedUpdate(speed, isNetworkEstimate)` 中对网络估速跳过全局最高速与超速报警；依据 `fix.networkPathAdvanced` 落轨迹点且不重复计程；对 `fix.weakNetworkSignal == true`（`>30m` 弱网络点）禁止独立写入 `START` 起点并将信号显示封顶为弱信号。
+- [ ] 未开启 `enableNetworkTracking` 的宿主无需改动，保持原行为。
+
 ## 从 `v2.29.7` 升级到 `v2.29.8`
 
 行为变更涉及 `:imap`、`:mapboxmap`、`:sportui`。断点连线的透明度通道从 0x99 调至 0xD9，线宽从主线的 65% 调至 80%，最小宽度从 2 dp 调至 2.5 dp。Mapbox 调整虚线间距并支持矢量资源标记。定位方向和定位点的层级从 1、2 提高到 10、11，选中点默认层级从 2 提高到 11，显式传入的层级仍有效。

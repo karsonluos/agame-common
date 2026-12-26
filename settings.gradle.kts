@@ -29,6 +29,33 @@ dependencyResolutionManagement {
                     .orNull
             }
         }
+        maven {
+            url = uri("https://repos.xiaomi.com/maven")
+            credentials {
+                username = providers.gradleProperty("MI_MAVEN_USERNAME")
+                    .orElse(providers.environmentVariable("MI_MAVEN_USERNAME"))
+                    .orElse("mi-gamesdk")
+                    .get()
+                password = providers.gradleProperty("MI_MAVEN_PASSWORD")
+                    .orElse(providers.environmentVariable("MI_MAVEN_PASSWORD"))
+                    .orNull
+            }
+            content {
+                includeGroupByRegex("com\\.xiaomi.*")
+            }
+        }
+        maven {
+            url = uri("https://developer.honor.com/repo")
+            content {
+                includeGroupByRegex("com\\.(hi)?honor.*")
+            }
+        }
+        maven {
+            url = uri("https://artifact.bytedance.com/repository/pangle")
+            content {
+                includeGroupByRegex("com\\.pangle.*")
+            }
+        }
         mavenLocal()
     }
 }
@@ -42,7 +69,14 @@ include(":ipay")
 include(":paywallui")
 include(":ads_admob")
 include(":admob_next_gen")
+include(":ads_gromore")
+include(":ads_ylh")
 include(":gpay")
+include(":mipay")
+include(":honorpay")
+include(":cnpay")
+include(":cnpay_alipay")
+include(":cnpay_wechat")
 include(":imap")
 include(":ilocation")
 include(":mapboxmap")
@@ -59,3 +93,5 @@ include(":miaozhi")
 include(":trajectory")
 include(":sportcore")
 include(":sportui")
+include(":diaglog")
+include(":entitlement")

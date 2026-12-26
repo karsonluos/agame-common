@@ -1,0 +1,19 @@
+# GroMore / CSJ mediation SDK rules
+-keep class com.bytedance.sdk.openadsdk.** { *; }
+-keep class com.bytedance.msdk.** { *; }
+-keep class com.bytedance.pangle.** { *; }
+-keep class com.bytedance.embedapplog.** { *; }
+-keep class com.bykv.vk.** { *; }
+-keep class com.byted.live.lite.** { *; }
+-keep class com.pgl.ssdk.** { *; }
+-keep class com.ss.android.** { *; }
+-dontwarn com.bytedance.sdk.openadsdk.**
+-dontwarn com.bytedance.msdk.**
+-dontwarn com.bytedance.pangle.**
+-dontwarn com.bytedance.embedapplog.**
+-dontwarn com.bykv.vk.**
+-dontwarn com.byted.live.lite.**
+-dontwarn com.bytedance.JProtect
+-dontwarn com.bytedance.component.sdk.annotation.**
+-dontwarn com.bytedance.framwork.core.sdkmonitor.**
+-dontwarn com.pgl.ssdk.**

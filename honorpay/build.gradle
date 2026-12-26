@@ -1,0 +1,14 @@
+apply from: rootProject.file("gradle/android-library-common.gradle")
+
+android {
+    namespace = 'com.robining.games.honorpay'
+}
+
+dependencies {
+    api project(":ipay")
+    implementation libs.androidx.core.ktx
+    implementation libs.androidx.startup.runtime
+    implementation libs.kotlinx.coroutines.android
+    implementation libs.honor.iap
+    testImplementation libs.junit
+}

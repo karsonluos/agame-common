@@ -1,0 +1,3 @@
+-keepattributes *Annotation*,Exceptions,InnerClasses,Signature
+-keep class com.hihonor.iap.** { *; }
+-dontwarn com.hihonor.iap.**

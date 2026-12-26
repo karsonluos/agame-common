@@ -1,0 +1,19 @@
+apply from: rootProject.file("gradle/android-library-common.gradle")
+
+ext.publishArtifactId = 'ads-gromore'
+
+android {
+    namespace = 'com.robining.games.ads.gromore'
+
+    defaultConfig {
+        // GroMore / CSJ 68xx+ SDK requires Android API 24 or higher.
+        minSdk = 24
+    }
+}
+
+dependencies {
+    api project(":iads")
+    implementation libs.gromore.mediation
+    implementation libs.okhttp
+    testImplementation libs.junit
+}

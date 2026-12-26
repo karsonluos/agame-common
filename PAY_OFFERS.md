@@ -35,6 +35,7 @@ data. New UI should render `offers` so the player can select a plan or discount.
 - Google Play Billing: every eligible subscription base plan or subscription
   offer is returned separately. One-time purchase options and discounts are also
   returned separately. Each offer's opaque token is passed to the billing flow.
+- Xiaomi IAP (`:mipay`) and Honor IAP (`:honorpay`): map store-configured one-time (and Honor subscription) products into `IPay.PayOffer` with provider-owned `PayToken`, populating `Discount` when original price exceeds current price.
 - Channels without native discount APIs: return one `OfferKind.REGULAR` offer
   with their normal checkout token.
 - Channels with coupons, campaigns, introductory prices, rentals, or preorders:

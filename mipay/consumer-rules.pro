@@ -1,0 +1,3 @@
+-keep class com.xiaomi.** { *; }
+-dontwarn com.xiaomi.**
+-keep class com.google.gson.** { *; }

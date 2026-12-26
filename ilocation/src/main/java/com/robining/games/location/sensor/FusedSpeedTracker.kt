@@ -13,6 +13,9 @@ public interface FusedSpeedTrackerCallbacks {
     public fun onTrackFix(fix: FusedTrackFix, rawSample: LocationSample)
     public fun onMapFix(fix: FusedMapFix) {}
     public fun onSpeedUpdate(speedMetersPerSecond: Double)
+    public fun onSpeedUpdate(speedMetersPerSecond: Double, isNetworkEstimate: Boolean) {
+        onSpeedUpdate(speedMetersPerSecond)
+    }
     public fun onSpeedAvailabilityChange(available: Boolean) {}
     public fun onIndependentSpeed(speedMetersPerSecond: Double) {}
     public fun onWalkingDistance(deltaMeters: Double) {}
@@ -30,10 +33,14 @@ public class FusedSpeedTracker(
     maxSpeedMetersPerSecond: Double = 150.0,
     enableVerticalGait: Boolean = true,
     private val tracer: MotionTracer = MotionTracer.NONE,
+    enableNetworkTracking: Boolean = false,
+    allowNetworkStartPreview: () -> Boolean = { false },
 ) {
     public val pipeline: FusedSpeedTrackPipeline = FusedSpeedTrackPipeline(
         maxSpeedMetersPerSecond = maxSpeedMetersPerSecond,
         enableVerticalGait = enableVerticalGait,
+        enableNetworkTracking = enableNetworkTracking,
+        allowNetworkStartPreview = allowNetworkStartPreview,
     )
 
     private val lock = Any()
@@ -110,7 +117,9 @@ public class FusedSpeedTracker(
                             if (result.speedAvailabilityChanged) {
                                 callbacks.onSpeedAvailabilityChange(result.speedAvailable)
                             }
-                            result.displaySpeedMps?.let(callbacks::onSpeedUpdate)
+                            result.displaySpeedMps?.let { spd ->
+                                callbacks.onSpeedUpdate(spd, result.isNetworkSpeedEstimate)
+                            }
                         }
 
                         override fun onStep(elapsedRealtimeNanos: Long) = Unit
@@ -186,7 +195,11 @@ public class FusedSpeedTracker(
         if (res.speedAvailabilityChanged) {
             callbacks.onSpeedAvailabilityChange(res.keepLiveSpeed)
             if (!res.keepLiveSpeed) {
-                callbacks.onSpeedUpdate(0.0)
+                callbacks.onSpeedUpdate(0.0, false)
+            }
+        } else {
+            res.displaySpeedMps?.let { spd ->
+                callbacks.onSpeedUpdate(spd, res.isNetworkSpeedEstimate)
             }
         }
         if (res.invalidated) {
@@ -270,7 +283,9 @@ public class FusedSpeedTracker(
         if (res.speedAvailabilityChanged) {
             callbacks.onSpeedAvailabilityChange(res.speedAvailable)
         }
-        res.displaySpeedMps?.let(callbacks::onSpeedUpdate)
+        res.displaySpeedMps?.let { spd ->
+            callbacks.onSpeedUpdate(spd, res.isNetworkSpeedEstimate)
+        }
         res.independentSpeedMps?.let(callbacks::onIndependentSpeed)
         res.mapFix?.let(callbacks::onMapFix)
         res.trackFix?.let { tf -> callbacks.onTrackFix(tf, sample) }

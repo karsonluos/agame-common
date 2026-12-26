@@ -43,6 +43,14 @@ public data class FusedTrackFix(
     public val tier: LocationTier,
     public val confirmedOutdoorStart: Boolean,
     public val suggestedTravelDirectionRadians: Double? = null,
+    /** 通过网络位置连续性验证的点，不具备 GNSS 航向或多普勒速度。 */
+    public val isNetworkSource: Boolean = false,
+    /** 有几何推进但由步态负责计程时也可画线。 */
+    public val networkPathAdvanced: Boolean = false,
+    /** (30m, 40m] 弱网络步行点，信号等级应封顶为弱信号且不得独立落为起点。 */
+    public val weakNetworkSignal: Boolean = false,
+    /** 步态接管期平滑 GNSS 推进的几何点（不重复计程）。 */
+    public val walkingPathAdvanced: Boolean = false,
 )
 
 public data class FusedMapFix(
@@ -62,6 +70,7 @@ public data class FusedFixResult(
     public val speedAvailabilityChanged: Boolean = false,
     public val independentSpeedMps: Double? = null,
     public val walkingDistanceDeltaMeters: Double = 0.0,
+    public val isNetworkSpeedEstimate: Boolean = false,
 )
 
 public data class FusedMotionResult(
@@ -69,6 +78,7 @@ public data class FusedMotionResult(
     public val speedAvailable: Boolean = false,
     public val speedAvailabilityChanged: Boolean = false,
     public val walkingDistanceDeltaMeters: Double = 0.0,
+    public val isNetworkSpeedEstimate: Boolean = false,
 )
 
 public data class FusedInvalidationResult(
@@ -76,6 +86,8 @@ public data class FusedInvalidationResult(
     public val keepLiveSpeed: Boolean,
     public val speedAvailabilityChanged: Boolean,
     public val walkingDistanceDeltaMeters: Double,
+    public val displaySpeedMps: Double? = null,
+    public val isNetworkSpeedEstimate: Boolean = false,
 )
 
 /**
@@ -90,6 +102,8 @@ public class FusedSpeedTrackPipeline(
     private val maxMapAccuracyMeters: Double = DEFAULT_MAX_MAP_ACCURACY_METERS,
     private val fixTimeoutMs: Long = DEFAULT_FIX_TIMEOUT_MS,
     enableVerticalGait: Boolean = true,
+    enableNetworkTracking: Boolean = false,
+    private val allowNetworkStartPreview: () -> Boolean = { false },
 ) {
     private data class RawCandidate(
         val latitude: Double,
@@ -110,6 +124,11 @@ public class FusedSpeedTrackPipeline(
             maxFilterPositionStdMeters = 50.0,
         ),
     )
+
+    private val networkFilter: NetworkTrackFilter? = if (enableNetworkTracking) NetworkTrackFilter() else null
+    private var networkActive: Boolean = false
+    private var networkSpeedMps: Double = 0.0
+    private var lastGnssPoint: RoutedMapFix? = null
 
     private var hasValidFix: Boolean = false
     private var speedAvailable: Boolean = false
@@ -150,6 +169,7 @@ public class FusedSpeedTrackPipeline(
     public fun setWalkingGaitEnabled(enabled: Boolean, nowMs: Long): Double {
         if (fusion.gait.isEnabled() == enabled) return 0.0
         val settled = flushWalkingDistance(nowMs, force = true)
+        networkFilter?.resetDistance()
         fusion.gait.setEnabled(enabled)
         lastEstimatedMs = -1L
         return settled
@@ -159,6 +179,10 @@ public class FusedSpeedTrackPipeline(
         fusion.reset()
         positionSpeed.reset()
         kalman.reset()
+        networkFilter?.reset()
+        networkActive = false
+        networkSpeedMps = 0.0
+        lastGnssPoint = null
         hasValidFix = false
         speedAvailable = false
         lastAcceptedLat = Double.NaN
@@ -186,6 +210,11 @@ public class FusedSpeedTrackPipeline(
 
     public fun resetDistanceAnchor(waitForFix: Boolean = false) {
         outdoorConfirmCandidate = null
+        if (waitForFix || !networkActive) {
+            networkFilter?.reset()
+        } else {
+            networkFilter?.resetDistance()
+        }
         if (waitForFix || isEstimatingWalk || !lastAcceptedLat.isFinite()) {
             lastDistanceAnchorLat = Double.NaN
             lastDistanceAnchorLng = Double.NaN
@@ -200,6 +229,7 @@ public class FusedSpeedTrackPipeline(
     }
 
     public fun resetStartConfirmation() {
+        networkFilter?.reset()
         outdoorConfirmCandidate = null
     }
 
@@ -219,12 +249,15 @@ public class FusedSpeedTrackPipeline(
         val displayable = hasValidFix || fusion.canDisplaySpeed(nowMs)
         val availChanged = updateSpeedAvailable(displayable)
         var emittedSpeed: Double? = null
+        var isNetEstimate = false
         if (displayable && (lastSpeedPublishMonoMs < 0L || nowMs - lastSpeedPublishMonoMs >= SPEED_PUBLISH_INTERVAL_MS)) {
             lastSpeedPublishMonoMs = nowMs
-            val fused = fusion.speedForDisplay(nowMs)
+            val network = networkActive && !fusion.router.hasIndependentSpeed(nowMs)
+            val fused = if (network) networkDisplaySpeed(nowMs) else fusion.speedForDisplay(nowMs)
             if (fused != null && fused.isFinite()) {
                 lastEmittedSpeedMps = fused
                 emittedSpeed = fused
+                isNetEstimate = network
             }
         } else if (availChanged && !displayable) {
             emittedSpeed = 0.0
@@ -234,12 +267,27 @@ public class FusedSpeedTrackPipeline(
             speedAvailable = speedAvailable,
             speedAvailabilityChanged = availChanged,
             walkingDistanceDeltaMeters = walkDelta,
+            isNetworkSpeedEstimate = isNetEstimate,
         )
     }
 
     public fun checkFreshness(nowMs: Long): FusedInvalidationResult {
-        if (hasValidFix && lastAcceptedMonoMs >= 0L && nowMs - lastAcceptedMonoMs > REACQUIRE_AFTER_MS) {
-            return invalidateFix(nowMs)
+        val timeout = if (networkActive) NETWORK_FIX_TIMEOUT_MS else REACQUIRE_AFTER_MS
+        if (hasValidFix && lastAcceptedMonoMs >= 0L && nowMs - lastAcceptedMonoMs > timeout) {
+            return invalidateFix(nowMs, keepWalkAnchor = networkActive)
+        }
+        if (networkActive && !fusion.router.hasIndependentSpeed(nowMs) &&
+            lastEmittedSpeedMps > 0.0 && networkDisplaySpeed(nowMs) == 0.0
+        ) {
+            lastEmittedSpeedMps = 0.0
+            return FusedInvalidationResult(
+                invalidated = false,
+                keepLiveSpeed = speedAvailable,
+                speedAvailabilityChanged = false,
+                walkingDistanceDeltaMeters = 0.0,
+                displaySpeedMps = 0.0,
+                isNetworkSpeedEstimate = true,
+            )
         }
         if (!hasValidFix && speedAvailable && !fusion.canDisplaySpeed(nowMs)) {
             val changed = updateSpeedAvailable(false)
@@ -258,8 +306,18 @@ public class FusedSpeedTrackPipeline(
         )
     }
 
-    public fun invalidateFix(nowMs: Long): FusedInvalidationResult {
+    public fun invalidateFix(nowMs: Long): FusedInvalidationResult =
+        invalidateFix(nowMs, keepWalkAnchor = false)
+
+    private fun invalidateFix(nowMs: Long, keepWalkAnchor: Boolean): FusedInvalidationResult {
         hasValidFix = false
+        if (keepWalkAnchor) {
+            networkFilter?.expirePosition()
+        } else {
+            networkFilter?.reset()
+        }
+        networkActive = false
+        networkSpeedMps = 0.0
         val settled = flushWalkingDistance(nowMs, force = true)
         val keepLiveSpeed = fusion.invalidateGnss(nowMs)
         kalman.reset()
@@ -319,18 +377,37 @@ public class FusedSpeedTrackPipeline(
             -1.0
         }
 
+        val rawFix = RoutedMapFix(fix.latitude, fix.longitude, acc, measuredAt, isNetwork)
         val routeOutcome = fusion.routeFix(
-            RoutedMapFix(fix.latitude, fix.longitude, acc, measuredAt, isNetwork),
+            rawFix,
             isNetwork,
             rawSpeed,
             speedAccuracy,
             now,
         )
         if (!routeOutcome.acceptTrack) {
+            val mapFix = if (routeOutcome.mapUpdated && routeOutcome.mapFix != null) {
+                val mf = routeOutcome.mapFix
+                FusedMapFix(
+                    latitude = mf.latitude,
+                    longitude = mf.longitude,
+                    bearingDegrees = if (!mf.isNetwork) fix.bearingDegrees else -1.0,
+                    horizontalAccuracyMeters = mf.accuracy,
+                    isNetworkSource = mf.isNetwork,
+                    tier = LocationTierRouter.classify(mf.accuracy),
+                )
+            } else {
+                null
+            }
+            if (isNetwork) {
+                val accepted = acceptNetwork(fix, rawFix, mapFix, now)
+                if (accepted != null) return accepted
+            }
             var availChanged = false
             var emittedSpeed: Double? = null
             var indSpeed: Double? = null
             if (routeOutcome.independentSpeedUpdated) {
+                networkFilter?.reset()
                 availChanged = updateSpeedAvailable(true)
                 val fused = fusion.speedForDisplay(now)
                 if (fused != null && fused.isFinite()) {
@@ -338,19 +415,6 @@ public class FusedSpeedTrackPipeline(
                     emittedSpeed = fused
                     indSpeed = fused
                 }
-            }
-            val mapFix = if (routeOutcome.mapUpdated && routeOutcome.mapFix != null) {
-                val mf = routeOutcome.mapFix
-                FusedMapFix(
-                    latitude = mf.latitude,
-                    longitude = mf.longitude,
-                    bearingDegrees = fix.bearingDegrees,
-                    horizontalAccuracyMeters = mf.accuracy,
-                    isNetworkSource = mf.isNetwork,
-                    tier = LocationTierRouter.classify(mf.accuracy),
-                )
-            } else {
-                null
             }
             return FusedFixResult(
                 mapFix = mapFix,
@@ -363,6 +427,15 @@ public class FusedSpeedTrackPipeline(
 
         if (lastAcceptedMonoMs >= 0L && measuredAt <= lastAcceptedMonoMs) {
             return FusedFixResult(speedAvailable = speedAvailable)
+        }
+        networkFilter?.reset()
+        if (networkActive) {
+            networkActive = false
+            networkSpeedMps = 0.0
+            lastEmittedSpeedMps = 0.0
+            lastDistanceAnchorLat = Double.NaN
+            lastDistanceAnchorLng = Double.NaN
+            if (fusion.walkingEstimate(now) == null) fusion.core.reset()
         }
         if (lastAcceptedMonoMs >= 0L && measuredAt - lastAcceptedMonoMs > REACQUIRE_AFTER_MS) {
             kalman.reset()
@@ -586,12 +659,25 @@ public class FusedSpeedTrackPipeline(
             }
         }
         var distanceDelta = 0.0
+        var walkingPathAdvanced = false
         if (isEstimatingWalk) {
             lastDistanceAnchorLat = Double.NaN
             lastDistanceAnchorLng = Double.NaN
             stationarySinceMs = -1L
             stationaryAnchorLat = Double.NaN
             stationaryAnchorLng = Double.NaN
+            if (!fusion.isStationary() && acc <= 15.0 && now - measuredAt <= 2000L &&
+                rawSpeed >= 0.20 && speedAccuracy > 0.0 && speedAccuracy <= 0.65 &&
+                lastTrackPointLat.isFinite()
+            ) {
+                val walkGnssDist = GeoMath.distanceMeters(lastTrackPointLat, lastTrackPointLng, lat, lng)
+                val minWalkGnssStep = max(6.0, acc * 0.6)
+                if (walkGnssDist >= minWalkGnssStep && walkGnssDist <= SPATIAL_SEGMENT_BREAK_METERS) {
+                    lastTrackPointLat = lat
+                    lastTrackPointLng = lng
+                    walkingPathAdvanced = true
+                }
+            }
         } else if (!lastDistanceAnchorLat.isFinite()) {
             lastDistanceAnchorLat = lat
             lastDistanceAnchorLng = lng
@@ -671,6 +757,7 @@ public class FusedSpeedTrackPipeline(
             outdoorConfirmCandidate = RawCandidate(lat, lng, measuredAt)
         }
 
+        if (networkFilter != null) lastGnssPoint = rawFix
         fusion.acceptTrack(RoutedMapFix(lat, lng, acc, measuredAt, false), now)
         lastAcceptedLat = lat
         lastAcceptedLng = lng
@@ -710,6 +797,7 @@ public class FusedSpeedTrackPipeline(
             tier = tier,
             confirmedOutdoorStart = confirmedOutdoorStart,
             suggestedTravelDirectionRadians = suggestedTravelDirRad,
+            walkingPathAdvanced = walkingPathAdvanced,
         )
         return FusedFixResult(
             trackFix = trackFix,
@@ -718,6 +806,161 @@ public class FusedSpeedTrackPipeline(
             speedAvailable = speedAvailable,
             speedAvailabilityChanged = availChanged,
             walkingDistanceDeltaMeters = settledWalkDelta,
+        )
+    }
+
+    private fun networkDisplaySpeed(nowMs: Long): Double {
+        val gait = fusion.walkingEstimate(nowMs)
+        if (gait != null) return gait
+        if (isEstimatingWalk || fusion.core.isQuiet(nowMs) ||
+            nowMs - lastAcceptedMonoMs >= NETWORK_SPEED_TTL_MS
+        ) {
+            return 0.0
+        }
+        return networkSpeedMps
+    }
+
+    private fun acceptNetwork(
+        fix: FusedRawFix,
+        raw: RoutedMapFix,
+        mapFix: FusedMapFix?,
+        nowMs: Long,
+    ): FusedFixResult? {
+        val filter = networkFilter ?: return null
+        if (raw.measuredMs <= lastAcceptedMonoMs ||
+            nowMs - raw.measuredMs > GNSS_PRIORITY_MS ||
+            raw.accuracy <= 0.0 ||
+            raw.accuracy > MAX_WEAK_NETWORK_ACCURACY_METERS ||
+            fusion.router.hasIndependentSpeed(nowMs)
+        ) {
+            return null
+        }
+        val gnss = lastGnssPoint
+        if (gnss != null) {
+            val gap = raw.measuredMs - gnss.measuredMs
+            if (gap < GNSS_PRIORITY_MS ||
+                GeoMath.distanceMeters(gnss.latitude, gnss.longitude, raw.latitude, raw.longitude) >
+                maxSpeedMetersPerSecond * gap / 1000.0 + gnss.accuracy + raw.accuracy
+            ) {
+                return null
+            }
+        }
+        var walkDelta = 0.0
+        val gait = fusion.walkingEstimate(nowMs)
+        if (gait != null || isEstimatingWalk) {
+            walkDelta += flushWalkingDistance(nowMs, force = true)
+        }
+        val preview = !hasValidFix &&
+            (gnss == null || raw.measuredMs - gnss.measuredMs >= NETWORK_FIX_TIMEOUT_MS) &&
+            allowNetworkStartPreview()
+        val walkReanchor = gnss != null && raw.measuredMs - gnss.measuredMs >= NETWORK_FIX_TIMEOUT_MS &&
+            (gait != null || isEstimatingWalk) && !fusion.core.isQuiet(nowMs)
+        val update = filter.evaluate(
+            point = raw,
+            quiet = gait == null && fusion.core.isQuiet(nowMs),
+            maxSpeed = maxSpeedMetersPerSecond,
+            allowStartPreview = preview,
+            allowWalkReanchor = walkReanchor,
+        ) ?: return if (walkDelta > 0.0) {
+            FusedFixResult(
+                mapFix = mapFix,
+                speedAvailable = speedAvailable,
+                walkingDistanceDeltaMeters = walkDelta,
+            )
+        } else {
+            null
+        }
+        val point = update.point
+        val walkingPoint = update.walkingPathAdvanced
+        val switchingFromGnss = !networkActive && gnss != null && !walkingPoint
+        if (!networkActive) {
+            if (gnss != null && raw.measuredMs - gnss.measuredMs < NETWORK_FIX_TIMEOUT_MS &&
+                update.speedMps == 0.0
+            ) {
+                return if (walkDelta > 0.0) {
+                    FusedFixResult(
+                        mapFix = mapFix,
+                        speedAvailable = speedAvailable,
+                        walkingDistanceDeltaMeters = walkDelta,
+                    )
+                } else {
+                    null
+                }
+            }
+            kalman.reset()
+            kalmanRejectStreak = 0
+            walkDispStreak = 0
+            positionSpeed.reset()
+            lastRawLat = Double.NaN
+            lastRawLng = Double.NaN
+            lastAcceptedLat = Double.NaN
+            lastAcceptedLng = Double.NaN
+            recentDisplacementMeters = null
+            lastDistanceAnchorLat = Double.NaN
+            lastDistanceAnchorLng = Double.NaN
+            stationarySinceMs = -1L
+            stationaryAnchorLat = Double.NaN
+            stationaryAnchorLng = Double.NaN
+            networkActive = true
+        }
+        val leavingGait = isEstimatingWalk && gait == null &&
+            nowMs - lastEstimatedMs > DISTANCE_SOURCE_HOLD_MS
+        if (leavingGait) {
+            walkDelta += flushWalkingDistance(nowMs, force = true)
+            lastEstimatedMs = -1L
+        }
+        if (switchingFromGnss || leavingGait) {
+            filter.resetDistance()
+        }
+        val advanced = walkingPoint || (!switchingFromGnss && update.advanceMeters > 0.0)
+        val distance = if (advanced && !leavingGait && !isEstimatingWalk && gait == null) {
+            update.advanceMeters
+        } else {
+            0.0
+        }
+        val startsSegment = (switchingFromGnss || update.reanchored) && (
+            !lastTrackPointLat.isFinite() ||
+                GeoMath.distanceMeters(lastTrackPointLat, lastTrackPointLng, point.latitude, point.longitude) >
+                SPATIAL_SEGMENT_BREAK_METERS
+            )
+        if (switchingFromGnss || update.reanchored || advanced) {
+            lastTrackPointLat = point.latitude
+            lastTrackPointLng = point.longitude
+        }
+        lastAcceptedMonoMs = point.measuredMs
+        hasValidFix = true
+        networkSpeedMps = update.speedMps
+        val speed = networkDisplaySpeed(nowMs)
+        lastEmittedSpeedMps = speed
+        val availChanged = updateSpeedAvailable(true)
+        val trackFix = FusedTrackFix(
+            timestampMillis = if (fix.wallTimeMs > 0L) fix.wallTimeMs else point.measuredMs,
+            measuredMonoMs = point.measuredMs,
+            latitude = point.latitude,
+            longitude = point.longitude,
+            altitudeMeters = Double.NaN,
+            speedMetersPerSecond = speed,
+            distanceDeltaMeters = distance,
+            startsSegment = startsSegment,
+            bearingDegrees = -1.0,
+            hasDirectionFix = false,
+            horizontalAccuracyMeters = point.accuracy,
+            verticalAccuracyMeters = -1.0,
+            speedAccuracyMetersPerSecond = -1.0,
+            tier = LocationTierRouter.classify(point.accuracy),
+            confirmedOutdoorStart = false,
+            isNetworkSource = true,
+            networkPathAdvanced = advanced,
+            weakNetworkSignal = point.accuracy > MAX_NORMAL_NETWORK_ACCURACY_METERS,
+        )
+        return FusedFixResult(
+            trackFix = trackFix,
+            mapFix = mapFix,
+            displaySpeedMps = speed,
+            speedAvailable = speedAvailable,
+            speedAvailabilityChanged = availChanged,
+            walkingDistanceDeltaMeters = walkDelta,
+            isNetworkSpeedEstimate = true,
         )
     }
 
@@ -748,13 +991,22 @@ public class FusedSpeedTrackPipeline(
             return 0.0
         }
         val delta = fusion.takeWalkingMeters()
-        return if (delta.isFinite() && delta > 0.0) delta else 0.0
+        if (delta.isFinite() && delta > 0.0) {
+            networkFilter?.addWalkingDistance(delta)
+            return delta
+        }
+        return 0.0
     }
 
     private companion object {
         private const val DEFAULT_MAX_SPEED_MPS = 150.0
         private const val DEFAULT_MAX_MAP_ACCURACY_METERS = 1000.0
         private const val DEFAULT_FIX_TIMEOUT_MS = 15_000L
+        private const val GNSS_PRIORITY_MS = 5_000L
+        private const val NETWORK_SPEED_TTL_MS = 4_000L
+        private const val NETWORK_FIX_TIMEOUT_MS = 30_000L
+        private const val MAX_NORMAL_NETWORK_ACCURACY_METERS = 30.0
+        private const val MAX_WEAK_NETWORK_ACCURACY_METERS = 40.0
         private const val REACQUIRE_AFTER_MS = 10_000L
         private const val SPEED_PUBLISH_INTERVAL_MS = 100L
         private const val DISTANCE_SOURCE_HOLD_MS = 2_500L

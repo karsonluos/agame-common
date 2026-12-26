@@ -7,6 +7,7 @@ import com.robining.games.trajectory.speed.FusedSpeedTrackPipeline
 import com.robining.games.trajectory.speed.HybridLiveSpeedController
 import com.robining.games.trajectory.speed.LocationTier
 import com.robining.games.trajectory.speed.LocationTierRouter
+import com.robining.games.trajectory.speed.NetworkTrackFilter
 import com.robining.games.trajectory.speed.PositionSpeedEstimator
 import com.robining.games.trajectory.speed.RoutedMapFix
 import com.robining.games.trajectory.speed.SpeedFusionEngine
@@ -15,6 +16,7 @@ import com.robining.games.trajectory.speed.SpeedObservationSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
@@ -482,5 +484,127 @@ class SpeedFusionEngineTest {
         // Real braking stop (small displacement 0.6m + 0.0 m/s) must drop immediately
         core.onLocation(SpeedObservation(0.0, 0.30, 5_000_000_000L, SpeedObservationSource.GNSS), 5_000L, 0.6, 4.7)
         assertTrue("Real stop with <1.8m displacement must drop promptly", (core.speedForDisplay(5_000L) ?: 9.0) < 1.2)
+    }
+
+    @Test
+    fun networkTrackFilterEnforces40mTieredIsolationNormalSlackAndAntiDrift() {
+        fun netFix(meters: Double, acc: Double, tMs: Long): RoutedMapFix =
+            RoutedMapFix(30.0 + meters / 111195.0, 104.0, acc, tMs, isNetwork = true)
+
+        // 1) (30, 40] weak network fixes with real walking evidence advance geometry only, never >40m
+        val filter = NetworkTrackFilter()
+        assertNull(filter.evaluate(netFix(0.0, 35.0, 1_000L), false, 150.0, allowStartPreview = true))
+        val preview = filter.evaluate(netFix(0.0, 14.0, 2_000L), true, 150.0, allowStartPreview = true)
+        assertEquals(true, preview?.reanchored)
+
+        var meters = 0.0
+        var t = 2_000L
+        for (acc in doubleArrayOf(30.01, 35.0, 40.0)) {
+            t += 15_000L
+            meters += 12.0
+            filter.addWalkingDistance(14.0)
+            val upd = filter.evaluate(netFix(meters, acc, t), false, 150.0)
+            assertEquals("Weak acc=$acc should pass with gait", true, upd?.walkingPathAdvanced)
+            assertEquals(0.0, upd?.advanceMeters ?: -1.0, 1e-6)
+            assertEquals(0.0, upd?.speedMps ?: -1.0, 1e-6)
+            assertEquals(false, upd?.reanchored)
+        }
+        for (acc in doubleArrayOf(40.01, 41.7, 50.0, 80.0)) {
+            t += 15_000L
+            meters += 12.0
+            filter.addWalkingDistance(15.0)
+            assertNull("acc=$acc must be rejected", filter.evaluate(netFix(meters, acc, t), false, 150.0))
+        }
+
+        // 2) Normal (<=30m) walking point gets min(10, acc*0.4) slack while weak (>30m) stays at strict 5m
+        val normalSlack = NetworkTrackFilter()
+        normalSlack.evaluate(netFix(0.0, 15.0, 1_000L), true, 150.0, allowStartPreview = true)
+        normalSlack.addWalkingDistance(11.7)
+        assertEquals(
+            true,
+            normalSlack.evaluate(netFix(19.9, 26.2, 20_000L), false, 150.0)?.walkingPathAdvanced,
+        )
+        val weakStrict = NetworkTrackFilter()
+        weakStrict.evaluate(netFix(0.0, 15.0, 1_000L), true, 150.0, allowStartPreview = true)
+        weakStrict.addWalkingDistance(11.7)
+        assertNull(weakStrict.evaluate(netFix(19.9, 36.0, 20_000L), false, 150.0))
+
+        // 3) Weak walking points must NOT pollute normal samples/last/anchor
+        val iso = NetworkTrackFilter()
+        iso.evaluate(netFix(0.0, 14.0, 1_000L), true, 150.0, allowStartPreview = true)
+        iso.addWalkingDistance(15.0)
+        assertEquals(true, iso.evaluate(netFix(14.0, 38.0, 12_000L), false, 150.0)?.walkingPathAdvanced)
+        val after = iso.evaluate(netFix(1.0, 14.0, 14_000L), false, 150.0)
+        assertEquals(0.0, after?.speedMps ?: 0.0, 1e-6)
+        assertEquals(0.0, after?.advanceMeters ?: 0.0, 1e-6)
+
+        // 4) 41-frame continuous unidirectional drift at 35m / 40m / 41.7m without gait -> 0 distance, 0 speed
+        for (acc in doubleArrayOf(35.0, 40.0, 41.7)) {
+            val drift = NetworkTrackFilter()
+            for (i in 0..40) {
+                val m = i * 1.4 - 28.0
+                assertNull(drift.evaluate(netFix(m, acc, (i + 1) * 1_000L), false, 150.0))
+            }
+        }
+
+        // 5) Stationary jumps & reset / timeout clear gait evidence
+        val jump = NetworkTrackFilter()
+        jump.evaluate(netFix(0.0, 14.0, 1_000L), true, 150.0, allowStartPreview = true)
+        for (i in 2..30) {
+            val jm = if (i % 2 == 0) 18.0 else 0.0
+            assertNull(jump.evaluate(netFix(jm, 38.0, i * 1_000L), i % 3 == 0, 150.0))
+        }
+        jump.addWalkingDistance(15.0)
+        jump.reset()
+        assertNull(jump.evaluate(netFix(12.0, 35.0, 40_000L), false, 150.0))
+    }
+
+    @Test
+    fun fusedPipelineNetworkTrackingPreFlushesGaitCapsWeakSignalAndPreventsDoubleDistance() {
+        var previewAllowed = true
+        val pipeline = FusedSpeedTrackPipeline(
+            maxSpeedMetersPerSecond = 150.0,
+            enableVerticalGait = true,
+            enableNetworkTracking = true,
+            allowNetworkStartPreview = { previewAllowed },
+        )
+        fun rawNet(meters: Double, acc: Double, tMs: Long): FusedRawFix = FusedRawFix(
+            latitude = 30.0 + meters / 111195.0,
+            longitude = 104.0,
+            accuracyMeters = acc,
+            measuredMonoMs = tMs,
+            receivedMonoMs = tMs,
+            wallTimeMs = tMs,
+            isNetworkSource = true,
+        )
+        // Fresh <=15m preview accepted before recording
+        val p0 = pipeline.processFix(rawNet(0.0, 14.0, 1_000L))
+        assertEquals(true, p0.trackFix?.isNetworkSource)
+        assertEquals(false, p0.trackFix?.weakNetworkSignal)
+        assertEquals(true, p0.isNetworkSpeedEstimate)
+
+        // Start recording -> resetDistanceAnchor preserves preview anchor, walk ~12s
+        previewAllowed = false
+        pipeline.resetDistanceAnchor(waitForFix = false)
+        var walkMeters = 0.0
+        for (t in 1_020L..13_000L step 20L) {
+            pipeline.onRotation(t, 0.0, 0.0, 0.0, 1.0)
+            val ax = 1.2 * Math.cos(2.0 * Math.PI * 0.95 * t / 1000.0)
+            val az = 2.8 * Math.sin(2.0 * Math.PI * 1.9 * t / 1000.0)
+            pipeline.onLinear(t, ax, 0.2, az)
+            walkMeters += pipeline.onMotion(t, ax, Math.abs(ax)).walkingDistanceDeltaMeters
+        }
+        // Weak 36m fix accepted with gait, zero distance delta (no double counting), weakNetworkSignal = true
+        val weakRes = pipeline.processFix(rawNet(12.0, 36.0, 13_020L))
+        walkMeters += weakRes.walkingDistanceDeltaMeters
+        assertTrue("Expected gait walking distance > 8m, got $walkMeters", walkMeters > 8.0)
+        assertEquals(true, weakRes.trackFix?.networkPathAdvanced)
+        assertEquals(0.0, weakRes.trackFix?.distanceDeltaMeters ?: -1.0, 1e-6)
+        assertEquals(true, weakRes.trackFix?.weakNetworkSignal)
+        assertEquals(true, weakRes.isNetworkSpeedEstimate)
+
+        // >40m fix rejected
+        val rejRes = pipeline.processFix(rawNet(24.0, 41.7, 25_000L))
+        assertNull(rejRes.trackFix)
     }
 }

@@ -12,7 +12,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
+import java.io.FileInputStream
 import java.util.Locale
+import java.util.zip.GZIPInputStream
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -357,11 +359,17 @@ class SpeedDatasetBenchmarkTest {
      */
     private class NewSpeedFusionPipeline(
         vehicleTrip: Boolean = false,
+        private val enableNetworkTracking: Boolean = false,
+        allowNetworkStartPreview: () -> Boolean = { false },
     ) : SpeedPipelineAdapter {
-        override val name: String = "Android New (Production FusedSpeedTrackPipeline)"
+        override val name: String =
+            if (enableNetworkTracking) "Android New (FusedSpeedTrackPipeline + NetworkTracking 40m)"
+            else "Android New (Production FusedSpeedTrackPipeline)"
         private val pipeline = FusedSpeedTrackPipeline(
             maxSpeedMetersPerSecond = 150.0,
             enableVerticalGait = !vehicleTrip,
+            enableNetworkTracking = enableNetworkTracking,
+            allowNetworkStartPreview = allowNetworkStartPreview,
         )
         private val imu = VirtualImuProjector()
         private var gravReady = false
@@ -370,6 +378,28 @@ class SpeedDatasetBenchmarkTest {
         private var trackDist = 0.0
         private var walkDist = 0.0
         private var fixCount = 0
+        var segmentBreaks: Int = 0
+            private set
+        var trackPeakKmh: Double = 0.0
+            private set
+        private var hasStartPoint: Boolean = false
+        val distinctTrackCoords: LinkedHashSet<String> = LinkedHashSet()
+
+        fun beginRecording(nowMs: Long) {
+            pipeline.settleWalkingDistance(nowMs)
+            pipeline.resetDistanceAnchor(waitForFix = false)
+            trackDist = 0.0
+            walkDist = 0.0
+            fixCount = 0
+            segmentBreaks = 0
+            trackPeakKmh = 0.0
+            hasStartPoint = false
+            distinctTrackCoords.clear()
+        }
+
+        fun finishRecording(nowMs: Long) {
+            walkDist += pipeline.settleWalkingDistance(nowMs)
+        }
 
         override fun onRotation(tMs: Long, x: Double, y: Double, z: Double, w: Double) {
             val qw = if (w.isFinite()) w else sqrt(max(0.0, 1.0 - x * x - y * y - z * z))
@@ -422,9 +452,18 @@ class SpeedDatasetBenchmarkTest {
             tf.suggestedTravelDirectionRadians?.let { rad ->
                 imu.updateTravelDirection((Math.toDegrees(rad) + 360.0) % 360.0, ev.t)
             }
-            if (tf.distanceDeltaMeters > 0.0) {
+            if (tf.distanceDeltaMeters > 0.0 || tf.networkPathAdvanced || tf.walkingPathAdvanced) {
                 trackDist += tf.distanceDeltaMeters
+                if (hasStartPoint && tf.startsSegment) segmentBreaks++
+                hasStartPoint = true
                 fixCount++
+                distinctTrackCoords.add(String.format(Locale.US, "%.6f,%.6f", tf.latitude, tf.longitude))
+            } else if (!hasStartPoint && !tf.weakNetworkSignal && (tf.confirmedOutdoorStart || tf.isNetworkSource)) {
+                hasStartPoint = true
+                distinctTrackCoords.add(String.format(Locale.US, "%.6f,%.6f", tf.latitude, tf.longitude))
+            }
+            if (!tf.isNetworkSource && tf.speedMetersPerSecond.isFinite()) {
+                trackPeakKmh = max(trackPeakKmh, tf.speedMetersPerSecond * 3.6)
             }
         }
 
@@ -483,6 +522,256 @@ class SpeedDatasetBenchmarkTest {
         assertTrue("Tier A hold-out meanRMSE should be <= 0.72 m/s, got $holdoutRmse", holdoutRmse <= 0.72)
         assertTrue("Moto 50Hz vibration must have 0 false distance, got ${motoVib.totalDist}", motoVib.totalDist == 0.0)
         assertTrue("Huawei live03 81km/h spike must be suppressed <= 6 km/h, got ${hwLive03.peakKmh}", hwLive03.peakKmh <= 6.0)
+    }
+
+    @Test
+    fun verifyNetworkTrackingEnabledOn85RealDatasetsAndFieldLogs() {
+        val configured = System.getProperty("speed.datasets.dir")?.takeIf { it.isNotBlank() }
+            ?: System.getenv("SPEED_DATASETS_DIR")?.takeIf { it.isNotBlank() }
+        val datasetsRoot = File(configured ?: "../../Speedometer/验证产物/speed-datasets").canonicalFile
+        assumeTrue("External speed-datasets directory not present at ${datasetsRoot.absolutePath}", datasetsRoot.isDirectory)
+        val catalog = buildCatalog(datasetsRoot)
+        assumeTrue("Missing dataset files", catalog.all { it.file.isFile })
+
+        // 1) All 78 core real-phone / vehicle / moto / SHL / IPIN datasets with enableNetworkTracking = true
+        val baseline = runSuite(catalog) { spec -> NewSpeedFusionPipeline(vehicleTrip = spec.vehicleTrip, enableNetworkTracking = false) }
+        val netEnabled = runSuite(catalog) { spec -> NewSpeedFusionPipeline(vehicleTrip = spec.vehicleTrip, enableNetworkTracking = true) }
+        printSummary("AFTER (NetworkTracking 40m ON) — 78 份核心基准集", netEnabled)
+
+        var diffCount = 0
+        for (i in catalog.indices) {
+            val a = baseline[i]
+            val b = netEnabled[i]
+            val rmseDiff = if (a.rmse != null && b.rmse != null) abs(a.rmse - b.rmse) else 0.0
+            val distDiff = abs(a.totalDist - b.totalDist)
+            if (rmseDiff > 1e-6 || distDiff > 1e-4 || a.fixes != b.fixes) {
+                diffCount++
+                println(
+                    String.format(
+                        Locale.US,
+                        "  [NET_DIFF] %-18s rmse: %s -> %s | dist: %.2f -> %.2f | fixes: %d -> %d | peak: %.1f -> %.1f",
+                        a.spec.id, a.rmse, b.rmse, a.totalDist, b.totalDist, a.fixes, b.fixes, a.peakKmh, b.peakKmh,
+                    )
+                )
+            }
+        }
+        println("78 份核心基准集 enableNetworkTracking=true vs false 差异份数: $diffCount / ${catalog.size}")
+
+        val tierAMoving = netEnabled.filter { it.spec.tier == "A_INDEP" && !it.spec.stationary && it.rmse != null && it.cov >= 0.6 }
+        val tierAMeanRmse = tierAMoving.mapNotNull { it.rmse }.average()
+        val tierAStationary = netEnabled.filter { it.spec.tier == "A_INDEP" && it.spec.stationary && it.rmse != null }
+        val tierAStatRmse = tierAStationary.mapNotNull { it.rmse }.average()
+        val tierAHoldout = netEnabled.filter { it.spec.holdout && it.spec.tier == "A_INDEP" && !it.spec.stationary && it.rmse != null && it.cov >= 0.6 }
+        val holdoutRmse = tierAHoldout.mapNotNull { it.rmse }.average()
+        val motoVib = netEnabled.first { it.spec.id == "moto_vib" }
+        val hwLive03 = netEnabled.first { it.spec.id == "hw_live03" }
+        assertTrue("NET ON Tier A moving meanRMSE <= 0.85, got $tierAMeanRmse", tierAMeanRmse <= 0.85)
+        assertTrue("NET ON Tier A stationary meanRMSE <= 0.005, got $tierAStatRmse", tierAStatRmse <= 0.005)
+        assertTrue("NET ON Tier A holdout meanRMSE <= 0.72, got $holdoutRmse", holdoutRmse <= 0.72)
+        assertTrue("NET ON moto_vib totalDist == 0, got ${motoVib.totalDist}", motoVib.totalDist == 0.0)
+        assertTrue("NET ON hw_live03 peakKmh <= 6.0, got ${hwLive03.peakKmh}", hwLive03.peakKmh <= 6.0)
+
+        // 2) 6 Huawei real field logs (52-min walk, 4 indoor multipath/stand-up blind logs, 75-min walk)
+        val fieldDir = File(datasetsRoot, "field_logs_real")
+        var fieldPassed = 0
+
+        @Suppress("UNCHECKED_CAST")
+        fun runJsonlFieldLog(
+            file: File,
+            windowStartMs: Long = 0L,
+            windowEndMs: Long = Long.MAX_VALUE,
+            fixZeroAlt: Boolean = false,
+        ): Pair<NewSpeedFusionPipeline, Double> {
+            val pipe = NewSpeedFusionPipeline(vehicleTrip = false, enableNetworkTracking = true)
+            var t0: Long? = null
+            var lastT = -1L
+            var windowPeakKmh = 0.0
+            file.bufferedReader().useLines { lines ->
+                for (line in lines) {
+                    val trimmed = line.trim()
+                    if (trimmed.isEmpty()) continue
+                    val o = try { MiniJson.parse(trimmed) as? Map<String, Any?> } catch (_: Exception) { null } ?: continue
+                    val type = o["type"] as? String ?: continue
+                    if (type != "fix" && type != "rot" && type != "lin" && type != "acc") continue
+                    val rawT = (o["t"] as? Number)?.toLong() ?: continue
+                    val baseT = t0 ?: rawT.also { t0 = it }
+                    val t = rawT - baseT
+                    if (lastT >= 0L && t > lastT) {
+                        var cur = lastT
+                        while (cur < t) {
+                            cur = min(t, cur + 200L)
+                            pipe.advance(cur)
+                        }
+                    }
+                    pipe.advance(t)
+                    when (type) {
+                        "rot" -> pipe.onRotation(
+                            t,
+                            (o["x"] as? Number)?.toDouble() ?: Double.NaN,
+                            (o["y"] as? Number)?.toDouble() ?: Double.NaN,
+                            (o["z"] as? Number)?.toDouble() ?: Double.NaN,
+                            (o["w"] as? Number)?.toDouble() ?: Double.NaN,
+                        )
+                        "lin" -> pipe.onLinear(
+                            t,
+                            (o["x"] as? Number)?.toDouble() ?: Double.NaN,
+                            (o["y"] as? Number)?.toDouble() ?: Double.NaN,
+                            (o["z"] as? Number)?.toDouble() ?: Double.NaN,
+                        )
+                        "acc" -> pipe.onAccel(
+                            t,
+                            (o["x"] as? Number)?.toDouble() ?: Double.NaN,
+                            (o["y"] as? Number)?.toDouble() ?: Double.NaN,
+                            (o["z"] as? Number)?.toDouble() ?: Double.NaN,
+                        )
+                        "fix" -> {
+                            val altRaw = (o["alt"] as? Number)?.toDouble() ?: 0.0
+                            val altVal = if (fixZeroAlt && (altRaw == 0.0 || altRaw == -1.0)) 99999999.0 else altRaw
+                            val measuredRaw = (o["measured"] as? Number)?.toLong()
+                            val measured = measuredRaw?.let { max(0L, it - baseT) } ?: t
+                            pipe.onFix(
+                                ReplayEvent(
+                                    t = t,
+                                    type = "fix",
+                                    measured = measured,
+                                    lat = (o["lat"] as? Number)?.toDouble() ?: Double.NaN,
+                                    lng = (o["lng"] as? Number)?.toDouble() ?: Double.NaN,
+                                    alt = altVal,
+                                    acc = (o["acc"] as? Number)?.toDouble() ?: Double.NaN,
+                                    speed = (o["spd"] as? Number)?.toDouble() ?: -1.0,
+                                    speedAcc = (o["sAcc"] as? Number)?.toDouble() ?: -1.0,
+                                    direction = (o["dir"] as? Number)?.toDouble() ?: -1.0,
+                                    network = (o["net"] as? Boolean) == true,
+                                    x = Double.NaN, y = Double.NaN, z = Double.NaN, w = Double.NaN,
+                                )
+                            )
+                        }
+                    }
+                    if (t in windowStartMs..windowEndMs) {
+                        windowPeakKmh = max(windowPeakKmh, pipe.displaySpeed(t) * 3.6)
+                    }
+                    lastT = t
+                }
+            }
+            pipe.finishRecording(max(0L, lastT))
+            return pipe to windowPeakKmh
+        }
+
+        val walk52 = File(fieldDir, "field_20261219_100519.jsonl")
+        if (walk52.isFile) {
+            val (p, highKneeKmh) = runJsonlFieldLog(walk52, windowStartMs = 506_000L, windowEndMs = 517_000L)
+            assertTrue("52-min high-knees false speed: $highKneeKmh", highKneeKmh <= 0.5)
+            assertTrue("52-min segment breaks: ${p.segmentBreaks}", p.segmentBreaks <= 4)
+            assertTrue("52-min distance: ${p.totalDistanceMeters()}", p.totalDistanceMeters() >= 1950.0)
+            fieldPassed++
+            println(String.format(Locale.US, "  [FIELD] 52分钟户外实录: 高抬腿峰值=%.2fkm/h | 断段=%d | 轨点=%d | 总距=%.1fm", highKneeKmh, p.segmentBreaks, p.trackFixCount(), p.totalDistanceMeters()))
+        }
+
+        data class BlindSpec(val file: String, val label: String, val winStart: Long, val maxKmh: Double, val maxDist: Double)
+        val blinds = listOf(
+            BlindSpec("field_20261219_153405.jsonl", "桌放零位移", 0L, 0.1, 0.1),
+            BlindSpec("field_20261219_154830.jsonl", "多径狂飙(t>=30s)", 30_000L, 0.1, 1.0),
+            BlindSpec("field_20261219_155503.jsonl", "桌放+持机站起", 0L, 0.1, 0.1),
+            BlindSpec("field_20261219_160547.jsonl", "持机晃动+漂移锚点", 0L, 0.1, 0.1),
+        )
+        for (b in blinds) {
+            val f = File(fieldDir, b.file)
+            if (!f.isFile) continue
+            val (p, peakKmh) = runJsonlFieldLog(f, windowStartMs = b.winStart)
+            assertTrue("${b.label} peakKmh=$peakKmh > ${b.maxKmh}", peakKmh <= b.maxKmh)
+            assertTrue("${b.label} dist=${p.totalDistanceMeters()} > ${b.maxDist}", p.totalDistanceMeters() <= b.maxDist)
+            fieldPassed++
+            println(String.format(Locale.US, "  [FIELD] %-18s 峰值=%.2fkm/h | 总距=%.2fm", b.label, peakKmh, p.totalDistanceMeters()))
+        }
+
+        val walk75 = File(fieldDir, "field_20261219_180956.jsonl")
+        if (walk75.isFile) {
+            val (p, dispPeakKmh) = runJsonlFieldLog(walk75, fixZeroAlt = true)
+            assertTrue("75-min trackPeakKmh=${p.trackPeakKmh} > 7.0", p.trackPeakKmh <= 7.0)
+            assertTrue("75-min segBreaks=${p.segmentBreaks} > 1", p.segmentBreaks <= 1)
+            assertTrue("75-min dist=${p.totalDistanceMeters()} < 1580", p.totalDistanceMeters() >= 1580.0)
+            fieldPassed++
+            println(String.format(Locale.US, "  [FIELD] 75分钟户外实录: 轨迹峰值=%.2fkm/h | 显示峰值=%.2fkm/h | 断段=%d | 轨点=%d | 总距=%.1fm", p.trackPeakKmh, dispPeakKmh, p.segmentBreaks, p.trackFixCount(), p.totalDistanceMeters()))
+        }
+
+        // 3) Real indoor Wi-Fi walk recording (wifi-loop-1224/events.json.gz)
+        val wifiLoopGz = File(datasetsRoot.parentFile.parentFile, "SpeedometerHarmony/.local-recordings/wifi-loop-1224/events.json.gz")
+        var wifiChecked = 0
+        if (wifiLoopGz.isFile) {
+            val jsonText = GZIPInputStream(FileInputStream(wifiLoopGz)).bufferedReader().use { it.readText() }
+            @Suppress("UNCHECKED_CAST")
+            val evs = MiniJson.parse(jsonText) as List<Map<String, Any?>>
+            var isRecording = false
+            val pipe = NewSpeedFusionPipeline(
+                vehicleTrip = false,
+                enableNetworkTracking = true,
+                allowNetworkStartPreview = { !isRecording },
+            )
+            var lastT = -1L
+            var peakKmh = 0.0
+            for (m in evs) {
+                val type = m["type"] as? String ?: continue
+                val t = (m["t"] as? Number)?.toLong() ?: continue
+                if (lastT >= 0L && t > lastT) {
+                    var cur = lastT
+                    while (cur < t) {
+                        cur = min(t, cur + 200L)
+                        pipe.advance(cur)
+                    }
+                }
+                pipe.advance(t)
+                when (type) {
+                    "rec_begin" -> {
+                        isRecording = true
+                        pipe.beginRecording(t)
+                    }
+                    "finish" -> {
+                        pipe.finishRecording(t)
+                        isRecording = false
+                    }
+                    "rotation" -> pipe.onRotation(
+                        t,
+                        (m["x"] as Number).toDouble(),
+                        (m["y"] as Number).toDouble(),
+                        (m["z"] as Number).toDouble(),
+                        (m["w"] as Number).toDouble(),
+                    )
+                    "linear" -> pipe.onLinear(
+                        t,
+                        (m["x"] as Number).toDouble(),
+                        (m["y"] as Number).toDouble(),
+                        (m["z"] as Number).toDouble(),
+                    )
+                    "fix" -> pipe.onFix(
+                        ReplayEvent(
+                            t = t,
+                            type = "fix",
+                            measured = (m["measured"] as? Number)?.toLong() ?: t,
+                            lat = (m["lat"] as Number).toDouble(),
+                            lng = (m["lng"] as Number).toDouble(),
+                            alt = 0.0,
+                            acc = (m["accuracy"] as Number).toDouble(),
+                            speed = (m["speed"] as? Number)?.toDouble() ?: -1.0,
+                            speedAcc = (m["speedAccuracy"] as? Number)?.toDouble() ?: -1.0,
+                            direction = -1.0,
+                            network = (m["network"] as? Boolean) == true,
+                            x = Double.NaN, y = Double.NaN, z = Double.NaN, w = Double.NaN,
+                        )
+                    )
+                }
+                if (isRecording) peakKmh = max(peakKmh, pipe.displaySpeed(t) * 3.6)
+                lastT = t
+            }
+            assertTrue("wifi-loop-1224 totalDist should be in [65, 90]m, got ${pipe.totalDistanceMeters()}", pipe.totalDistanceMeters() in 65.0..90.0)
+            assertTrue("wifi-loop-1224 trackDist should be 0 (no double count), got ${pipe.trackDistanceMeters()}", pipe.trackDistanceMeters() == 0.0)
+            assertTrue("wifi-loop-1224 peakKmh should be <= 8 km/h, got $peakKmh", peakKmh <= 8.0)
+            wifiChecked = 1
+            println(String.format(Locale.US, "  [WIFI]  wifi-loop-1224: 步态总距=%.2fm | 轨迹附加距=%.2fm | 不同轨点=%d | 峰值=%.2fkm/h", pipe.totalDistanceMeters(), pipe.trackDistanceMeters(), pipe.distinctTrackCoords.size, peakKmh))
+        }
+
+        val total = catalog.size + fieldPassed + wifiChecked
+        println("=== Android FusedSpeedTrackPipeline(enableNetworkTracking=true) 全量实测汇总: $total 份全部通过 ===")
+        assertTrue("Expected >= 84 datasets executed, got $total", total >= 84)
     }
 
     private fun buildCatalog(root: File): List<DatasetSpec> {

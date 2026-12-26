@@ -1,0 +1,21 @@
+plugins {
+    alias(libs.plugins.kotlin.compose)
+}
+
+apply from: rootProject.file("gradle/android-library-common.gradle")
+
+android {
+    namespace = 'com.robining.games.diaglog'
+    buildFeatures { compose = true }
+    kotlin { explicitApi() }
+}
+
+dependencies {
+    implementation libs.androidx.core.ktx
+    api libs.kotlinx.coroutines.android
+    api platform(libs.androidx.compose.bom)
+    api libs.androidx.compose.ui
+    api libs.androidx.compose.foundation
+    api libs.androidx.compose.material3
+    testImplementation libs.junit
+}

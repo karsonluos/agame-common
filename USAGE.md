@@ -1,6 +1,6 @@
 # `agame-common` 使用说明文档
 
-> 当前版本：`v2.29.8` · 坐标分组：`com.github.karsonluos.agame-common`
+> 当前版本：`v2.29.10` · 坐标分组：`com.github.karsonluos.agame-common`
 
 `agame-common` 是一套按能力域拆分的 Android / Kotlin 公共 SDK 集合，采用 **「契约模块（`i*`）+ 厂商实现模块 + 纯 JVM 算法模块」** 的解耦架构：
 
@@ -52,7 +52,7 @@ dependencyResolutionManagement {
 
 ## 2. 模块总览与坐标一览
 
-所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.29.8`）：
+所有模块统一使用 `com.github.karsonluos.agame-common:<artifactId>:<version>`（如 `v2.29.10`）：
 
 | 能力域 | Gradle 模块 | Maven `artifactId` | `minSdk` | 自动传递契约 (`api`) | SPI `adapterId` | 说明 |
 |---|---|---|---|---|---|---|
@@ -62,9 +62,16 @@ dependencyResolutionManagement {
 | 广告 UI | `:adsui` | `adsui` | 23 | Compose UI、Foundation | — | `BannerAdPageHost`、`InlineBanner`、`bannerHeightDp` |
 | 广告实现 | `:admob_next_gen` | `admob-next-gen` | **24** | `:iads` | — | Google GMA Next-Gen SDK 实现（推荐新项目使用） |
 | 广告实现 | `:ads_admob` | `ads-admob` | 23 | `:iads` | — | 传统 Google Mobile Ads (AdMob) SDK 实现 |
+| 广告实现 | `:ads_gromore` | `ads-gromore` | **24** | `:iads` | — | 穿山甲融合 SDK（GroMore `7.9.2.3`，支持聚合与两段式合规初始化；需配字节 Maven 仓） |
+| 广告实现 | `:ads_ylh` | `ads-ylh` | 23 | `:iads` | — | 优量汇（腾讯营销联盟 / GDT `4.701.1571`，支持两段式合规初始化，内置 `GDTFileProvider`） |
 | 支付 | `:ipay` | `ipay` | 23 | AppCompat、Lifecycle、Coroutines Android | — | PaywallSession、PaywallPrice、支付统一契约（`IPay` / `IPayManager` / `PayOffer` / `PayToken` / `NonConsumableEntitlementManager`） |
 | 支付实现 | `:gpay` | `gpay` | 23 | `:ipay` | — | Google Play Billing 实现（自动注册到 `IPayManager`） |
-| 轨迹算法 | `:trajectory` | `trajectory` | JVM | — | — | 纯 Kotlin/JVM 轨迹滤波（`TrajectoryProcessor`）、固定滞后实时 RTS 纠偏窗（`FixedLagTrajectoryWindow`）、步数-GNSS 互补测距（`StepDistanceFuser`）、全链路融合管线（`FusedSpeedTrackPipeline`）、混合测速控制器（`HybridLiveSpeedController`）、组合测速核（`SpeedFusionEngine` / `CoreSpeedProcessor` / `PositionSpeedEstimator` / `LocationTierRouter` / `VerticalGaitDetector`）、`LiveSpeedProcessor`、后处理、几何平滑、坐标投影与格式化（`UtmProjection` / `MgrsProjection` / `CoordinateFormatter`）、日出日落（`SolarTimes`）、渐变配色与多格式导出（`TrackExporter`：CSV/NMEA/GPX/KML/KMZ） |
+| 支付实现 | `:mipay` | `mipay` | 23 | `:ipay` | — | 小米澎湃 OS 独立 IAP 实现（`com.xiaomi.ecosys:iap:1.6.0`，自动注册到 `IPayManager`；需宿主在隐私同意后显式调用 `MiPay.onUserAgreed()`） |
+| 支付实现 | `:honorpay` | `honorpay` | 23 | `:ipay` | — | 荣耀独立 IAP 实现（`com.hihonor.mcs:iap-sdk:8.1.6.300`，支持消耗/非消耗/订阅，自动注册到 `IPayManager`） |
+| 支付实现 | `:cnpay` | `cnpay` | 23 | `:ipay` | — | 中国大陆直付（支付宝/微信）统一契约与后端订单状态机客户端（自动注册到 `IPayManager`，对接 `pay-server`） |
+| 支付渠道 | `:cnpay_alipay` | `cnpay_alipay` | 23 | `:cnpay` | — | 支付宝 App 支付渠道适配器（`com.alipay.sdk:alipaysdk-android:15.8.43`，自动注册到 `CnPayChannelRegistry`） |
+| 支付渠道 | `:cnpay_wechat` | `cnpay_wechat` | 23 | `:cnpay` | — | 微信 App 支付渠道适配器（`com.tencent.mm.opensdk:wechat-sdk-android:6.8.44`，含 `BaseWXPayEntryActivity`） |
+| 轨迹算法 | `:trajectory` | `trajectory` | JVM | — | — | 纯 Kotlin/JVM 轨迹滤波（`TrajectoryProcessor`）、固定滞后实时 RTS 纠偏窗（`FixedLagTrajectoryWindow`）、步数-GNSS 互补测距（`StepDistanceFuser`）、全链路融合管线（`FusedSpeedTrackPipeline`）、网络轨迹过滤与步态辅助重连（`NetworkTrackFilter`，30/40m 分级隔离）、混合测速控制器（`HybridLiveSpeedController`）、组合测速核（`SpeedFusionEngine` / `CoreSpeedProcessor` / `PositionSpeedEstimator` / `LocationTierRouter` / `VerticalGaitDetector`）、`LiveSpeedProcessor`、后处理、几何平滑、坐标投影与格式化（`UtmProjection` / `MgrsProjection` / `CoordinateFormatter`）、日出日落（`SolarTimes`）、渐变配色与多格式导出（`TrackExporter`：CSV/NMEA/GPX/KML/KMZ） |
 | 定位 | `:ilocation` | `ilocation` | 23 | `:trajectory` | — | 定位统一契约（`LocationModule` / `LocationProvider` / `FusedSpeedTracker` / `ImuMotionSource` / `PedometerSource`） |
 | 定位实现 | `:googlelocation` | `googlelocation` | **24** | `:ilocation` | `google-fused-android-fallback` | 原生 GPS 主源 + GMS Fused 补字段/静默升主源（避开国产 ROM `LocationManager.fused`） |
 | 定位实现 | `:mapboxlocation` | `mapboxlocation` | **24** | `:ilocation` | `mapbox-android-fused-hybrid` | 可选：Mapbox Android 原生定位主源（失败回退 `LocationManager`）+ GMS Fused 补字段/静默升主源 |
@@ -80,6 +87,8 @@ dependencyResolutionManagement {
 | 运动 UI | `:sportui` | `sportui` | 23 | `:imap` | — | 可组合深浅色运动 UI 库（SportTabBar、权限用途说明、聚合面板、分组菜单、液态玻璃、G-Force、方向卡尺、俯仰角、加速度、音乐、趋势图、地图/设置/引擎选择/离线地图/海拔查询含初始点、地点搜索/收藏点/方向引导、行程记录/列表/详情/三模式回放/循迹返航/多格式导出、语音播报、权限、关于、拍照打卡与多语言资源） |
 | 排行榜 | `:iranking` | `iranking` | 23 | — | — | 排行榜统一契约（`RankingModule` / `LeaderboardAdapter`） |
 | 排行榜实现 | `:gpgsranking` | `gpgsranking` | **24** | `:iranking` | `google-play-games` | Google Play Games Services v2 排行榜实现 |
+| 诊断日志 | `:diaglog` | `diaglog` | 23 | Coroutines Android、Compose UI、Foundation、Material3 | — | 用户手动触发的诊断日志采集、自动脱敏、本地滚动缓存、ZIP 打包与邮件/系统分享导出（`DiagLog`、`DiagLogPanel`、`DiagLogDialog`） |
+| 权益模式 | `:entitlement` | `entitlement` | 23 | Coroutines Android、Compose UI、Foundation、Material3 | — | 动态切换标准模式（跟随购买）与非标准模式（独立免会员 / 免广告开关）的控制器与 Compose 面板（`AccessModeController`、`AccessModeManager`、`AccessModePanel`、`AccessModeDialog`） |
 
 ---
 
@@ -694,7 +703,7 @@ UmpGdprManager.request(activity) { canRequestAds ->
 
 ---
 
-### 3.2 广告变现（`:iads` + `:admob_next_gen` / `:ads_admob`）
+### 3.2 广告变现（`:iads` + `:admob_next_gen` / `:ads_admob` / `:ads_gromore` / `:ads_ylh`）
 
 详细参数与生命周期说明见 [ADS_NEXT_GEN.md](./ADS_NEXT_GEN.md)。
 
@@ -756,9 +765,55 @@ IAds.showRewardAd(object : IAds.RewardAdCallback {
 IAds.showBannerAdIn(bannerContainer, BuildConfig.ADVERT_ID_BANNER)
 ```
 
+**中国区广告实现（`:ads_gromore` / `:ads_ylh`）**：
+
+详细版本矩阵与注意事项见 [ADS_CN_DOCS.md](./ADS_CN_DOCS.md)。
+
+```kotlin
+// 穿山甲融合 SDK（minSdk >= 24，需在 settings.gradle.kts 添加 https://artifact.bytedance.com/repository/pangle）
+implementation("com.github.karsonluos.agame-common:ads-gromore:v2.29.10")
+
+// 或优量汇 / GDT（minSdk >= 23，Maven Central 直出，内置 GDTFileProvider）
+// implementation("com.github.karsonluos.agame-common:ads-ylh:v2.29.10")
+```
+
+```kotlin
+import com.robining.games.ads.IAds
+import com.robining.games.ads.gromore.GroMoreAdManager // 或 com.robining.games.ads.ylh.YlhAdManager
+
+// 1. Application.onCreate() 预初始化（不会在隐私同意前调用 start() 或采集个人信息）
+IAds.setProvider(GroMoreAdManager)
+IAds.preInit(
+    application,
+    IAds.Config(
+        appId = BuildConfig.GROMORE_APP_ID,
+        bannerId = BuildConfig.AD_BANNER_ID,
+        interstitialId = BuildConfig.AD_INTERSTITIAL_ID,
+        nativeId = BuildConfig.AD_NATIVE_ID,
+        openId = BuildConfig.AD_OPEN_ID,
+        rewardId = BuildConfig.AD_REWARD_ID,
+        isPrivacyAgreed = { PrivacyManager.isAgree() },
+    ),
+)
+
+// 2. 用户明确同意隐私政策后再启动 SDK 并拉取广告
+IAds.ready()
+```
+
+> **中国区广告接入注意事项**：
+> - **渠道隔离**：请通过 Gradle `productFlavor` 隔离海外（`:admob_next_gen` / `:ads_admob`）与国内（`:ads_gromore` / `:ads_ylh`），切勿将中国区广告 SDK 打包进 Google Play 渠道。
+> - **Manifest 合并**：优量汇 AAR 内置 `android:allowBackup="false"`，若宿主 `<application>` 为 `android:allowBackup="true"`，请在宿主 `AndroidManifest.xml` 中增加 `tools:replace="android:allowBackup"`。
+> - **架构与最低版本**：`:ads_gromore`（7.9.2.3）要求 `minSdk >= 24`，且 74xx+ 官方默认仅提供 `arm64-v8a`；另注意穿山甲官方 AAR 会自动合并 `QUERY_ALL_PACKAGES`、`REQUEST_INSTALL_PACKAGES`、`WRITE/READ_EXTERNAL_STORAGE` 等权限，国内商店审核若无需相关能力，请在宿主 `AndroidManifest.xml` 按需使用 `tools:node="remove"` 移除。
+> - **高级隐私开关**：需要透传 `useMediation`、`customController`、`allowPersonalizedAds` 或优量汇 `agreeReadDeviceId`/`agreeReadAndroidId` 时，可直接调用 `GroMoreAdManager.preInit(application, GroMoreAdManager.Config(...))` 或 `YlhAdManager.preInit(application, YlhAdManager.Config(...))`。
+> - **与 `:iads` 的 4 点行为差异（业务代码与 `:adsui` 均无需改动）**：
+>   1. `IAds.RequestOptions` 与 `testDeviceIds` 在国内两家实现中会被静默忽略，测试需使用各自后台的测试广告位/测试设备（穿山甲可传 `GroMoreAdManager.Config(debug = true)`）。
+>   2. **原生广告需建模板位**：`:ads_gromore`（GroMore 统一 `loadFeedAd` / `TTFeedAd` 模板渲染，Medium 260dp / Small 120dp）与 `:ads_ylh`（`NativeExpressAD`，`FULL_WIDTH × AUTO_HEIGHT`）均走平台模板渲染，后台勿建自渲染代码位。
+>   3. **开屏承载容器**：`showOpenAd()` 会自动在当前前台 Activity 的 `android.R.id.content` 上叠加全屏 `FrameLayout` 并在关闭时移除，确保 `isValidOpenAdActivity` 放行目标页面。
+>   4. **预加载时机（前台 Activity 要求）**：穿山甲 GroMore `createAdNative(activity)` 与优量汇 `UnifiedBannerView` / `UnifiedInterstitialAD` / `NativeExpressAD` 均要求 `Activity` 上下文；若 `ready()` 在 `Application.onCreate()` 阶段时尚无前台 Activity，两者都会在 `AdProcessObserver` 监听到前台恢复后自动补拉。
+
 ---
 
-### 3.3 应用内购买（`:ipay` + `:gpay`）
+### 3.3 应用内购买（`:ipay` + `:gpay` / `:mipay` / `:honorpay` / `:cnpay`）
 
 报价与优惠模型详见 [PAY_OFFERS.md](./PAY_OFFERS.md)。
 
@@ -800,6 +855,32 @@ IPayManager.startPay(fragmentActivity, premiumProduct, offer)
 // 5. 恢复购买
 IPayManager.restoreAllPurchases()
 ```
+
+**多厂商接入与兼容注意事项（`:gpay` / `:mipay` / `:honorpay`）**：
+
+三个实现模块均完整实现 `:ipay` 契约并自动注册到 `IPayManager`，宿主现有的 `IPayManager`、`PaywallSession`、`NonConsumableEntitlementManager` 和 `:paywallui` 业务代码无需改动，但各厂商存在以下前置差异：
+
+1. **按渠道 `productFlavor` 隔离引入**：`:gpay`、`:mipay`、`:honorpay` 都会在 `androidx.startup` 阶段调用 `IPayManager.register(...)`。正式打包建议每个渠道 flavor 仅引入对应一家实现：
+   ```kotlin
+   googleImplementation("com.github.karsonluos.agame-common:gpay:v2.29.10")
+   xiaomiImplementation("com.github.karsonluos.agame-common:mipay:v2.29.10")
+   honorImplementation("com.github.karsonluos.agame-common:honorpay:v2.29.10")
+   ```
+   若同一 APK 中同时引入多个实现模块，请在 `Application.onCreate()` 中显式调用 `IPayManager.register(...)` 指定当前生效的支付实现。
+2. **小米（`:mipay`，`com.xiaomi.ecosys:iap:1.6.0`）注意事项**：
+   - **不支持订阅**：小米官方独立 IAP 仅支持消耗型（`IN_APP_CONSUME`）与非消耗型（`IN_APP`）；传入 `IProductType.SUBSCRIPTION` 时 `queryDetail` / `queryDetails` 会安全返回 `null`，不会抛异常。
+   - **隐私合规前置**：模块内部禁止静默同意隐私；宿主必须在用户真实同意隐私政策后显式调用 `MiPay.onUserAgreed(context)`，否则小米 SDK 会返回 `-10005`。
+   - **Manifest 占位符与 Maven 凭证**：宿主 `build.gradle.kts` 需配置带 `mi_` 前缀的 `manifestPlaceholders["MI_IAP_APP_ID"]` 与 `manifestPlaceholders["MI_IAP_APP_KEY"]`（并在 `settings.gradle.kts` 配置小米官方 Maven 仓 `https://repos.xiaomi.com/maven`；本仓库通过 Gradle 属性或环境变量 `MI_MAVEN_PASSWORD`（可选 `MI_MAVEN_USERNAME`，默认 `mi-gamesdk`）读取鉴权凭证，请勿硬编码入库）。
+   - **前台 Activity 要求**：小米 SDK 的查价与恢复接口均需 `Activity`。模块已通过 `ActivityLifecycleCallbacks` 自动跟踪当前前台 `Activity`，只需确保在首个 `Activity` 创建后再调用 `queryDetail` / `restoreAllPurchases`（必要时可显式调用 `MiPay.bindActivity(activity)`）。
+3. **荣耀（`:honorpay`，`com.hihonor.mcs:iap-sdk:8.1.6.300`）注意事项**：
+   - 适用于荣耀**独立应用内支付 IAP SDK**（若为荣耀游戏中心联运游戏，官方要求接入联运 SDK `GCJointSdk.launchPayFlow`）。
+   - 完整支持消耗型、非消耗型与订阅型三种商品（并在 `settings.gradle.kts` 配置荣耀官方 Maven 仓 `https://developer.honor.com/repo`，按官方建议置于仓库列表末尾）；恢复订阅时会核验 `subscription.subscriptionState == 1`。
+   - 需在调用支付前通过 `HonorPay.configure(appId, cpId, needSandboxTest = false)` 注入凭证，或在宿主 `AndroidManifest.xml` 配置 `com.hihonor.iap.sdk.appid` / `com.hihonor.iap.sdk.cpid`。
+4. **国内直付（`:cnpay` + `:cnpay_alipay` / `:cnpay_wechat`）注意事项**：
+   - 配合自建 `pay-server` 使用，客户端不信任收银台同步回调，一律以服务端查单 / 异步回调状态为准，并支持前后台切换与网络恢复自动补单。
+   - 宿主按需引入 `:cnpay_alipay` 和/或 `:cnpay_wechat`（自动传递 `:cnpay`），在启动时调用 `CnPay.configureHttp(baseUrl = ..., appId = ..., accessTokenProvider = ..., wechatAppId = ...)`。
+   - **微信回调 Activity（Android 13+ 规范）**：宿主必须在 `<applicationId>.wxapi.WXPayEntryActivity` 继承 `BaseWXPayEntryActivity`，并在 `AndroidManifest.xml` 中声明 `android:exported="true"`、`android:launchMode="singleTop"`，**不要配置 `<intent-filter>`**（避免 Android 13+ 无法从微信跳回）；默认开启 `checkSignature = true` 校验微信客户端签名。
+
 
 ---
 
@@ -1095,6 +1176,82 @@ RankingModule.select("google-play-games")
 RankingModule.submitScore(activity, "leaderboard_id", score = 12_500L)
 RankingModule.showLeaderboard(activity, "leaderboard_id")
 RankingModule.showAllLeaderboards(activity)
+```
+
+---
+
+### 3.8 诊断日志采集与邮件导出（`:diaglog`）
+
+专为**不干扰宿主稳定性**设计：默认关闭零磁盘 I/O，调用线程（含主线程）零正则/零格式化/零堆栈展开，所有格式化、自动脱敏与落盘均在低优先级后台守护线程异步执行；内置单行截断、队列丢旧防阻塞、滚动上限（默认 5 × 2 MB）、剩余存储保护红线（默认低于 50 MB 自动暂停写盘）、防重入保护、崩溃回调限时 `tryLock` 防死锁及全入口异常隔离，确保任何情况下不引发主线程卡顿、OOM 或崩溃。用户手动开启后支持 24 小时自动关闭，一键打包 ZIP 优先唤起邮件客户端（无邮件客户端或受限时自动回退系统分享）。模块独立运行，不依赖 `:frame`，内置 `DiagLogFileProvider`（`${applicationId}.diaglog.fileprovider`）。
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:diaglog:v2.29.10")
+```
+
+```kotlin
+import com.robining.games.diaglog.DiagLog
+import com.robining.games.diaglog.DiagLogConfig
+import com.robining.games.diaglog.DiagLogDialog
+import com.robining.games.diaglog.DiagLogPanel
+
+// 1. 在 Application.onCreate 初始化（默认不落盘；即使未提前 init，挂载 DiagLogPanel 时也会自动初始化）
+DiagLog.init(
+    context = this,
+    config = DiagLogConfig(
+        recipientEmails = listOf("support@example.com"),
+        subjectPrefix = "[诊断日志]",
+        defaultDurationMillis = 24L * 60 * 60 * 1000, // 24 小时自动关闭
+        mirrorToLogcat = false, // 调试构建可设为 BuildConfig.DEBUG
+        extraMetadataProvider = { mapOf("mode" to AccessModeManager.state.value.config.mode.name) },
+    ),
+)
+
+// 2. 在业务关键路径埋点（未开启时仅写入轻量内存环形缓冲，不触发磁盘 I/O）
+DiagLog.i("Pay", "checkout started, product=$productId")
+DiagLog.e("Map", "tile load failed", exception)
+
+// 3. 在设置页/关于页直接挂载面板或弹窗（也可通过 DiagLog.exportAndSendEmail(context) 代码触发）
+DiagLogPanel()
+// 或弹窗形式：
+// DiagLogDialog(onDismissRequest = { showDiagLog = false })
+```
+
+---
+
+### 3.9 会员与广告动态模式（`:entitlement`）
+
+用于在「标准模式（跟随购买）」与「非标准模式（免会员 / 免广告独立开关）」之间动态切换，立即持久化到 `SharedPreferences` 并通过 `StateFlow` 实时生效。模块不依赖 `:frame`、`:ipay` 或 `:iads`，可被任意应用直接集成。
+
+生效真值规则：
+- **标准模式（`AccessMode.STANDARD`）**：`hasVip = purchasedVip`，`isAdFree = purchasedAdFree`（严格跟随购买，忽略非标准开关）。
+- **非标准模式（`AccessMode.CUSTOM`）**：`hasVip = purchasedVip || vipFree`，`isAdFree = purchasedAdFree || adFree`（两项独立开关，关闭某项时仍保留真实购买权益）。
+
+```kotlin
+implementation("com.github.karsonluos.agame-common:entitlement:v2.29.10")
+```
+
+```kotlin
+import com.robining.games.entitlement.AccessModeDialog
+import com.robining.games.entitlement.AccessModeManager
+import com.robining.games.entitlement.AccessModePanel
+
+// 1. 在 Application.onCreate 初始化并绑定真实购买状态流（例如 :ipay 的 NonConsumableEntitlementManager）
+//    （即使未提前 init，挂载 AccessModePanel/AccessModeDialog 时也会通过 AccessModeManager.getOrInit 自动初始化）
+AccessModeManager.init(this)
+AccessModeManager.bindPurchasedFlow(
+    scope = appScope,
+    purchasedVip = entitlementManager.isEntitled,
+)
+
+// 2. 在业务与广告入口统一读取生效状态（非 Compose 场景可用 AccessModeManager.addListener 监听）
+val state by AccessModeManager.state.collectAsState()
+val hasVip = state.hasVip
+BannerAdPageHost(bannerId = BANNER_ID, enabled = state.shouldShowAds) { bottom -> /* ... */ }
+
+// 3. 在设置页或调试菜单直接嵌入组件
+AccessModePanel()
+// 或弹窗形式：
+// AccessModeDialog(onDismissRequest = { showModeDialog = false })
 ```
 
 ---
