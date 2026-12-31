@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="#07C160"
+        android:pathData="M10,0L30,0C35.52,0 40,4.48 40,10L40,30C40,35.52 35.52,40 30,40L10,40C4.48,40 0,35.52 0,30L0,10C0,4.48 4.48,0 10,0Z" />
+    <!-- WeChat Pay speech bubble -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M20.2,8.8C13.0,8.8 7.2,13.6 7.2,19.5C7.2,22.9 9.1,25.9 12.1,27.8L10.8,31.6L15.1,29.4C16.7,29.9 18.4,30.2 20.2,30.2C27.4,30.2 33.2,25.4 33.2,19.5C33.2,13.6 27.4,8.8 20.2,8.8Z" />
+    <!-- Checkmark cutout inside bubble -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#07C160"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M14.2,19.6L18.4,23.6L27.2,15.6" />
+</vector>

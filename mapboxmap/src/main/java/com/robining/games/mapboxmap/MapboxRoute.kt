@@ -276,7 +276,7 @@ internal class MapboxStyleOverlayPainter {
                 val opaqueFill = key.fillArgb or 0xFF000000.toInt()
                 val fillIds = layerIds("$batchBase-fill")
                 val belowId = if (key.placement == MapPolygonPlacement.BELOW_LABELS && !key.useSlot) firstSymbolLayerId else null
-                if (upsertFillLayer(style, fillIds, fillGeometry, slotName = if (key.useSlot) "middle" else null, belowLayerId = belowId) {
+                if (upsertFillLayer(style, fillIds, fillGeometry, slotName = if (key.useSlot) "middle" else null, belowLayerId = belowId, tolerance = 0.0) {
                         fillColor(opaqueFill)
                         fillOpacity(fillAlpha)
                         fillAntialias(true)
@@ -303,6 +303,7 @@ internal class MapboxStyleOverlayPainter {
                         lineMetrics = false,
                         slotName = if (key.useSlot) "middle" else null,
                         belowLayerId = belowId,
+                        tolerance = 0.0,
                     ) {
                         lineColor(key.strokeArgb or 0xFF000000.toInt())
                         lineOpacity(strokeAlpha)
@@ -383,6 +384,7 @@ internal class MapboxStyleOverlayPainter {
         lineMetrics: Boolean,
         slotName: String? = null,
         belowLayerId: String? = null,
+        tolerance: Double? = null,
         configure: LineLayer.() -> Unit,
     ): Boolean = runCatching {
         val source = style.getSourceAs<GeoJsonSource>(ids.source)
@@ -392,6 +394,7 @@ internal class MapboxStyleOverlayPainter {
                 geoJsonSource(ids.source) {
                     geometry(geometry)
                     if (lineMetrics) lineMetrics(true)
+                    if (tolerance != null) tolerance(tolerance)
                 },
             )
         } else {
@@ -417,12 +420,18 @@ internal class MapboxStyleOverlayPainter {
         geometry: Geometry,
         slotName: String? = null,
         belowLayerId: String? = null,
+        tolerance: Double? = null,
         configure: FillLayer.() -> Unit,
     ): Boolean = runCatching {
         val source = style.getSourceAs<GeoJsonSource>(ids.source)
         val layer = style.getLayerAs<FillLayer>(ids.layer)
         if (source == null) {
-            style.addSource(geoJsonSource(ids.source) { geometry(geometry) })
+            style.addSource(
+                geoJsonSource(ids.source) {
+                    geometry(geometry)
+                    if (tolerance != null) tolerance(tolerance)
+                },
+            )
         } else {
             source.geometry(geometry)
         }

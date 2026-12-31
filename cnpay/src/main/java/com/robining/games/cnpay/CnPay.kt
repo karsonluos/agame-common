@@ -599,7 +599,7 @@ public object CnPay : IPay {
             return selector(activity, product, candidates)
         }
         cfg.defaultChannel?.takeIf { it in candidates }?.let { return it }
-        return candidates.firstOrNull()
+        return CnPayChannelPicker.show(activity, product, candidates)
     }
 
     private suspend fun recordPendingOrder(orderNo: String) = pendingOrdersMutex.withLock {

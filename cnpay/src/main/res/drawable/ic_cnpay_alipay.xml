@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="#1677FF"
+        android:pathData="M10,0L30,0C35.52,0 40,4.48 40,10L40,30C40,35.52 35.52,40 30,40L10,40C4.48,40 0,35.52 0,30L0,10C0,4.48 4.48,0 10,0Z" />
+    <!-- Alipay '支' horizontal + vertical strokes and sweeping tail -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33.2,26.8C30.4,25.5 26.8,24.1 24.3,23.2C25.7,20.9 26.7,18.2 27.3,15.3H21.2V12.8H28.8V10.5H21.2V7.2H18.1C17.6,7.2 17.6,7.6 17.6,7.6V10.5H10.2V12.8H17.6V15.3H11.5V17.4H23.6C23.0,19.3 22.1,21.0 21.0,22.4C18.5,21.7 15.9,21.3 13.7,21.3C9.6,21.3 7.2,23.2 7.2,26.1C7.2,29.1 9.8,31.2 14.0,31.2C17.4,31.2 20.4,29.5 22.8,26.3C25.5,27.5 29.2,29.3 32.8,31.3C33.1,30.1 33.4,28.5 33.2,26.8ZM13.8,28.7C11.1,28.7 9.7,27.6 9.7,26.0C9.7,24.4 11.2,23.4 13.9,23.4C15.9,23.4 18.0,23.9 20.0,24.7C18.2,27.3 16.0,28.7 13.8,28.7Z" />
+</vector>
